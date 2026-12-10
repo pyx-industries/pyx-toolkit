@@ -1,0 +1,204 @@
+/**
+ * ta-dash's UNTP RI HTTP client (ADR-001).
+ *
+ * Models RBA's UntpRiHttpDidResolver but is intentionally leaner: `fetch`
+ * instead of a custom HTTP wrapper, no retries, no 502 DID_DOCUMENT_FETCH
+ * handling (we add that when it bites). It supports two auth modes so the
+ * same code path drives both the mock (header auth) and the real RI (Bearer
+ * token).
+ */
+
+import type { TokenProvider } from './token-provider.js';
+import {
+  RiDidRecordSchema,
+  RiIssuanceResponseSchema,
+  RiLibraryRecordSchema,
+  type RiDidRecord,
+  type RiIssuanceResponse,
+  type RiLibraryRecord,
+} from './types.js';
+
+/** How the RI call authenticates. See `buildAuthHeaders`. */
+export type RiAuth =
+  | { mode: 'bearer'; tokenProvider: TokenProvider }
+  // 'tenantId' is sent as `x-tenant-id` header — the mock RI's shortcut.
+  | { mode: 'header'; tenantId: string };
+
+export interface RiClientOptions {
+  baseUrl: string;
+  auth: RiAuth;
+}
+
+export interface RiClient {
+  createManagedDid(input: { alias: string; name?: string; description?: string }): Promise<RiDidRecord>;
+  listDids(): Promise<RiDidRecord[]>;
+  getDid(id: string): Promise<RiDidRecord>;
+  issueCredential(input: {
+    issuerDid?: string;
+    credentialPayload: Record<string, unknown>;
+    /** Real RI requires this at the top level (e.g. "DigitalFacilityRecord"); mock ignores it. */
+    credentialType?: string;
+    /** Real RI requires this at the top level (e.g. "0.7.0"); mock ignores it. */
+    version?: string;
+    /** Opt out of at-rest encryption of the stored artifact. */
+    storageOptions?: { encrypt?: boolean };
+  }): Promise<RiIssuanceResponse>;
+  /** GET /api/v1/library/{id} — the library record for a tenant-owned credential. */
+  getLibraryRecord(id: string): Promise<RiLibraryRecord>;
+  /** DELETE /api/v1/dids/{id} — remove a MANAGED DID from the tenant. */
+  deleteDid(id: string): Promise<void>;
+}
+
+async function buildAuthHeaders(auth: RiAuth): Promise<Record<string, string>> {
+  if (auth.mode === 'header') return { 'x-tenant-id': auth.tenantId };
+  const token = await auth.tokenProvider.getAccessToken();
+  return { Authorization: `Bearer ${token}` };
+}
+
+class RiHttpError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly path: string,
+    public readonly body: unknown,
+  ) {
+    super(`RI ${path} -> HTTP ${status}`);
+  }
+}
+
+async function request<T>(opts: {
+  baseUrl: string;
+  path: string;
+  method: 'GET' | 'POST' | 'DELETE';
+  auth: RiAuth;
+  body?: unknown;
+  acceptStatus?: (status: number) => boolean;
+}): Promise<{ status: number; data: T }> {
+  const url = `${opts.baseUrl}${opts.path}`;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(await buildAuthHeaders(opts.auth)),
+  };
+
+  const init: RequestInit = { method: opts.method, headers };
+  if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
+  const response = await fetch(url, init);
+
+  const accept = opts.acceptStatus ?? ((s: number) => s >= 200 && s < 300);
+  const raw = await response.text();
+  let data: unknown = raw;
+  if (raw.length > 0) {
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      /* non-JSON body — keep raw text */
+    }
+  }
+
+  if (!accept(response.status)) {
+    throw new RiHttpError(response.status, opts.path, data);
+  }
+  return { status: response.status, data: data as T };
+}
+
+export function createRiClient(options: RiClientOptions): RiClient {
+  const { baseUrl, auth } = options;
+
+  return {
+    async createManagedDid(input) {
+      // Accept 2xx and 409 so callers can recover by adopting an existing DID
+      // (mirrors RBA's pattern). Any other status throws.
+      const { status, data } = await request<unknown>({
+        baseUrl,
+        path: '/api/v1/dids',
+        method: 'POST',
+        auth,
+        body: {
+          type: 'MANAGED',
+          method: 'DID_WEB',
+          alias: input.alias,
+          name: input.name,
+          description: input.description,
+        },
+        acceptStatus: (s) => (s >= 200 && s < 300) || s === 409,
+      });
+
+      if (status === 409) {
+        // Adopt the existing DID for the same alias — tenant-scoped list.
+        const dids = await this.listDids();
+        const existing = dids.find((d) => d.alias === input.alias);
+        if (!existing) {
+          throw new Error(
+            `RI 409 on createManagedDid(alias=${input.alias}) but no matching DID found on this tenant`,
+          );
+        }
+        return existing;
+      }
+      return RiDidRecordSchema.parse(data);
+    },
+
+    async listDids() {
+      const { data } = await request<unknown>({
+        baseUrl,
+        path: '/api/v1/dids',
+        method: 'GET',
+        auth,
+      });
+      // Real RI uses { data: [...], pagination }; mock returns the same.
+      const items = Array.isArray(data)
+        ? data
+        : ((data as { data?: unknown[] }).data ?? []);
+      return items.map((item) => RiDidRecordSchema.parse(item));
+    },
+
+    async getDid(id) {
+      const { data } = await request<unknown>({
+        baseUrl,
+        path: `/api/v1/dids/${encodeURIComponent(id)}`,
+        method: 'GET',
+        auth,
+      });
+      return RiDidRecordSchema.parse(data);
+    },
+
+    async issueCredential(input) {
+      const { data } = await request<unknown>({
+        baseUrl,
+        path: '/api/v1/credentials',
+        method: 'POST',
+        auth,
+        body: {
+          // Top-level `issuer` is a mock-ism (the real RI reads
+          // credentialPayload.issuer.id). Kept for mock compatibility.
+          issuer: input.issuerDid ? { id: input.issuerDid } : undefined,
+          credentialPayload: input.credentialPayload,
+          // Required by the real RI; mock ignores unknown fields.
+          ...(input.credentialType ? { credentialType: input.credentialType } : {}),
+          ...(input.version ? { version: input.version } : {}),
+          ...(input.storageOptions ? { storageOptions: input.storageOptions } : {}),
+        },
+      });
+      return RiIssuanceResponseSchema.parse(data);
+    },
+
+    async getLibraryRecord(id) {
+      const { data } = await request<unknown>({
+        baseUrl,
+        path: `/api/v1/library/${encodeURIComponent(id)}`,
+        method: 'GET',
+        auth,
+      });
+      return RiLibraryRecordSchema.parse(data);
+    },
+
+    async deleteDid(id) {
+      await request<unknown>({
+        baseUrl,
+        path: `/api/v1/dids/${encodeURIComponent(id)}`,
+        method: 'DELETE',
+        auth,
+      });
+    },
+  };
+}
+
+export { RiHttpError };

@@ -1,2 +1,19 @@
-// @pyx/ri-client — placeholder entry. Real HTTP client lands in Group 3 extraction.
-export const PYX_RI_CLIENT_VERSION = '0.0.0';
+export { createRiClient, RiHttpError } from './client.js';
+export type { RiAuth, RiClient, RiClientOptions } from './client.js';
+export { ZitadelTokenProvider, StaticTenantProvider, UserSessionTokenProvider } from './token-provider.js';
+export type { TokenProvider } from './token-provider.js';
+export { buildRiClient } from './factory.js';
+export type { BuildRiClientOptions, RiConfig } from './factory.js';
+export type {
+  DidMethod,
+  DidStatus,
+  DidType,
+  Ed25519PublicJwk,
+  LibraryStatus,
+  LibraryStatusEntry,
+  LibraryVerification,
+  RiDidRecord,
+  RiIssuanceResponse,
+  RiIssuedCredential,
+  RiLibraryRecord,
+} from './types.js';
