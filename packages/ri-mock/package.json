@@ -1,8 +1,14 @@
 {
   "name": "@pyx/ri-mock",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Mock UNTP Reference Implementation for integration testing. In-memory state, real Ed25519/JWS signing via `jose`, no OIDC (accepts `x-tenant-id` header). Used by @pyx/ri-client's tests and by external consumers of @pyx/* packages that need a local RI stub.",
-  "keywords": ["untp", "pyx", "mock", "reference-implementation", "testing"],
+  "keywords": [
+    "untp",
+    "pyx",
+    "mock",
+    "reference-implementation",
+    "testing"
+  ],
   "homepage": "https://github.com/pyx-industries/pyx-toolkit/tree/main/packages/ri-mock",
   "bugs": "https://github.com/pyx-industries/pyx-toolkit/issues",
   "repository": {

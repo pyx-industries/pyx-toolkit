@@ -2,18 +2,30 @@
   "name": "example-issuer",
   "version": "0.0.0",
   "private": true,
-  "description": "Minimal reference consumer of @pyx/* packages. IS the EJM §5 dogfood eject-test target — git clone, npm install, npm run dev → working DFR issuance against a fresh RI.",
+  "description": "Minimal reference consumer of @pyx/* packages. IS the EJM §5 dogfood eject-test target — git clone, npm install, npm run demo → working DFR issuance against a fresh RI.",
   "type": "module",
   "scripts": {
-    "compose": "echo 'will invoke @pyx/core compose-schema when published' && exit 0",
-    "generate": "npm run compose && echo 'will run prisma generate when package has code'",
-    "dev": "echo 'PENDING EXTRACTION — see Group 4 of compliance plan' && exit 0",
+    "compose:schema": "pyx-compose-schema --out prisma/schema",
+    "prisma:generate": "npm run compose:schema && prisma generate --schema=prisma/schema",
+    "db:push": "npm run prisma:generate && prisma db push --schema=prisma/schema --accept-data-loss",
+    "mock:ri": "pyx-ri-mock",
+    "dev": "npm run db:push && tsx watch src/server.ts",
+    "start": "npm run db:push && tsx src/server.ts",
+    "demo": "bash demo.sh",
     "test": "echo 'no tests yet' && exit 0",
     "typecheck": "echo 'no typescript yet' && exit 0"
   },
   "dependencies": {
     "@pyx/core": "*",
     "@pyx/dfr-issuer": "*",
-    "@pyx/ri-client": "*"
+    "@pyx/ri-client": "*",
+    "@prisma/client": "^6.19.3",
+    "fastify": "^5.6.0"
+  },
+  "devDependencies": {
+    "@pyx/ri-mock": "*",
+    "prisma": "^6.19.3",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
   }
 }

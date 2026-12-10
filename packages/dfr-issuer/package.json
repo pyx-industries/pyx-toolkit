@@ -1,8 +1,15 @@
 {
   "name": "@pyx/dfr-issuer",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "UNTP Digital Facility Record (DFR) issuer. Per-user did:web, keys held by the UNTP RI, library-record snapshot cached locally. First worked Issuer-class package per ARC-001-EJM-v1.0.",
-  "keywords": ["untp", "dfr", "digital-facility-record", "did-web", "credentials", "pyx"],
+  "keywords": [
+    "untp",
+    "dfr",
+    "digital-facility-record",
+    "did-web",
+    "credentials",
+    "pyx"
+  ],
   "homepage": "https://github.com/pyx-industries/pyx-toolkit/tree/main/packages/dfr-issuer",
   "bugs": "https://github.com/pyx-industries/pyx-toolkit/issues",
   "repository": {
@@ -43,8 +50,8 @@
     "ajv-formats": "^3.0.1"
   },
   "peerDependencies": {
-    "@pyx/core": "0.x",
-    "@pyx/ri-client": "0.x",
+    "@pyx/core": "^0.1.0",
+    "@pyx/ri-client": "^0.1.0",
     "@prisma/client": "^6.19.0",
     "fastify": "^5.0.0"
   },

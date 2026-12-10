@@ -1,8 +1,13 @@
 {
   "name": "@pyx/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Shared foundation for @pyx/* UNTP deployment-feature packages. Fastify plugin surface, auth hooks, Prisma base + UserProfile, config framework. Peer-dep for every other package.",
-  "keywords": ["untp", "pyx", "fastify", "prisma"],
+  "keywords": [
+    "untp",
+    "pyx",
+    "fastify",
+    "prisma"
+  ],
   "homepage": "https://github.com/pyx-industries/pyx-toolkit/tree/main/packages/core",
   "bugs": "https://github.com/pyx-industries/pyx-toolkit/issues",
   "repository": {
