@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test:
+    name: Build + typecheck + test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # changesets needs history
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run test
+
+  eject-invariants:
+    name: EJM invariants (E-2 domain-literal check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fail on Pyx-domain literals in package source
+        run: |
+          # Per ARC-001-EJM-v1.0 E-2: domain strings must flow from config.
+          # Allowed in: *.env.example, docs/**, and the single config file per package.
+          FORBIDDEN_DOMAINS="community\.pyx\.io|ri\.community\.pyx\.io|auth\.community\.pyx\.io|pulse\.pyx\.io|chat\.pyx\.io|forum\.community\.pyx\.io"
+          if grep -rE "$FORBIDDEN_DOMAINS" \
+              --include='*.ts' --include='*.tsx' --include='*.js' \
+              --exclude-dir='node_modules' --exclude-dir='dist' \
+              packages/ apps/ 2>&1 | grep -v 'test\.ts\|\.test\.\|/__tests__/'; then
+            echo "::error::E-2 violation: Pyx-domain literal found in non-test source. Move to config."
+            exit 1
+          fi
+          echo "E-2 check passed: no Pyx-domain literals in package source."
+
+  changeset-check:
+    name: Changeset required for non-trivial PRs
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check for changeset
+        run: npx changeset status --since=origin/main || (echo "::warning::No changeset detected. If this PR touches package source, add one via 'npx changeset'." && exit 0)

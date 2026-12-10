@@ -1,0 +1,26 @@
+// @pyx/core — Prisma fragment.
+// Owns: UserProfile (shared root user model consumed by every @pyx/* feature).
+// Other package fragments reference UserProfile via @relation.
+//
+// Placeholder from the Prisma multi-file schema spike (2026-12-10). The
+// authoritative model definition will migrate here from pyx-community-ta-dash
+// (apps/api/prisma/schema.prisma line 89) when Group 3 completes. Fields here
+// are the minimal cross-package surface; ta-dash extends UserProfile with
+// community-infra-specific fields (community posts, Zulip/Discourse join keys,
+// etc.) that STAY in ta-dash and are NOT replicated here.
+
+model UserProfile {
+  id        String   @id @default(cuid())
+  /// Zitadel subject — canonical user id, immutable.
+  zitadelSub String? @unique @map("zitadel_sub")
+  email      String  @unique
+  /// Public @handle, lowercase/digits/hyphens 3-30.
+  username   String? @unique
+  displayName String? @map("display_name")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Cross-package back-references populate when consuming features install.
+  userDids   UserDid[]
+
+  @@map("user_profile")
+}

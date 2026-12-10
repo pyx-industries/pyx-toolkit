@@ -1,0 +1,41 @@
+{
+  "name": "@pyx/ri-client",
+  "version": "0.0.0",
+  "description": "UNTP Reference Implementation HTTP client. Used by every @pyx/* Issuer feature and the future Verifier class.",
+  "keywords": ["untp", "pyx", "tests-untp", "credentials"],
+  "homepage": "https://github.com/pyx-industries/pyx-toolkit/tree/main/packages/ri-client",
+  "bugs": "https://github.com/pyx-industries/pyx-toolkit/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pyx-industries/pyx-toolkit.git",
+    "directory": "packages/ri-client"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/**",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "echo 'no tests yet' && exit 0"
+  },
+  "peerDependencies": {
+    "@pyx/core": "0.x"
+  },
+  "devDependencies": {
+    "@pyx/core": "*",
+    "typescript": "^5.6.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

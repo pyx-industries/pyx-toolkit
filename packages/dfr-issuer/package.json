@@ -1,0 +1,64 @@
+{
+  "name": "@pyx/dfr-issuer",
+  "version": "0.0.0",
+  "description": "UNTP Digital Facility Record (DFR) issuer. Per-user did:web, keys held by the UNTP RI, library-record snapshot cached locally. First worked Issuer-class package per ARC-001-EJM-v1.0.",
+  "keywords": ["untp", "dfr", "digital-facility-record", "did-web", "credentials", "pyx"],
+  "homepage": "https://github.com/pyx-industries/pyx-toolkit/tree/main/packages/dfr-issuer",
+  "bugs": "https://github.com/pyx-industries/pyx-toolkit/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pyx-industries/pyx-toolkit.git",
+    "directory": "packages/dfr-issuer"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./routes": {
+      "types": "./dist/routes.d.ts",
+      "import": "./dist/routes.js"
+    },
+    "./ui": {
+      "types": "./dist/ui.d.ts",
+      "import": "./dist/ui.js"
+    },
+    "./prisma": "./prisma"
+  },
+  "files": [
+    "dist/**",
+    "prisma/**",
+    "README.md",
+    "EJECT.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "echo 'no tests yet' && exit 0"
+  },
+  "peerDependencies": {
+    "@pyx/core": "0.x",
+    "@pyx/ri-client": "0.x",
+    "@prisma/client": "^6.19.0",
+    "fastify": "^5.0.0",
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@pyx/core": "*",
+    "@pyx/ri-client": "*",
+    "@prisma/client": "^6.19.3",
+    "fastify": "^5.6.0",
+    "typescript": "^5.6.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
