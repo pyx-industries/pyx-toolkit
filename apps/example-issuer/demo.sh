@@ -20,6 +20,18 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+# Node ≥22 is a hard requirement (engines.node + Prisma 7's rolldown/
+# @prisma/dev internals assume Node 22 APIs). Without this check, a Node 20
+# shell gets a ~10KB ERR_REQUIRE_ESM stack from deep inside node_modules that
+# is almost un-diagnosable. Fail fast with a legible hint.
+node_major=$(node -p 'process.versions.node.split(".")[0]')
+if [ "$node_major" -lt 22 ]; then
+  echo "ERROR: this demo requires Node >=22 (you have $(node --version))."
+  echo "Fix: \`nvm use 22\` (or install Node 22 and switch to it), then rerun."
+  echo "See .nvmrc at the repo root."
+  exit 1
+fi
+
 RI_PORT=4100
 APP_PORT=5100
 DB_FILE="prisma/schema/dev.db"
@@ -46,6 +58,29 @@ cleanup() {
   echo "demo done. stopped mock RI + example-issuer; removed SQLite db."
 }
 trap cleanup EXIT
+
+# Kill any orphans from a previous interrupted run. The EXIT trap only fires
+# at normal bash exit; a SIGKILL or a Ctrl-C *before* step 1 would leave
+# listeners on :4100 or :5100 alive, and the next run would appear to start
+# clean but curl would hit the stale example-issuer whose in-memory state
+# doesn't match the fresh mock RI (observed symptom:
+# "issuer DID did:web:example.com:users:demo not found for tenant").
+for port in $RI_PORT $APP_PORT; do
+  port_pids=$(lsof -ti ":$port" 2>/dev/null || true)
+  if [ -n "$port_pids" ]; then
+    echo "── killing orphan on :$port (pids: $port_pids) ──"
+    kill $port_pids 2>/dev/null || true
+  fi
+done
+# And any surviving tsx/mock processes not bound to a port (started but
+# crashed before listen, or still in prisma generate).
+orphan_pids=$(pgrep -f 'apps/example-issuer/src/server\.ts|packages/ri-mock/dist/server\.js|pyx-ri-mock' 2>/dev/null || true)
+if [ -n "$orphan_pids" ]; then
+  echo "── killing orphan tsx/mock processes (pids: $orphan_pids) ──"
+  kill $orphan_pids 2>/dev/null || true
+fi
+# Give ports a tick to free up before step 1 tries to bind.
+sleep 0.3
 
 echo "── 1. start @pyx/ri-mock on :$RI_PORT ──"
 RI_MOCK_PORT=$RI_PORT npm run mock:ri > /tmp/ri-mock.log 2>&1 &
