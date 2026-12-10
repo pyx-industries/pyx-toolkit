@@ -14,6 +14,7 @@
 
 import Fastify from 'fastify';
 import { PrismaClient } from '@prisma/client';
+import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { buildRiClient } from '@pyx/ri-client';
 import {
   ensureCommunityDid,
@@ -51,7 +52,10 @@ const DEV_USER = {
 
 async function main() {
   const app = Fastify({ logger: true });
-  const prisma = new PrismaClient();
+  // Prisma 7 requires a driver adapter at construction. Real consumers choose
+  // their DB — @prisma/adapter-pg for Postgres, @prisma/adapter-mysql etc.
+  const adapter = new PrismaBetterSqlite3({ url: 'file:./prisma/schema/dev.db' });
+  const prisma = new PrismaClient({ adapter });
 
   // Seed the stub dev user. Real consumers resolve the user from OIDC and
   // upsert on first-login; this demo hardcodes one so curl works immediately.

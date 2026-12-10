@@ -3,11 +3,15 @@
 // own fragment). NOT shipped to consumers — consumers use their own datasource
 // and compose fragments via `pyx-compose-schema` at install time.
 
+// Prisma 7 removed `url` from schema blocks; the connection URL (when needed
+// for `prisma migrate`) lives in `prisma.config.ts` at the schema root.
+// Runtime consumers (including dfr-issuer tests) construct PrismaClient with
+// a driver adapter and don't need any URL here.
+
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = "postgresql://placeholder:placeholder@localhost:5432/placeholder"
 }

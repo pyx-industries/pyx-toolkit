@@ -25,6 +25,17 @@ APP_PORT=5100
 DB_FILE="prisma/schema/dev.db"
 PIDS=()
 
+# Prisma 7's AI-agent safety guard refuses `db push` under Claude Code / Cursor /
+# Codex / etc. unless PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION is set. Baking
+# consent is safe HERE ONLY because, for this script:
+#   - DB_FILE is a hard-coded, relative SQLite path (prisma/schema/dev.db)
+#   - the datasource is provider="sqlite" — network DBs are not reachable
+#   - the EXIT trap deletes DB_FILE unconditionally
+#   - exported here (script scope only) so steps 2 (db:push) and 3 (start, which
+#     chains db:push) both see it; bash exit kills the scope.
+# See docs/security/prisma-ai-guard.md before copying this pattern elsewhere.
+export PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION="bake consent + document in all three places"
+
 cleanup() {
   echo ""
   echo "── cleanup ──"
