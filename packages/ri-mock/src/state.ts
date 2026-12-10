@@ -38,8 +38,8 @@ export function createStore(): MockRiStore {
  * Constructs the full `did:web:...` string from an alias. The real RI uses
  * its DID service's `normaliseAlias()`; we take the alias verbatim.
  * Alias examples:
- *   - "community.pyx.io:users:alice" -> "did:web:community.pyx.io:users:alice"
- *   - "acme.com"                     -> "did:web:acme.com"
+ *   - "example.com:users:alice" -> "did:web:example.com:users:alice"
+ *   - "acme.com"                -> "did:web:acme.com"
  */
 function didWebFromAlias(alias: string): string {
   return `did:web:${alias}`;

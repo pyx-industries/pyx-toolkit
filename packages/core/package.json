@@ -19,6 +19,9 @@
     },
     "./prisma": "./prisma"
   },
+  "bin": {
+    "pyx-compose-schema": "./dist/compose-schema.js"
+  },
   "files": [
     "dist/**",
     "prisma/**",
