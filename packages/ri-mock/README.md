@@ -1,0 +1,46 @@
+# @pyx/ri-mock
+
+Mock UNTP Reference Implementation. In-memory state, real Ed25519/JWS signing via `jose`, no OIDC (accepts `x-tenant-id` header).
+
+**Status**: 🚧 scaffold (Phase-1.5 pilot). Extracted from `pyx-community-ta-dash/apps/ri-mock/`.
+
+## What it does
+
+Mirrors the UNTP Reference Implementation (`tests-untp`) HTTP shape closely enough that a client coded against the real RI (via `@pyx/ri-client`) targets the mock without branching. Primary use cases:
+
+- **Integration testing** — `@pyx/ri-client`'s own tests spin this up on an ephemeral port to exercise the end-to-end wire shape.
+- **Dev loops** — run a Fastify server locally that accepts DFR issuance + DID minting without needing Zitadel or Postgres.
+- **CI** — bring up the mock in `example-issuer`'s dogfood eject-test target.
+
+**NOT for production**: no persistence, no OIDC, no real tenant isolation. Use the real `tests-untp` for anything approaching production.
+
+## Installation
+
+```bash
+npm install @pyx/ri-mock
+```
+
+## Use as a library
+
+```ts
+import { buildMockRi } from '@pyx/ri-mock';
+
+const app = buildMockRi();
+const baseUrl = await app.listen({ port: 0, host: '127.0.0.1' });
+// talk to baseUrl via your @pyx/ri-client in auth-mode: 'header' with any x-tenant-id
+```
+
+## Use as a standalone server
+
+```bash
+RI_MOCK_PORT=4100 npx pyx-ri-mock
+```
+
+## Dependencies
+
+- `fastify` `^5.2.0`
+- `jose` `^5.9.6`
+
+## License
+
+Apache-2.0

@@ -1,0 +1,89 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { buildMockRi } from '@pyx/ri-mock';
+import type { FastifyInstance } from 'fastify';
+import { importJWK, jwtVerify } from 'jose';
+import { createRiClient, RiHttpError } from '../src/index.js';
+
+/**
+ * End-to-end integration between ta-dash's RI client and the mock RI,
+ * exercised over a real HTTP loopback socket (ephemeral port). This proves
+ * the client's wire shape — header auth, request body, response shape —
+ * against the mock's implementation of the RI contract.
+ */
+describe('RI client <-> mock RI (end-to-end)', () => {
+  let mock: FastifyInstance;
+  let baseUrl: string;
+
+  beforeEach(async () => {
+    mock = buildMockRi();
+    baseUrl = await mock.listen({ port: 0, host: '127.0.0.1' });
+  });
+
+  afterEach(async () => {
+    await mock.close();
+  });
+
+  it('mints a MANAGED did:web and lists it back', async () => {
+    const client = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 'user-alice' } });
+    const record = await client.createManagedDid({ alias: 'community.pyx.io:users:alice' });
+    expect(record.did).toBe('did:web:community.pyx.io:users:alice');
+    expect(record.isDefault).toBe(true);
+    expect(record.publicKeyJwk?.kty).toBe('OKP');
+
+    const list = await client.listDids();
+    expect(list).toHaveLength(1);
+    expect(list[0]?.did).toBe(record.did);
+  });
+
+  it('adopts an existing DID when the alias is already registered (409 path)', async () => {
+    const client = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 'user-alice' } });
+    const first = await client.createManagedDid({ alias: 'community.pyx.io:users:alice' });
+    const second = await client.createManagedDid({ alias: 'community.pyx.io:users:alice' });
+    expect(second.id).toBe(first.id);
+  });
+
+  it('isolates tenants — same alias under two tenants is allowed', async () => {
+    const alice = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 't-alice' } });
+    const bob = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 't-bob' } });
+    const a = await alice.createManagedDid({ alias: 'community.pyx.io:users:alice' });
+    const b = await bob.createManagedDid({ alias: 'community.pyx.io:users:alice' });
+    expect(a.did).toBe(b.did);
+    expect(a.id).not.toBe(b.id); // different tenants, different records
+    const aliceList = await alice.listDids();
+    expect(aliceList).toHaveLength(1); // tenant-scoped listing
+  });
+
+  it('issues a credential, returns credentialId, library record exposes an embedded JWS that verifies', async () => {
+    const client = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 'user-alice' } });
+    const did = await client.createManagedDid({ alias: 'community.pyx.io:users:alice' });
+    const issuance = await client.issueCredential({
+      credentialPayload: {
+        type: ['VerifiableCredential', 'DigitalFacilityRecord'],
+        credentialSubject: { name: "Alice's farm" },
+      },
+    });
+    expect(issuance.credentialId).toMatch(/^[0-9a-f-]{36}$/);
+
+    // Pull the library record, then the stored artifact, and verify the
+    // embedded JWS against the DID's public key.
+    const library = await client.getLibraryRecord(issuance.credentialId);
+    expect(library.verification.state).toBe('complete');
+    expect(library.verification.summary).toBe('verified');
+    expect(library.storageUri).toBeTruthy();
+
+    const artifactRes = await fetch(library.storageUri!);
+    const artifact = (await artifactRes.json()) as { id: string };
+    const jws = artifact.id.replace(/^data:application\/vc\+jwt,/, '');
+    const key = await importJWK(did.publicKeyJwk!, 'EdDSA');
+    const verified = await jwtVerify(jws, key, { issuer: did.did });
+    expect((verified.payload as { credentialSubject?: { name?: string } }).credentialSubject?.name).toBe(
+      "Alice's farm",
+    );
+  });
+
+  it('refuses requests without a tenant header', async () => {
+    // Directly instantiate with an empty tenantId to simulate a bad caller.
+    const client = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: '' } });
+    await expect(client.listDids()).rejects.toBeInstanceOf(RiHttpError);
+  });
+});
