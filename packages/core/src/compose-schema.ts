@@ -20,7 +20,7 @@
  * 00-datasource.prisma) are left alone.
  */
 
-import { readdirSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
+import { readdirSync, existsSync, mkdirSync, copyFileSync, realpathSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { argv, exit, cwd } from 'node:process';
 
@@ -29,12 +29,30 @@ interface ComposeOptions {
   nodeModulesDir: string;
 }
 
+function findNodeModulesDir(startDir: string): string {
+  // Walk up looking for node_modules/@pyx — mirrors Node's resolution so
+  // the CLI works whether packages are installed locally or hoisted by a
+  // monorepo tool (npm workspaces, pnpm, yarn).
+  let dir = startDir;
+  while (true) {
+    const candidate = resolve(dir, 'node_modules/@pyx');
+    if (existsSync(candidate)) return candidate;
+    const parent = resolve(dir, '..');
+    if (parent === dir) {
+      // Hit the filesystem root; return cwd-relative so the "not found"
+      // error message still makes sense to the user.
+      return resolve(startDir, 'node_modules/@pyx');
+    }
+    dir = parent;
+  }
+}
+
 function parseArgs(args: readonly string[]): ComposeOptions {
   const outIdx = args.indexOf('--out');
   const outDir = outIdx >= 0 && args[outIdx + 1]
     ? resolve(cwd(), args[outIdx + 1] as string)
     : resolve(cwd(), 'prisma/schema');
-  const nodeModulesDir = resolve(cwd(), 'node_modules/@pyx');
+  const nodeModulesDir = findNodeModulesDir(cwd());
   return { outDir, nodeModulesDir };
 }
 
@@ -98,8 +116,11 @@ function main(): void {
 }
 
 // Only run when invoked directly as a CLI; keep importable for programmatic use.
+// Use realpath on argv[1] so symlinked bins (npm's node_modules/.bin/*) match
+// the fileURLToPath of import.meta.url correctly.
 import { fileURLToPath } from 'node:url';
-if (fileURLToPath(import.meta.url) === argv[1]) {
+const invokedPath = argv[1] ? realpathSync(argv[1]) : '';
+if (fileURLToPath(import.meta.url) === invokedPath) {
   main();
 }
 

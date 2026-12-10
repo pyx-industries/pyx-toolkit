@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { buildMockRi } from './app.js';
 
 const PORT = Number(process.env.RI_MOCK_PORT ?? '4100');
