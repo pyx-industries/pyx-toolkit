@@ -1,0 +1,55 @@
+// @pyx/dfr-issuer — Prisma fragment.
+// Owns: UserDid, IssuedDfr, UserDidKind.
+// Cross-package relation: UserDid.user → @pyx/core's UserProfile.
+//
+// Placeholder from the Prisma multi-file schema spike (2026-12-10). The
+// authoritative models live in pyx-community-ta-dash at:
+//   apps/api/prisma/schema.prisma (models UserDid, IssuedDfr at lines 692, 730)
+// and will migrate here when Group 3 of the compliance plan completes. Keep
+// this placeholder in sync with the ta-dash source until extraction.
+
+enum UserDidKind {
+  community
+  business
+}
+
+/// Per-user DID (did:web:<DFR_DID_HOST>:users:<slug>). Signing keys live in the
+/// RI (one tenant per user, ADR-001 D2/D3). The slug is snapshotted at mint
+/// and frozen — rename-stable per ADR-001 D1.
+model UserDid {
+  id           String      @id @default(cuid())
+  userId       String      @map("user_id")
+  user         UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind         UserDidKind @default(community)
+  did          String
+  slug         String?
+  riTenantId   String      @map("ri_tenant_id")
+  publicKeyJwk Json?       @map("public_key_jwk")
+  isActive     Boolean     @default(true) @map("is_active")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  rotatedAt    DateTime?   @map("rotated_at")
+
+  issuedDfrs   IssuedDfr[]
+
+  @@index([userId, isActive])
+  @@map("user_did")
+}
+
+/// Signed DFR issued under a UserDid. Library record is RI-side truth; snapshot
+/// cached locally so verification doesn't require an RI round-trip.
+model IssuedDfr {
+  id             String   @id @default(cuid())
+  userDidId      String   @map("user_did_id")
+  userDid        UserDid  @relation(fields: [userDidId], references: [id], onDelete: Cascade)
+  credentialId   String?  @unique @map("credential_id")
+  libraryRecord  Json     @map("library_record")
+  internalName   String?  @map("internal_name")
+  credentialName String?  @map("credential_name")
+  facilityName   String   @map("facility_name")
+  facilityDesc   String?  @map("facility_desc")
+  createdAt      DateTime @default(now()) @map("created_at")
+  revokedAt      DateTime? @map("revoked_at")
+
+  @@index([userDidId, createdAt(sort: Desc)])
+  @@map("issued_dfr")
+}

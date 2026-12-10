@@ -1,0 +1,11 @@
+// example-issuer's dev datasource. SQLite — zero infrastructure for the demo.
+// Real deployments would point at Postgres via a DATABASE_URL env var.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}

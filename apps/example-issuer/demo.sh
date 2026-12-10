@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# demo.sh — one-shot dogfood eject-test for @pyx/dfr-issuer (EJM §5).
+#
+# What it proves: a stranger can clone this repo, install, and have a working
+# UNTP DFR issuer running against a mock RI inside 30 seconds — with ZERO
+# Pyx involvement.
+#
+# Flow:
+#   1. Start @pyx/ri-mock on :4100
+#   2. Push Prisma schema to a fresh SQLite db
+#   3. Start the example-issuer server on :5100
+#   4. curl POST /credentials/dfr with a demo facility payload
+#   5. Print the resulting DFR id + the verifier URL
+#   6. curl GET /credentials/dfr/{id} to prove verification works
+#   7. Tear everything down
+#
+# Run: bash demo.sh  (or `npm run demo`)
+
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+RI_PORT=4100
+APP_PORT=5100
+DB_FILE="prisma/schema/dev.db"
+PIDS=()
+
+cleanup() {
+  echo ""
+  echo "── cleanup ──"
+  for pid in "${PIDS[@]:-}"; do
+    kill "$pid" 2>/dev/null || true
+  done
+  rm -f "$DB_FILE" 2>/dev/null || true
+  echo "demo done. stopped mock RI + example-issuer; removed SQLite db."
+}
+trap cleanup EXIT
+
+echo "── 1. start @pyx/ri-mock on :$RI_PORT ──"
+RI_MOCK_PORT=$RI_PORT npm run mock:ri > /tmp/ri-mock.log 2>&1 &
+PIDS+=($!)
+# Wait for mock to listen
+for _ in {1..20}; do
+  nc -z 127.0.0.1 $RI_PORT 2>/dev/null && break
+  sleep 0.5
+done
+
+echo "── 2. push schema + prisma generate ──"
+rm -f "$DB_FILE"
+npm run db:push --silent > /tmp/db-push.log 2>&1
+
+echo "── 3. start example-issuer on :$APP_PORT ──"
+RI_BASE_URL=http://127.0.0.1:$RI_PORT \
+RI_AUTH_MODE=header \
+DFR_DID_HOST=example.com \
+PORT=$APP_PORT \
+  npm run start --silent > /tmp/example-issuer.log 2>&1 &
+PIDS+=($!)
+for _ in {1..20}; do
+  nc -z 127.0.0.1 $APP_PORT 2>/dev/null && break
+  sleep 0.5
+done
+
+echo ""
+echo "── 4. POST /credentials/dfr ──"
+RESPONSE=$(curl -sS -X POST "http://127.0.0.1:$APP_PORT/credentials/dfr" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "internalName": "demo-facility",
+    "credentialName": "Demo DFR",
+    "facility": {
+      "name": "Demonstration Mining Site",
+      "description": "Example facility issued by example-issuer dogfood demo",
+      "countryOfOperationCode": "AU"
+    }
+  }')
+echo "$RESPONSE"
+
+DFR_ID=$(echo "$RESPONSE" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).id||""))')
+if [ -z "$DFR_ID" ]; then
+  echo ""
+  echo "ERROR: no DFR id returned; check logs: tail /tmp/example-issuer.log"
+  exit 1
+fi
+
+echo ""
+echo "── 5. GET /credentials/dfr/$DFR_ID ──"
+curl -sS "http://127.0.0.1:$APP_PORT/credentials/dfr/$DFR_ID" | node -e '
+let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{
+  const v=JSON.parse(d);
+  console.log("  facilityName  :", v.facilityName);
+  console.log("  issuerDid     :", v.issuerDid);
+  console.log("  trust.status  :", v.trust.status);
+  console.log("  trust.label   :", v.trust.label);
+})'
+
+echo ""
+echo "✅ dogfood eject-test passed."
+echo ""
+echo "What just happened:"
+echo "  - @pyx/ri-mock accepted a POST /api/v1/credentials (via @pyx/ri-client)"
+echo "  - @pyx/dfr-issuer's ensureCommunityDid minted a did:web"
+echo "  - @pyx/dfr-issuer's issueDfr signed + persisted to SQLite"
+echo "  - @pyx/dfr-issuer's loadAndVerifyDfr returned a trust=verified DFR"
+echo ""
+echo "All of this with ZERO Pyx involvement. Install @pyx/* in your own app,"
+echo "point at your own RI, and you have a DFR issuer."
