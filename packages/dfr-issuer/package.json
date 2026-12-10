@@ -21,10 +21,6 @@
       "types": "./dist/routes.d.ts",
       "import": "./dist/routes.js"
     },
-    "./ui": {
-      "types": "./dist/ui.d.ts",
-      "import": "./dist/ui.js"
-    },
     "./prisma": "./prisma"
   },
   "files": [
@@ -37,26 +33,31 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "echo 'no tests yet' && exit 0"
+    "test": "vitest run",
+    "prisma:generate": "node prepare-dev-schema.mjs && prisma generate --schema=prisma/dev-schema",
+    "pretypecheck": "npm run prisma:generate",
+    "pretest": "npm run prisma:generate"
+  },
+  "dependencies": {
+    "ajv": "^8.17.0",
+    "ajv-formats": "^3.0.1"
   },
   "peerDependencies": {
     "@pyx/core": "0.x",
     "@pyx/ri-client": "0.x",
     "@prisma/client": "^6.19.0",
-    "fastify": "^5.0.0",
-    "react": "^19.0.0"
-  },
-  "peerDependenciesMeta": {
-    "react": {
-      "optional": true
-    }
+    "fastify": "^5.0.0"
   },
   "devDependencies": {
     "@pyx/core": "*",
     "@pyx/ri-client": "*",
+    "@pyx/ri-mock": "*",
     "@prisma/client": "^6.19.3",
     "fastify": "^5.6.0",
-    "typescript": "^5.6.0"
+    "jose": "^5.9.6",
+    "prisma": "^6.19.3",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.8"
   },
   "publishConfig": {
     "access": "public"

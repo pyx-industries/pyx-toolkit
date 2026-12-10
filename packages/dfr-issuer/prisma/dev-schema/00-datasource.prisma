@@ -1,0 +1,13 @@
+// Dev-only datasource + generator for `@pyx/dfr-issuer`'s typecheck + tests.
+// Compose with core.prisma (copied from @pyx/core) + dfr.prisma (this package's
+// own fragment). NOT shipped to consumers — consumers use their own datasource
+// and compose fragments via `pyx-compose-schema` at install time.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = "postgresql://placeholder:placeholder@localhost:5432/placeholder"
+}

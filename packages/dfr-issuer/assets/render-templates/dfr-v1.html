@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{facilityName}} — Digital Facility Record</title>
+<style>
+  body { font-family: Roboto, system-ui, sans-serif; margin: 0; background: #f6f6f8; color: #091433; }
+  .doc { max-width: 760px; margin: 2rem auto; background: #fff; border: 1px solid #e5e5ea; border-radius: 6px; overflow: hidden; }
+  header { background: #091433; color: #d2bb2d; padding: 1rem 1.5rem; display: flex; align-items: center; gap: 1rem; }
+  header .logo { flex-shrink: 0; width: 44px; height: 44px; }
+  header .lockup { display: flex; flex-direction: column; }
+  header .brand { font-weight: 700; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  header .kind { font-size: 1rem; margin-top: 0.25rem; color: #efd765; }
+  .disclaimer { padding: 0.9rem 1.5rem; background: #fff6e0; border-bottom: 1px solid #efd76555; font-size: 0.8rem; color: #6b5200; display: flex; gap: 0.6rem; align-items: flex-start; }
+  .disclaimer .icon { flex-shrink: 0; width: 1.1rem; height: 1.1rem; margin-top: 0.1rem; }
+  .disclaimer strong { color: #4a3800; }
+  .body { padding: 1.5rem; }
+  h1 { margin: 0 0 0.15rem; font-size: 1.5rem; }
+  .cred-name { color: #091433aa; font-size: 0.9rem; margin-bottom: 0.75rem; }
+  .badge { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; margin-bottom: 1rem; }
+  .badge.verified { background: #3fca9020; color: #1b8054; }
+  .badge.unverified { background: #efefef; color: #091433aa; }
+  dl { margin: 0; }
+  .field { display: grid; grid-template-columns: 180px 1fr; gap: 1rem; padding: 0.75rem 0; border-top: 1px solid #efefef; }
+  .field:first-child { border-top: none; }
+  .field dt { font-size: 0.75rem; color: #091433aa; letter-spacing: 0.04em; text-transform: uppercase; }
+  .field dd { margin: 0; font-size: 0.95rem; word-break: break-word; }
+  .field dd address { font-style: normal; line-height: 1.4; }
+  .section { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #efefef; }
+  .section h2 { margin: 0 0 0.5rem; font-size: 0.85rem; letter-spacing: 0.04em; text-transform: uppercase; color: #091433aa; }
+  .section h3 { margin: 0.75rem 0 0.25rem; font-size: 0.9rem; color: #091433; font-weight: 600; }
+  .section ul { margin: 0; padding-left: 1.25rem; }
+  .section li { margin: 0.2rem 0; font-size: 0.9rem; }
+  .section ul.chip-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .section ul.chip-list li { background: #091433; color: #efd765; padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.8rem; }
+  .section ul.chip-list code { background: transparent; color: #efd76599; padding: 0; margin-left: 0.3rem; font-size: 0.7rem; }
+  code { background: #f6f6f8; padding: 0.15rem 0.4rem; border-radius: 3px; font-size: 0.85rem; }
+  footer { padding: 1rem 1.5rem; background: #f6f6f8; border-top: 1px solid #efefef; font-size: 0.75rem; color: #091433aa; }
+  footer a { color: inherit; text-decoration: underline; word-break: break-all; }
+</style>
+</head>
+<body>
+  <main class="doc">
+    <header>
+      <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 198.01 194.88" aria-label="Pyx">
+        <defs>
+          <linearGradient id="pl1" x1="100.15" y1="96.61" x2="171.85" y2="96.61" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#919395"/><stop offset="1" stop-color="#59595c"/>
+          </linearGradient>
+          <linearGradient id="pl2" x1="100.15" y1="55.31" x2="171.85" y2="55.31" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#efd765"/><stop offset="1" stop-color="#d2bb2d"/>
+          </linearGradient>
+        </defs>
+        <polygon fill="#d2bb2d" points="28.34 55.31 100.05 96.71 100.05 13.91 28.34 55.31"/>
+        <polygon fill="url(#pl1)" points="100.15 96.61 171.85 138.01 171.85 55.22 100.15 96.61"/>
+        <polygon fill="url(#pl2)" points="171.85 55.31 100.15 96.71 100.15 13.91 171.85 55.31"/>
+        <polygon fill="#5a5b5b" points="171.85 138.18 100.15 179.58 100.15 96.79 171.85 138.18"/>
+      </svg>
+      <div class="lockup">
+        <div class="brand">Pyx Community &middot; UNTP</div>
+        <div class="kind">Digital Facility Record</div>
+      </div>
+    </header>
+    <div class="disclaimer">
+      <svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#b58400" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <div>
+        <strong>Training &amp; educational use only.</strong>
+        Credentials issued under a <code>did:web:community.pyx.io</code> DID are intended for
+        learning, prototyping, and demos — <strong>not for production</strong>. For a production-grade
+        DFR, issue under a DID anchored at a domain you control.
+      </div>
+    </div>
+    <div class="body">
+      <h1>{{facilityName}}</h1>
+      <div class="cred-name">{{credentialName}}</div>
+      <span class="badge {{trustClass}}">{{trustLabel}}</span>
+
+      <dl>
+        <div class="field">
+          <dt>Facility id</dt>
+          <dd><code>{{facilityId}}</code></dd>
+        </div>
+        <div class="field">
+          <dt>Description</dt>
+          <dd>{{facilityDescription}}</dd>
+        </div>
+        <div class="field">
+          <dt>Country of operation</dt>
+          <dd>{{countryOfOperation}}</dd>
+        </div>
+        <div class="field">
+          <dt>Address</dt>
+          <dd>{{{addressHtml}}}</dd>
+        </div>
+        <div class="field">
+          <dt>Issuer</dt>
+          <dd>{{issuerName}}<br/><code>{{issuerDid}}</code></dd>
+        </div>
+        <div class="field">
+          <dt>Valid from</dt>
+          <dd>{{issuanceDate}}</dd>
+        </div>
+      </dl>
+
+      <section class="section">
+        <h2>Functions</h2>
+        {{{functionsHtml}}}
+      </section>
+
+      <section class="section">
+        <h2>Self-declared materials</h2>
+        {{{materialsMinedHtml}}}
+        {{{materialsSecondaryHtml}}}
+      </section>
+
+      <section class="section">
+        <h2>External conformity credentials</h2>
+        {{{externalCredentialsHtml}}}
+      </section>
+    </div>
+    <footer>
+      Rendered via Pyx Community's DFR render template v1. Verify this credential at
+      <a href="{{credentialUrl}}">{{credentialUrl}}</a>.
+    </footer>
+  </main>
+</body>
+</html>
