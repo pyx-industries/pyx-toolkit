@@ -48,6 +48,9 @@ function makePrismaStub(): PrismaClient {
       issuedDfrs.push(row);
       return row;
     },
+    findMany: async () => [],
+    update: async (args: { where: { id: string }; data: Partial<IssuedDfr> }) =>
+      Object.assign(issuedDfrs.find((r) => r.id === args.where.id)!, args.data),
     findUnique: async (args: { where: { id?: string; signedId?: string }; include?: { userDid?: boolean } }) => {
       const [[column, value]] = Object.entries(args.where) as [['id' | 'signedId', string]];
       const row = issuedDfrs.find((r) => r[column] === value);
@@ -158,6 +161,14 @@ describe('loadAndVerifyDfr — end-to-end smoke', () => {
     expect(opened).toEqual(await open(issuedDfr.id));
     // The RI's own ID for it isn't in the address, so it opens nothing.
     expect(await open(issuedDfr.credentialId!)).toBeNull();
+  });
+
+  it("doesn't open one that was never finished, at either address", async () => {
+    const { prisma, issuedDfr } = await issueOne();
+    issuedDfr.credentialId = null;
+    for (const id of [issuedDfr.id, issuedDfr.signedId!]) {
+      expect(await loadAndVerifyDfr(prisma, id, 'http://localhost:3000', visitor())).toBeNull();
+    }
   });
 
   const trustOf = async (made: Awaited<ReturnType<typeof issueOne>>, client = visitor()) =>

@@ -71,7 +71,8 @@ export async function loadAndVerifyDfr(
     (await prisma.issuedDfr.findUnique({ where: { id }, include })) ??
     // The address signed into the credential has its own ID.
     (await prisma.issuedDfr.findUnique({ where: { signedId: id }, include }));
-  if (!row) return null;
+  // With a signed ID but no credential ID, issuing never finished.
+  if (!row || (row.signedId && !row.credentialId)) return null;
 
   const did = row.userDid;
 

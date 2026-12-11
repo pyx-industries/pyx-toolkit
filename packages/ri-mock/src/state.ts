@@ -23,6 +23,8 @@ export interface MockRiStore {
   privateKeys: Map<string, JWK>;
   /** credential id -> record */
   credentials: Map<string, IssuedCredentialRecord>;
+  /** tenant + Idempotency-Key -> what was sent with it, and the credential it made */
+  idempotencyKeys: Map<string, { body: string; credentialId: string }>;
 }
 
 export function createStore(): MockRiStore {
@@ -31,6 +33,7 @@ export function createStore(): MockRiStore {
     defaultDid: new Map(),
     privateKeys: new Map(),
     credentials: new Map(),
+    idempotencyKeys: new Map(),
   };
 }
 

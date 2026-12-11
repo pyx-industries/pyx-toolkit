@@ -41,7 +41,8 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     store.defaultDid.clear();
     store.privateKeys.clear();
     store.credentials.clear();
-    return { ok: true, cleared: ['dids', 'defaultDid', 'privateKeys', 'credentials'] };
+    store.idempotencyKeys.clear();
+    return { ok: true, cleared: ['dids', 'defaultDid', 'privateKeys', 'credentials', 'idempotencyKeys'] };
   });
 
   // Tenant resolver. In the real RI this comes from withTenantAuth +
@@ -102,8 +103,17 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     if (!body || !body.credentialPayload || typeof body.credentialPayload !== 'object') {
       return reply.code(400).send({ error: 'invalid_credential_payload' });
     }
+    // Like the real RI: the same key and body give back the same credential.
+    const key = req.headers['idempotency-key'] && `${tenantId} ${req.headers['idempotency-key']}`;
+    const sent = JSON.stringify(body);
+    const earlier = key && store.idempotencyKeys.get(key);
+    if (earlier) {
+      if (earlier.body === sent) return reply.code(201).send({ credentialId: earlier.credentialId });
+      return reply.code(422).send({ error: 'This Idempotency-Key was already used with a different request body.', code: 'IDEMPOTENCY_KEY_MISMATCH' });
+    }
     try {
       const record = await issueCredential(store, tenantId, body as IssueCredentialRequest);
+      if (key) store.idempotencyKeys.set(key, { body: sent, credentialId: record.id });
       // Match the real RI v0.7.x response shape: only `{ credentialId }`.
       // The full artifact is reachable via GET /api/v1/library/{id}.
       return reply.code(201).send({ credentialId: record.id });
