@@ -42,6 +42,8 @@ model IssuedDfr {
   userDidId      String   @map("user_did_id")
   userDid        UserDid  @relation(fields: [userDidId], references: [id], onDelete: Cascade)
   credentialId   String?  @unique @map("credential_id")
+  /// The ID in the address signed into the credential (its `id`).
+  signedId       String?  @unique @map("signed_id")
   libraryRecord  Json     @map("library_record")
   internalName   String?  @map("internal_name")
   credentialName String?  @map("credential_name")

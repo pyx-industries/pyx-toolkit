@@ -66,10 +66,11 @@ export async function loadAndVerifyDfr(
    */
   riClient?: RiClient | null,
 ): Promise<VerifiedDfr | null> {
-  const row = await prisma.issuedDfr.findUnique({
-    where: { id },
-    include: { userDid: true },
-  });
+  const include = { userDid: true };
+  const row =
+    (await prisma.issuedDfr.findUnique({ where: { id }, include })) ??
+    // The address signed into the credential has its own ID.
+    (await prisma.issuedDfr.findUnique({ where: { signedId: id }, include }));
   if (!row) return null;
 
   const did = row.userDid;

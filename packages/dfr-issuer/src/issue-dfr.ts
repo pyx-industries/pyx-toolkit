@@ -15,6 +15,7 @@
  * path against the mock RI + a Prisma stub without a running Postgres.
  */
 
+import { randomUUID } from 'node:crypto';
 import type { PrismaClient, IssuedDfr, UserProfile } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import type { RiClient } from '@pyx-industries/ri-client';
@@ -69,7 +70,9 @@ export async function issueDfr(deps: IssueDfrDeps): Promise<IssueDfrResult> {
     config: deps.config,
   });
 
+  const signedId = randomUUID();
   const payload = buildDfrPayload({
+    credentialId: signedId,
     issuerDid: userDid.did,
     issuerName: deps.user.displayName ?? deps.user.username ?? 'Unknown issuer',
     appPublicUrl: deps.appPublicUrl,
@@ -100,6 +103,7 @@ export async function issueDfr(deps: IssueDfrDeps): Promise<IssueDfrResult> {
     data: {
       userDidId: userDid.id,
       credentialId: issuance.credentialId,
+      signedId,
       libraryRecord: libraryRecord as unknown as Prisma.InputJsonValue,
       internalName: deps.input.internalName?.trim() || null,
       credentialName,

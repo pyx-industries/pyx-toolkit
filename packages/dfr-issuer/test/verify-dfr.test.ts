@@ -48,8 +48,9 @@ function makePrismaStub(): PrismaClient {
       issuedDfrs.push(row);
       return row;
     },
-    findUnique: async (args: { where: { id: string }; include?: { userDid?: boolean } }) => {
-      const row = issuedDfrs.find((r) => r.id === args.where.id);
+    findUnique: async (args: { where: { id?: string; signedId?: string }; include?: { userDid?: boolean } }) => {
+      const [[column, value]] = Object.entries(args.where) as [['id' | 'signedId', string]];
+      const row = issuedDfrs.find((r) => r[column] === value);
       if (!row) return null;
       if (args.include?.userDid) {
         const did = userDids.find((d) => d.id === row.userDidId);
@@ -144,6 +145,19 @@ describe('loadAndVerifyDfr — end-to-end smoke', () => {
     expect(verified!.renderFields.addressHtml).toContain('123 Rural Rd');
     expect(verified!.renderFields.addressHtml).toContain('Byron Bay');
     expect(verified!.renderFields.functionsHtml).toContain('Other crops');
+  });
+
+  it('opens at the address signed into the credential too, and shows the same', async () => {
+    const { prisma, issuedDfr } = await issueOne();
+    const { id: address } = mock.store.credentials.get(issuedDfr.credentialId!)!.credentialPayload as { id: string };
+    const signedId = address.replace('http://localhost:3000/credentials/dfr/', '');
+    expect(signedId).not.toBe(issuedDfr.id);
+    const open = (id: string) => loadAndVerifyDfr(prisma, id, 'http://localhost:3000', visitor());
+    const opened = await open(signedId);
+    expect(opened).not.toBeNull();
+    expect(opened).toEqual(await open(issuedDfr.id));
+    // The RI's own ID for it isn't in the address, so it opens nothing.
+    expect(await open(issuedDfr.credentialId!)).toBeNull();
   });
 
   const trustOf = async (made: Awaited<ReturnType<typeof issueOne>>, client = visitor()) =>
