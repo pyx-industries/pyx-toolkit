@@ -36,6 +36,20 @@ export interface BuildRiClientOptions {
   userAccessToken?: string;
   /** Epoch ms when the user access token expires. */
   userAccessTokenExpiresAt?: number;
+  /**
+   * Set this for anything done as a member. In `bearer` mode it throws
+   * `UserTokenRequiredError` when they have no valid token, so the app can
+   * ask them to sign in again, instead of falling back to the shared M2M.
+   */
+  requireUserToken?: boolean;
+}
+
+/** The member has to sign in again before the RI can act for them. */
+export class UserTokenRequiredError extends Error {
+  constructor() {
+    super('This needs the member to sign in again');
+    this.name = 'UserTokenRequiredError';
+  }
 }
 
 /**
@@ -63,6 +77,11 @@ export function buildRiClient(options: BuildRiClientOptions): RiClient | null {
       baseUrl: config.baseUrl,
       auth: { mode: 'header', tenantId: options.tenantId },
     });
+  }
+
+  const { userAccessToken: token, userAccessTokenExpiresAt: expiresAt } = options;
+  if (options.requireUserToken && (!token || (expiresAt !== undefined && Date.now() >= expiresAt))) {
+    throw new UserTokenRequiredError();
   }
 
   if (options.userAccessToken) {
