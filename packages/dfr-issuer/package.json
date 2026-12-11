@@ -24,10 +24,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./routes": {
-      "types": "./dist/routes.d.ts",
-      "import": "./dist/routes.js"
-    },
     "./prisma": "./prisma"
   },
   "files": [
