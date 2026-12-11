@@ -38,6 +38,7 @@
   "scripts": {
     "prebuild": "npm run prisma:generate",
     "build": "tsc -p tsconfig.json",
+    "prepack": "test -f dist/index.js || (echo 'Not built yet: run npm run build at the repo root first.' >&2; exit 1)",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "prisma:generate": "node prepare-dev-schema.mjs && prisma generate --schema=prisma/dev-schema",
