@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{credentialSubject.name}} - Digital Conformity Credential</title>
+<style>
+  body { font-family: Roboto, system-ui, sans-serif; margin: 0; background: #f6f6f8; color: #091433; }
+  .doc { max-width: 760px; margin: 2rem auto; background: #fff; border: 1px solid #e5e5ea; border-radius: 6px; overflow: hidden; }
+  header { background: #091433; color: #d2bb2d; padding: 1rem 1.5rem; display: flex; align-items: center; gap: 1rem; }
+  header .lockup { display: flex; flex-direction: column; }
+  header .brand { font-weight: 700; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  header .kind { font-size: 1rem; margin-top: 0.25rem; color: #efd765; }
+  .content { padding: 1.5rem; }
+  h1 { margin: 0 0 0.15rem; font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
+  .cred-name { color: #091433aa; font-size: 0.9rem; margin-bottom: 0.75rem; }
+  dl { margin: 0; }
+  .field { display: grid; grid-template-columns: 180px 1fr; gap: 1rem; padding: 0.75rem 0; border-top: 1px solid #efefef; }
+  .field:first-child { border-top: none; }
+  .field dt { font-size: 0.75rem; color: #091433aa; letter-spacing: 0.04em; text-transform: uppercase; }
+  .field dd { margin: 0; font-size: 0.95rem; word-break: break-word; }
+  .field dd address { font-style: normal; line-height: 1.4; }
+  .section { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #efefef; }
+  .section h2 { margin: 0 0 0.5rem; font-size: 0.85rem; letter-spacing: 0.04em; text-transform: uppercase; color: #091433aa; }
+  .section h3 { margin: 0.75rem 0 0.25rem; font-size: 0.9rem; color: #091433; font-weight: 600; }
+  .section ul { margin: 0; padding-left: 1.25rem; }
+  .section li { margin: 0.2rem 0; font-size: 0.9rem; }
+  .section ul.chip-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .section ul.chip-list li { background: #091433; color: #efd765; padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.8rem; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  th { text-align: left; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #091433aa; }
+  th, td { padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px solid #efefef; vertical-align: top; }
+  .claim { padding: 0.6rem 0; border-top: 1px solid #efefef; font-size: 0.9rem; }
+  .claim:first-of-type { border-top: none; }
+  .claim strong { display: block; }
+  .claim .figure { font-weight: 600; }
+  .muted { color: #091433aa; }
+  details.all { margin-top: 1.5rem; border: 1px solid #e5e5ea; border-radius: 6px; }
+  details.all summary { padding: 0.75rem 1rem; cursor: pointer; font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #091433aa; }
+  details.all .tree { padding: 0 1rem 1rem; font-size: 0.85rem; }
+  .tree .row { padding: 0.3rem 0; border-top: 1px solid #efefef; }
+  .tree .key { color: #091433aa; font-family: ui-monospace, Consolas, monospace; font-size: 0.78rem; }
+  .tree .val { overflow-wrap: anywhere; }
+  .tree .row .row { margin-left: 0.9rem; }
+  .tree .item + .item { margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed #d8d8de; }
+  @media (max-width: 520px) { .doc { margin: 0; border-radius: 0; } .field { grid-template-columns: 1fr; gap: 0.2rem; } }
+  @media print { body { background: #fff; } .doc { margin: 0; border: none; } }
+  .section ul.chip-list code { background: transparent; color: #efd765; opacity: 0.8; padding: 0; margin-left: 0.3rem; font-size: 0.7rem; }
+  .field dd, .claim, .section li, td { line-height: 1.65; }
+  code:empty { display: none; }
+  .mark { max-width: 64px; max-height: 64px; } .mark.small { max-width: 20px; max-height: 20px; vertical-align: middle; }
+  .section ul.marks { list-style: none; padding: 0; } .marks li { display: flex; gap: 0.75rem; align-items: center; }
+  .tree .val { max-height: 12rem; overflow-y: auto; }
+  .sub { margin: 0.4rem 0; } dd > .sub:first-child { margin-top: 0; } dd > .sub:last-child { margin-bottom: 0; }
+  code { background: #f6f6f8; padding: 0.15rem 0.4rem; border-radius: 3px; font-size: 0.85rem; }
+  footer { padding: 1rem 1.5rem; background: #f6f6f8; border-top: 1px solid #efefef; font-size: 0.75rem; color: #091433aa; }
+  footer a { color: inherit; text-decoration: underline; word-break: break-all; }
+</style>
+</head>
+<body>
+{{#*inline "value"}}{{#if this.[0]}}{{#each this}}<div class="item">{{> value this}}</div>{{else}}{{this}}{{/each}}{{else}}{{#each this}}<div class="row"><div class="key">{{@key}}</div><div class="val">{{> value this}}</div></div>{{else}}{{this}}{{/each}}{{/if}}{{/inline}}
+{{!-- Dates in words, read letter by letter, because a template can't bring its own code. `on` is a date or a time from the credential. --}}
+{{#*inline "word"}}{{lookup . code}}{{/inline}}
+{{#*inline "day"}}{{> word code=on.[8] [1]="1" [2]="2" [3]="3"}}{{on.[9]}}{{/inline}}
+{{#*inline "month"}}{{#if (lookup . on.[5])}}{{> word code=on.[6] [0]="October" [1]="November" [2]="December"}}{{else}}{{> word code=on.[6] [1]="January" [2]="February" [3]="March" [4]="April" [5]="May" [6]="June" [7]="July" [8]="August" [9]="September"}}{{/if}}{{/inline}}
+{{#*inline "date"}}{{#if on}}{{> day}} {{> month [1]="yes"}} {{on.[0]}}{{on.[1]}}{{on.[2]}}{{on.[3]}}{{/if}}{{/inline}}
+{{#*inline "zone"}}UTC{{#if (lookup . on.[19])}}{{on.[19]}}{{on.[20]}}{{on.[21]}}{{on.[22]}}{{on.[23]}}{{on.[24]}}{{else}}{{#if (lookup . on.[23])}}{{on.[23]}}{{on.[24]}}{{on.[25]}}{{on.[26]}}{{on.[27]}}{{on.[28]}}{{/if}}{{/if}}{{/inline}}
+{{#*inline "when"}}{{#if on}}{{> date}} <span class="muted">at {{on.[11]}}{{on.[12]}}:{{on.[14]}}{{on.[15]}} {{> zone [+]="yes" [-]="yes"}}</span>{{/if}}{{/inline}}
+{{!-- Codes in words. A code that isn't listed here shows as it is. --}}
+{{#*inline "named"}}{{#with (lookup . code)}}{{this}}{{else}}{{code}}{{/with}}{{/inline}}
+{{#*inline "measure"}}<span class="figure">{{value}} {{unit}}</span>{{#if upperTolerance}} (or up to {{upperTolerance}} more){{/if}}{{#if lowerTolerance}} (or up to {{lowerTolerance}} less){{/if}}{{/inline}}
+{{#*inline "kind"}}{{> named code=credentialSubject.attestationType certification="Certificate" declaration="Declaration" inspection="Inspection report" testing="Test report" verification="Verification report" validation="Validation report" calibration="Calibration report"}}{{/inline}}
+{{#*inline "assessor"}}{{> named code=credentialSubject.assessorLevel [3rdParty]="An independent third party" self="The organisation itself" commercial="A related or paid party" buyer="A buyer" membership="An industry or membership body" hybrid="An outside party, using what it was told" unspecified="Not stated"}}{{/inline}}
+{{#*inline "backing"}}{{> named code=credentialSubject.assessmentLevel [authority-globalmra]="Accreditation, under the global arrangement" [authority-extended-mra]="Accreditation, plus a peer review" [authority-mandate]="A government mandate" [authority-peer]="A government peer review" [authority-benchmark]="A benchmarking body, by UNIDO rules" [scheme-cab]="The scheme, which approved the assessor" [scheme-self]="The scheme, which did the assessing" [no-endorsement]="Nobody, or not stated"}}{{/inline}}
+{{#*inline "passed"}}{{> named code=conformance [true]="Passed" [false]="Did not pass"}}{{/inline}}
+{{#*inline "confirmed"}}{{> named code=idVerifiedByCAB [true]="The assessor confirmed its identity" [false]="The assessor did not confirm its identity"}}{{/inline}}
+{{#*inline "ref"}}{{name}}{{#if registeredId}} <span class="muted">({{registeredId}})</span>{{/if}}<br><code>{{id}}</code>{{/inline}}
+{{#*inline "links"}}<ul>{{#each items}}<li>{{linkName}}<br><code>{{linkURL}}</code></li>{{/each}}</ul>{{/inline}}
+{{#*inline "performance"}}{{#each results}}<div>{{metric.name}}{{#with measure}}{{#if ../metric.name}}: {{/if}}{{> measure}}{{/with}}{{#with score}}{{#if ../metric.name}}, {{/if}}rated <span class="figure">{{code}}</span>{{#if rank}} (place {{rank}}){{/if}}{{#if definition}} <span class="muted">{{definition}}</span>{{/if}}{{/with}}</div>{{/each}}{{/inline}}
+{{#*inline "score"}}<span class="figure">{{code}}</span>{{#if rank}} (place {{rank}}){{/if}}{{#if definition}}<br><span class="muted">{{definition}}</span>{{/if}}{{/inline}}
+  <main class="doc">
+    <header>
+      <div class="lockup">
+        <div class="brand">UNTP</div>
+        <div class="kind">Digital Conformity Credential</div>
+      </div>
+    </header>
+    {{!-- notice --}}
+    <div class="content">
+      <h1>{{credentialSubject.name}}</h1>
+      <div class="cred-name">{{name}}</div>
+      {{#if credentialSubject.description}}<p>{{credentialSubject.description}}</p>{{/if}}
+
+      <dl>
+        {{#if credentialSubject.attestationType}}
+        <div class="field">
+          <dt>Kind</dt>
+          <dd>{{> kind}}</dd>
+        </div>
+        {{/if}}
+        {{#with credentialSubject.issuedToParty}}
+        <div class="field">
+          <dt>Issued to</dt>
+          <dd>{{> ref}}{{#if description}}<br>{{description}}{{/if}}</dd>
+        </div>
+        {{/with}}
+        {{#with credentialSubject.referenceScheme}}
+        <div class="field">
+          <dt>Scheme</dt>
+          <dd>{{> ref}}</dd>
+        </div>
+        {{/with}}
+        {{#with credentialSubject.referenceProfile}}
+        <div class="field">
+          <dt>Version of the rules</dt>
+          <dd>{{> ref}}</dd>
+        </div>
+        {{/with}}
+        {{#with credentialSubject.profileScore}}
+        <div class="field">
+          <dt>Overall rating</dt>
+          <dd>{{> score}}</dd>
+        </div>
+        {{/with}}
+        {{#if credentialSubject.assessorLevel}}
+        <div class="field">
+          <dt>Assessed by</dt>
+          <dd>{{> assessor}}</dd>
+        </div>
+        {{/if}}
+        {{#if credentialSubject.assessmentLevel}}
+        <div class="field">
+          <dt>Assessor backed by</dt>
+          <dd>{{> backing}}</dd>
+        </div>
+        {{/if}}
+        {{#with credentialSubject.trustmark}}
+        <div class="field">
+          <dt>Trust mark</dt>
+          <dd><img class="mark" src="data:{{mediaType}};base64,{{imageData}}" alt=""><br>{{name}}{{#if description}}<br><span class="muted">{{description}}</span>{{/if}}</dd>
+        </div>
+        {{/with}}
+        {{#with credentialSubject.conformityCertificate}}
+        <div class="field">
+          <dt>Printable certificate</dt>
+          <dd>{{linkName}}<br><code>{{linkURL}}</code></dd>
+        </div>
+        {{/with}}
+        {{#with credentialSubject.auditableEvidence}}
+        <div class="field">
+          <dt>Evidence</dt>
+          <dd>{{linkName}}<br><code>{{linkURL}}</code></dd>
+        </div>
+        {{/with}}
+        <div class="field">
+          <dt>Certificate ID</dt>
+          <dd><code>{{credentialSubject.id}}</code></dd>
+        </div>
+        <div class="field">
+          <dt>Issued by</dt>
+          <dd>{{issuer.name}}<br><code>{{issuer.id}}</code></dd>
+        </div>
+        <div class="field">
+          <dt>Valid from</dt>
+          <dd>{{> when on=validFrom}}</dd>
+        </div>
+        {{#if validUntil}}
+        <div class="field">
+          <dt>Valid until</dt>
+          <dd>{{> when on=validUntil}}</dd>
+        </div>
+        {{/if}}
+      </dl>
+
+      {{#if credentialSubject.conformityAssessment.length}}
+      <section class="section">
+        <h2>What was assessed</h2>
+        {{#each credentialSubject.conformityAssessment}}
+        <div class="claim">
+          <strong>{{name}}</strong>
+          <div class="figure">{{> passed}}</div>
+          {{> performance results=assessedPerformance}}
+          {{#if description}}<div>{{description}}</div>{{/if}}
+          <div class="muted">Checked on {{> date on=assessmentDate}}</div>
+          {{#if conformityTopic.length}}<div class="muted">About: {{#each conformityTopic}}{{name}}{{#unless @last}}, {{/unless}}{{/each}}</div>{{/if}}
+          {{#each assessmentCriteria}}<div class="muted">Checked against: {{name}} <code>{{id}}</code></div>{{/each}}
+          {{#each referenceStandard}}<div class="muted">Standard: {{name}} <code>{{id}}</code></div>{{/each}}
+          {{#each referenceRegulation}}<div class="muted">Regulation: {{name}} <code>{{id}}</code></div>{{/each}}
+          {{#each assessedProduct}}<div class="sub">Product: {{#with product}}{{name}}{{#if modelNumber}}, model {{modelNumber}}{{/if}}{{#if batchNumber}}, batch {{batchNumber}}{{/if}}{{#if itemNumber}}, serial number {{itemNumber}}{{/if}}<br><code>{{id}}</code>{{/with}}<div class="muted">{{> confirmed}}</div></div>{{/each}}
+          {{#each assessedFacility}}<div class="sub">Facility: {{#with facility}}{{> ref}}{{/with}}<div class="muted">{{> confirmed}}</div></div>{{/each}}
+          {{#with assessedOrganisation}}<div class="sub">Organisation: {{> ref}}</div>{{/with}}
+          {{#if specifiedCondition.length}}<div>Conditions: {{#each specifiedCondition}}{{this}}{{#unless @last}}; {{/unless}}{{/each}}</div>{{/if}}
+          {{#if evidence.length}}<div class="muted">Evidence:</div>{{> links items=evidence}}{{/if}}
+        </div>
+        {{/each}}
+      </section>
+      {{/if}}
+      {{#if credentialSubject.authorisation.length}}
+      <section class="section">
+        <h2>Who authorised the issuer</h2>
+        {{#each credentialSubject.authorisation}}
+        <div class="claim">
+          <strong>{{name}}</strong>
+          {{#with issuingAuthority}}<div>Given by {{> ref}}</div>{{/with}}
+          {{#with endorsementEvidence}}<div class="muted">Proof: {{linkName}} <code>{{linkURL}}</code></div>{{/with}}
+          {{#with trustmark}}<div class="sub"><img class="mark" src="data:{{mediaType}};base64,{{imageData}}" alt=""><br>{{name}}{{#if description}}<br><span class="muted">{{description}}</span>{{/if}}</div>{{/with}}
+        </div>
+        {{/each}}
+      </section>
+      {{/if}}
+
+      <details class="all">
+        <summary>All details</summary>
+        <div class="tree">
+          {{#each credentialSubject}}<div class="row"><div class="key">{{@key}}</div><div class="val">{{> value this}}</div></div>{{/each}}
+        </div>
+      </details>
+    </div>
+    <footer>
+      This page shows what the credential says. It doesn't check it. To make sure it's genuine, open the
+      credential in a UNTP verifier. Template untp-dcc-v1.
+    </footer>
+  </main>
+</body>
+</html>

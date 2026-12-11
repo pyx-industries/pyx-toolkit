@@ -14,7 +14,7 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build -w packages/core -w packages/ri-client -w packages/ri-mock -w packages/dfr-issuer",
+    "build": "npm run build -w packages/core -w packages/ri-client -w packages/ri-mock -w packages/dfr-issuer -w packages/credential-form",
     "pretest": "npm run build",
     "test": "npm run test --workspaces --if-present",
     "pretypecheck": "npm run build",
