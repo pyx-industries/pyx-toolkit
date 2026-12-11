@@ -24,9 +24,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./prisma": "./prisma"
+    "./prisma": "./prisma",
+    "./templates/*": "./assets/render-templates/*"
   },
   "files": [
+    "assets/**",
     "dist/**",
     "prisma/**",
     "README.md",

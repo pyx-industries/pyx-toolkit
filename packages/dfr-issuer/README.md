@@ -25,6 +25,19 @@ The package has no ready-made routes. Your app adds its own and calls `issueDfr`
 
 See the [example-issuer app](../../apps/example-issuer) for all three routes, working.
 
+## Display template
+
+Every DFR links to its display template at `<your site>/.well-known/render-templates/dfr-v1.html`, with a digest of the file. The package includes the file, and your app needs to serve it unchanged at that address:
+
+```ts
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { DFR_V1_TEMPLATE_URL_PATH } from '@pyx-industries/dfr-issuer';
+
+const template = readFileSync(fileURLToPath(import.meta.resolve('@pyx-industries/dfr-issuer/templates/dfr-v1.html')));
+app.get(DFR_V1_TEMPLATE_URL_PATH, (_req, reply) => reply.type('text/html; charset=utf-8').send(template));
+```
+
 ## Env vars
 
 | Variable | Default | Purpose |
