@@ -54,7 +54,9 @@ async function main() {
   const app = Fastify({ logger: true });
   // Prisma 7 requires a driver adapter at construction. Real consumers choose
   // their DB — @prisma/adapter-pg for Postgres, @prisma/adapter-mysql etc.
-  const adapter = new PrismaBetterSqlite3({ url: 'file:./prisma/schema/dev.db' });
+  const adapter = new PrismaBetterSqlite3({
+    url: process.env.EXAMPLE_ISSUER_DB_URL ?? 'file:./prisma/schema/dev.db',
+  });
   const prisma = new PrismaClient({ adapter });
 
   // Seed the stub dev user. Real consumers resolve the user from OIDC and

@@ -30,10 +30,10 @@ apps/example-issuer/demo.sh
 
 Exported at the top of the script with `export PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION=…`. The scope is therefore the bash process running the demo — the variable dies with the shell. It covers both the explicit `npm run db:push` in step 2 and the `db:push` that `npm run start` chains in step 3. The safety story rests on five facts about `demo.sh`:
 
-1. The SQLite path is **hard-coded and relative** (`prisma/schema/dev.db`); cannot be redirected via env.
+1. The SQLite path is **hard-coded and relative** (`prisma/schema/demo.db`). The script sets `EXAMPLE_ISSUER_DB_URL` itself, so a value from your shell can't redirect it.
 2. The schema's datasource is `provider = "sqlite"` — network databases are not reachable.
 3. The script's `rm -f "$DB_FILE"` **runs before `db push`** and the cleanup trap deletes the file **after** the script exits.
-4. The DB is read by exactly one consumer — the `example-issuer` server started + killed by the same script.
+4. The DB is read by exactly one consumer — the `example-issuer` server started + killed by the same script. `npm run dev` keeps its data in a separate `dev.db`.
 5. No `DATABASE_URL` is read anywhere in the chain (not in the schema, not in `prisma.config.ts`, not in `src/server.ts`).
 
 ### Refused — the broader rule

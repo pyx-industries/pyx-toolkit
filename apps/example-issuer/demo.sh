@@ -34,13 +34,29 @@ fi
 
 RI_PORT=4100
 APP_PORT=5100
-DB_FILE="prisma/schema/dev.db"
+# The demo's own database, so it never touches the dev.db that `npm run dev` uses.
+DB_FILE="prisma/schema/demo.db"
+export EXAMPLE_ISSUER_DB_URL="file:./$DB_FILE"
 PIDS=()
+
+port_in_use() {
+  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+}
+
+# Stop before starting or deleting anything if a port is taken. Whatever is
+# using it isn't ours to close.
+for port in $RI_PORT $APP_PORT; do
+  if port_in_use "$port"; then
+    echo "ERROR: port $port is already in use, and this demo needs it."
+    echo "Stop the program using it (\`lsof -i :$port\` shows which), then rerun."
+    exit 1
+  fi
+done
 
 # Prisma 7's AI-agent safety guard refuses `db push` under Claude Code / Cursor /
 # Codex / etc. unless PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION is set. Baking
 # consent is safe HERE ONLY because, for this script:
-#   - DB_FILE is a hard-coded, relative SQLite path (prisma/schema/dev.db)
+#   - DB_FILE is a hard-coded, relative SQLite path (prisma/schema/demo.db)
 #   - the datasource is provider="sqlite" — network DBs are not reachable
 #   - the EXIT trap deletes DB_FILE unconditionally
 #   - exported here (script scope only) so steps 2 (db:push) and 3 (start, which
@@ -48,46 +64,31 @@ PIDS=()
 # See docs/security/prisma-ai-guard.md before copying this pattern elsewhere.
 export PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION="bake consent + document in all three places"
 
+# Job control gives each background job its own process group, with the job's PID
+# as the group id. Cleanup can then stop npm and the server under it, and only those.
+set -m
+
 cleanup() {
   echo ""
   echo "── cleanup ──"
   for pid in "${PIDS[@]:-}"; do
-    kill "$pid" 2>/dev/null || true
+    [ -n "$pid" ] || continue
+    kill -- "-$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
   done
   rm -f "$DB_FILE" 2>/dev/null || true
   echo "demo done. stopped mock RI + example-issuer; removed SQLite db."
 }
 trap cleanup EXIT
-
-# Kill any orphans from a previous interrupted run. The EXIT trap only fires
-# at normal bash exit; a SIGKILL or a Ctrl-C *before* step 1 would leave
-# listeners on :4100 or :5100 alive, and the next run would appear to start
-# clean but curl would hit the stale example-issuer whose in-memory state
-# doesn't match the fresh mock RI (observed symptom:
-# "issuer DID did:web:example.com:users:demo not found for tenant").
-for port in $RI_PORT $APP_PORT; do
-  port_pids=$(lsof -ti ":$port" 2>/dev/null || true)
-  if [ -n "$port_pids" ]; then
-    echo "── killing orphan on :$port (pids: $port_pids) ──"
-    kill $port_pids 2>/dev/null || true
-  fi
-done
-# And any surviving tsx/mock processes not bound to a port (started but
-# crashed before listen, or still in prisma generate).
-orphan_pids=$(pgrep -f 'apps/example-issuer/src/server\.ts|packages/ri-mock/dist/server\.js|pyx-ri-mock' 2>/dev/null || true)
-if [ -n "$orphan_pids" ]; then
-  echo "── killing orphan tsx/mock processes (pids: $orphan_pids) ──"
-  kill $orphan_pids 2>/dev/null || true
-fi
-# Give ports a tick to free up before step 1 tries to bind.
-sleep 0.3
+# Let a running step finish first, so it can't recreate the file after cleanup.
+trap 'exit 143' TERM HUP
 
 echo "── 1. start @pyx-industries/ri-mock on :$RI_PORT ──"
-RI_MOCK_PORT=$RI_PORT npm run mock:ri > /tmp/ri-mock.log 2>&1 &
+RI_MOCK_PORT=$RI_PORT npm run mock:ri < /dev/null > /tmp/ri-mock.log 2>&1 &
 PIDS+=($!)
 # Wait for mock to listen
 for _ in {1..20}; do
-  nc -z 127.0.0.1 $RI_PORT 2>/dev/null && break
+  port_in_use $RI_PORT && break
   sleep 0.5
 done
 
@@ -100,10 +101,10 @@ RI_BASE_URL=http://127.0.0.1:$RI_PORT \
 RI_AUTH_MODE=header \
 DFR_DID_HOST=example.com \
 PORT=$APP_PORT \
-  npm run start --silent > /tmp/example-issuer.log 2>&1 &
+  npm run start --silent < /dev/null > /tmp/example-issuer.log 2>&1 &
 PIDS+=($!)
 for _ in {1..20}; do
-  nc -z 127.0.0.1 $APP_PORT 2>/dev/null && break
+  port_in_use $APP_PORT && break
   sleep 0.5
 done
 
