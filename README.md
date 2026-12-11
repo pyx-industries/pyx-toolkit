@@ -13,6 +13,7 @@ Each UNTP deployment feature ships as its own `@pyx-industries/*` package. Consu
 | [`@pyx-industries/core`](./packages/core) | 🚧 scaffold | Shared foundation — Fastify plugin surface, auth hooks, Prisma base + `UserProfile`, config framework. Peer-dep for every other package. |
 | [`@pyx-industries/ri-client`](./packages/ri-client) | 🚧 scaffold | UNTP Reference Implementation HTTP client. Used by every Issuer feature and the Verifier class. |
 | [`@pyx-industries/dfr-issuer`](./packages/dfr-issuer) | 🚧 scaffold | Digital Facility Record issuer. First worked Issuer-class package per ARC-001-EJM-v1.0. |
+| [`@pyx-industries/credential-form`](./packages/credential-form) | first version, not on npm yet | React form that builds itself from a UNTP schema, for all five credential types. Try it in [`apps/example-form`](./apps/example-form). |
 
 Future packages (per `ARC-001-ROAD-v1.0`): `@pyx-industries/dcr-issuer`, `@pyx-industries/dpp-issuer`, `@pyx-industries/dcc-issuer`, `@pyx-industries/dia-issuer`, `@pyx-industries/verifier`, `@pyx-industries/cvc-authoring`, `@pyx-industries/extension-authoring`, `@pyx-industries/idr-streamer`, `@pyx-industries/credential-graph`.
 
