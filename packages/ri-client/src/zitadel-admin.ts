@@ -49,7 +49,7 @@ export class ZitadelAdminClient {
    * JIT users only have one external IDP.
    */
   async getUserIdpLinks(userId: string): Promise<Array<{ idpId: string; externalUserId: string; displayName?: string }>> {
-    const res = await this.request('POST', `/management/v1/users/${encodeURIComponent(userId)}/idp_links/_search`, {});
+    const res = await this.request('POST', `/management/v1/users/${encodeURIComponent(userId)}/idps/_search`, {});
     const data = (res as { result?: Array<Record<string, unknown>> }).result ?? [];
     return data.map((r) => {
       const link: { idpId: string; externalUserId: string; displayName?: string } = {
@@ -64,17 +64,19 @@ export class ZitadelAdminClient {
   /**
    * Resolve the central-IDP sub for a right-hand user. Falls back to
    * the right-hand sub when no federated IDP link is present (dev-login
-   * or a locally-created user); callers should treat this as best-
-   * effort identity.
+   * or a locally-created user). Throws when the lookup fails: Zitadel
+   * keeps a user's first grant, so a role on the wrong ID would stay.
    */
   async resolveCentralSub(rightHandUserId: string): Promise<string> {
+    let links: Awaited<ReturnType<typeof this.getUserIdpLinks>>;
     try {
-      const links = await this.getUserIdpLinks(rightHandUserId);
-      if (links.length > 0 && links[0]!.externalUserId) return links[0]!.externalUserId;
-    } catch {
-      // Silent fall-through.
+      links = await this.getUserIdpLinks(rightHandUserId);
+    } catch (err) {
+      // Callers log this, so leave out the user's ID and Zitadel's answer.
+      const status = / -> (\d+):/.exec((err as Error).message)?.[1];
+      throw new Error(`Couldn't look up the user's linked login (${status ? `HTTP ${status}` : 'no answer'})`);
     }
-    return rightHandUserId;
+    return links[0]?.externalUserId || rightHandUserId;
   }
 
   /**
