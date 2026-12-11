@@ -53,16 +53,31 @@ for port in $RI_PORT $APP_PORT; do
   fi
 done
 
-# Prisma 7's AI-agent safety guard refuses `db push` under Claude Code / Cursor /
-# Codex / etc. unless PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION is set. Baking
-# consent is safe HERE ONLY because, for this script:
-#   - DB_FILE is a hard-coded, relative SQLite path (prisma/schema/demo.db)
-#   - the datasource is provider="sqlite" — network DBs are not reachable
-#   - the EXIT trap deletes DB_FILE unconditionally
-#   - exported here (script scope only) so steps 2 (db:push) and 3 (start, which
-#     chains db:push) both see it; bash exit kills the scope.
-# See docs/security/prisma-ai-guard.md before copying this pattern elsewhere.
-export PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION="bake consent + document in all three places"
+# Only ever touch the demo's own SQLite file. Ask Prisma's own config loader which
+# address it will use, and stop if the files were changed to point anywhere else.
+# No consent for Prisma's AI-agent guard is set here, and none is needed: `db push`
+# without --accept-data-loss isn't a destructive command. Keep it that way. See
+# docs/security/prisma-ai-guard.md.
+target=$(node --input-type=module -e '
+  import { readdirSync, readFileSync } from "node:fs";
+  import { loadConfigFromFile } from "@prisma/config";
+  const schema = readdirSync("prisma/schema", { recursive: true })
+    .filter((f) => f.endsWith(".prisma"))
+    .map((f) => readFileSync(`prisma/schema/${f}`, "utf8"))
+    .join("\n")
+    .replace(/\/\/.*/g, "");
+  const providers = [...schema.matchAll(/\bdatasource\s+\w+\s*\{[^}]*?\bprovider\s*=\s*"([^"]*)"/g)];
+  const { config, error } = await loadConfigFromFile({});
+  if (error) throw new Error(`could not load prisma.config.ts (${error._tag})`);
+  const ownFile = config.datasource?.url === process.env.EXAMPLE_ISSUER_DB_URL;
+  console.log(providers.map((m) => m[1]).join("+"), ownFile ? "own-file" : "another-address");
+')
+if [ "$target" != "sqlite own-file" ]; then
+  echo "ERROR: this demo only runs on its own SQLite file, $DB_FILE."
+  echo "The Prisma schema or prisma.config.ts points somewhere else ($target)."
+  echo "Nothing was changed. Use \`npm run dev\` to run against your own database."
+  exit 1
+fi
 
 # Job control gives each background job its own process group, with the job's PID
 # as the group id. Cleanup can then stop npm and the server under it, and only those.
