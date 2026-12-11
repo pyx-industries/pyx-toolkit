@@ -69,6 +69,8 @@ export interface IssuedCredentialRecord {
   credentialPayload: Record<string, unknown>;
   credentialType?: string;
   version?: string;
+  /** Set by tests to see what a revoked credential looks like. */
+  revoked?: boolean;
   createdAt: string;
 }
 

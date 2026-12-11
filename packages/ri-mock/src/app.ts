@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { decodeJwt } from 'jose';
 import type { MockRiStore } from './state.js';
 import {
   createStore,
@@ -8,6 +9,7 @@ import {
   issueCredential,
   toLibraryRecord,
   toStorageArtifact,
+  verifyCredential,
 } from './state.js';
 import { DID_METHODS, DID_TYPES, type CreateDidRequest, type IssueCredentialRequest } from './types.js';
 
@@ -108,6 +110,18 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     } catch (err) {
       return reply.code(400).send({ error: 'issue_failed', message: (err as Error).message });
     }
+  });
+
+  // Public, like the real one: no tenant needed.
+  app.post('/api/v1/credentials/verify', async (req, reply) => {
+    const { uri, digestMultibase } = (req.body ?? {}) as { uri?: unknown; digestMultibase?: unknown };
+    const id = typeof uri === 'string' ? /\/__mock-storage\/([^/]+)\.json$/.exec(uri)?.[1] : undefined;
+    const record = id && store.credentials.get(id);
+    if (!record) return reply.code(502).send({ error: 'Failed to fetch credential', code: 'UPSTREAM_ERROR' });
+    if (digestMultibase !== undefined && digestMultibase !== toLibraryRecord(record, '').digestMultibase) {
+      return reply.code(422).send({ error: 'Credential digest does not match the expected digest', code: 'DIGEST_MISMATCH' });
+    }
+    return { ...(await verifyCredential(store, record)), decodedCredential: decodeJwt(record.jws) };
   });
 
   // Library record — maps to the real RI's GET /api/v1/library/{id}.
