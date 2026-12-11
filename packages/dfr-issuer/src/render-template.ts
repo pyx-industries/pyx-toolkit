@@ -39,9 +39,8 @@ export const DFR_V1_TEMPLATE_DIGEST = 'uEiBsm4jpyOTKGRAw8rKDoP1A0Yu70NPFo19A40fm
  * built-in helpers only. "All details" lists every field in the subject, so
  * fields added by an extension show without a new template.
  *
- * NOT the default yet: our own credential page has to render with Handlebars
- * first. The file must also be served with `Access-Control-Allow-Origin: *`,
- * or viewers on other sites can't load it.
+ * Serve the file with `Access-Control-Allow-Origin: *`, or viewers on other
+ * sites can't load it. v1 stays for credentials already issued with it.
  */
 export const DFR_V2_TEMPLATE_URL_PATH = '/.well-known/render-templates/dfr-v2.html';
 
@@ -107,9 +106,9 @@ export function buildDfrRenderMethod(appPublicUrl: string): {
   const base = appPublicUrl.replace(/\/$/, '');
   return {
     type: ['RenderTemplate2024'],
-    name: 'Pyx DFR v1',
-    url: `${base}${DFR_V1_TEMPLATE_URL_PATH}`,
-    digestMultibase: DFR_V1_TEMPLATE_DIGEST,
+    name: 'Pyx DFR v2',
+    url: `${base}${DFR_V2_TEMPLATE_URL_PATH}`,
+    digestMultibase: DFR_V2_TEMPLATE_DIGEST,
     mediaType: 'text/html',
   };
 }
