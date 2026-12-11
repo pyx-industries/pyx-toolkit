@@ -14,8 +14,10 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build -w packages/core -w packages/ri-client -w packages/ri-mock -w packages/dfr-issuer",
+    "pretest": "npm run build",
     "test": "npm run test --workspaces --if-present",
+    "pretypecheck": "npm run build",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "changeset": "changeset",

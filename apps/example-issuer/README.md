@@ -12,7 +12,7 @@ A stranger clones this repo and has a working UNTP DFR issuer running in under 3
 git clone https://github.com/pyx-industries/pyx-toolkit
 cd pyx-toolkit
 npm install
-npm run build                    # build all @pyx-industries/* packages so the demo can import their dist/
+npm run build                    # builds the packages in the order they need each other
 cd apps/example-issuer
 npm run demo
 ```

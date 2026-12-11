@@ -25,12 +25,13 @@
     }
   },
   "files": [
+    "bin/**",
     "dist/**",
     "README.md",
     "LICENSE"
   ],
   "bin": {
-    "pyx-ri-mock": "./dist/server.js"
+    "pyx-ri-mock": "./bin/pyx-ri-mock.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

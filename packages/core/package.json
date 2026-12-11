@@ -25,9 +25,10 @@
     "./prisma": "./prisma"
   },
   "bin": {
-    "pyx-compose-schema": "./dist/compose-schema.js"
+    "pyx-compose-schema": "./bin/pyx-compose-schema.js"
   },
   "files": [
+    "bin/**",
     "dist/**",
     "prisma/**",
     "README.md",
