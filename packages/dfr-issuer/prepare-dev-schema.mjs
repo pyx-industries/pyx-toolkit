@@ -15,4 +15,4 @@ copyFileSync(
   resolve(here, 'prisma/dfr.prisma'),
   resolve(here, 'prisma/dev-schema/20-dfr.prisma'),
 );
-console.log('dev-schema composed from @pyx/core + @pyx/dfr-issuer fragments');
+console.log('dev-schema composed from @pyx-industries/core + @pyx-industries/dfr-issuer fragments');

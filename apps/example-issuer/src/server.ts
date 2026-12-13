@@ -1,5 +1,5 @@
 /**
- * example-issuer — minimal reference consumer of @pyx/* packages.
+ * example-issuer — minimal reference consumer of @pyx-industries/* packages.
  *
  * Boots Fastify with three routes mirroring ta-dash's DFR issuer pattern:
  *   - POST /credentials/dfr       : issue a DFR (ensureCommunityDid → issueDfr)
@@ -8,21 +8,21 @@
  *
  * No auth wired — a hardcoded dev user. Real consumers plug OIDC here.
  * Config comes from env vars validated inline; a real deployment would
- * use a zod schema or @pyx/core's framework (not yet in @pyx/core as of
+ * use a zod schema or @pyx-industries/core's framework (not yet in @pyx-industries/core as of
  * 0.x, per the "graduate-to-core on second use" discipline).
  */
 
 import Fastify from 'fastify';
 import { PrismaClient } from '@prisma/client';
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
-import { buildRiClient } from '@pyx/ri-client';
+import { buildRiClient } from '@pyx-industries/ri-client';
 import {
   ensureCommunityDid,
   issueDfr,
   loadAndVerifyDfr,
   buildDidDocument,
   type DfrIssuerConfig,
-} from '@pyx/dfr-issuer';
+} from '@pyx-industries/dfr-issuer';
 
 const PORT = Number(process.env.PORT ?? '5100');
 const HOST = process.env.HOST ?? '127.0.0.1';

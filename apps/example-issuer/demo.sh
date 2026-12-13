@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# demo.sh — one-shot dogfood eject-test for @pyx/dfr-issuer (EJM §5).
+# demo.sh — one-shot dogfood eject-test for @pyx-industries/dfr-issuer (EJM §5).
 #
 # What it proves: a stranger can clone this repo, install, and have a working
 # UNTP DFR issuer running against a mock RI inside 30 seconds — with ZERO
 # Pyx involvement.
 #
 # Flow:
-#   1. Start @pyx/ri-mock on :4100
+#   1. Start @pyx-industries/ri-mock on :4100
 #   2. Push Prisma schema to a fresh SQLite db
 #   3. Start the example-issuer server on :5100
 #   4. curl POST /credentials/dfr with a demo facility payload
@@ -82,7 +82,7 @@ fi
 # Give ports a tick to free up before step 1 tries to bind.
 sleep 0.3
 
-echo "── 1. start @pyx/ri-mock on :$RI_PORT ──"
+echo "── 1. start @pyx-industries/ri-mock on :$RI_PORT ──"
 RI_MOCK_PORT=$RI_PORT npm run mock:ri > /tmp/ri-mock.log 2>&1 &
 PIDS+=($!)
 # Wait for mock to listen
@@ -144,10 +144,10 @@ echo ""
 echo "✅ dogfood eject-test passed."
 echo ""
 echo "What just happened:"
-echo "  - @pyx/ri-mock accepted a POST /api/v1/credentials (via @pyx/ri-client)"
-echo "  - @pyx/dfr-issuer's ensureCommunityDid minted a did:web"
-echo "  - @pyx/dfr-issuer's issueDfr signed + persisted to SQLite"
-echo "  - @pyx/dfr-issuer's loadAndVerifyDfr returned a trust=verified DFR"
+echo "  - @pyx-industries/ri-mock accepted a POST /api/v1/credentials (via @pyx-industries/ri-client)"
+echo "  - @pyx-industries/dfr-issuer's ensureCommunityDid minted a did:web"
+echo "  - @pyx-industries/dfr-issuer's issueDfr signed + persisted to SQLite"
+echo "  - @pyx-industries/dfr-issuer's loadAndVerifyDfr returned a trust=verified DFR"
 echo ""
-echo "All of this with ZERO Pyx involvement. Install @pyx/* in your own app,"
+echo "All of this with ZERO Pyx involvement. Install @pyx-industries/* in your own app,"
 echo "point at your own RI, and you have a DFR issuer."

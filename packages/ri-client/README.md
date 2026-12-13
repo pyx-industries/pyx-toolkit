@@ -1,4 +1,4 @@
-# @pyx/ri-client
+# @pyx-industries/ri-client
 
 Thin HTTP client for the UNTP Reference Implementation (`tests-untp`).
 
@@ -13,11 +13,11 @@ Thin HTTP client for the UNTP Reference Implementation (`tests-untp`).
 
 ## Why it's its own package
 
-Every Issuer-class deployment feature (`@pyx/dfr-issuer`, future `@pyx/dcr-issuer`, etc.) talks to the RI through this client. Verifier-class features (future `@pyx/verifier`) use its library-record retrieval surface too. Sharing it as a package (rather than copying it into each feature) keeps the RI contract in one place and makes upstream RI version updates a single-point change.
+Every Issuer-class deployment feature (`@pyx-industries/dfr-issuer`, future `@pyx-industries/dcr-issuer`, etc.) talks to the RI through this client. Verifier-class features (future `@pyx-industries/verifier`) use its library-record retrieval surface too. Sharing it as a package (rather than copying it into each feature) keeps the RI contract in one place and makes upstream RI version updates a single-point change.
 
 ## Peer dependency
 
-- `@pyx/core` `0.x`
+- `@pyx-industries/core` `0.x`
 
 ## License
 

@@ -1,5 +1,5 @@
 /**
- * @pyx/dfr-issuer — UNTP Digital Facility Record issuer.
+ * @pyx-industries/dfr-issuer — UNTP Digital Facility Record issuer.
  *
  * Primary exports grouped by responsibility. Consumers typically use:
  *   - `issueDfr` + `DfrInput` to issue a DFR

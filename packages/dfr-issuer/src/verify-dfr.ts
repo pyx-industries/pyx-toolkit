@@ -16,8 +16,8 @@ import type { PrismaClient } from '@prisma/client';
 import { buildDfrRenderMethod } from './render-template.js';
 import type { DfrRenderFields } from './render-template.js';
 import { renderFieldsFromVc } from './render-fields.js';
-import type { RiClient, RiLibraryRecord } from '@pyx/ri-client';
-import { RiLibraryRecordSchema } from '@pyx/ri-client';
+import type { RiClient, RiLibraryRecord } from '@pyx-industries/ri-client';
+import { RiLibraryRecordSchema } from '@pyx-industries/ri-client';
 
 export type TrustState =
   | { status: 'verified'; label: string }
@@ -62,7 +62,7 @@ export async function loadAndVerifyDfr(
   appPublicUrl: string,
   /**
    * Optional RI client for fresh library-record lookup. Consumer builds it
-   * via `@pyx/ri-client`'s `buildRiClient` with their own config + tenant
+   * via `@pyx-industries/ri-client`'s `buildRiClient` with their own config + tenant
    * context. When null/undefined, verification falls back to the persisted
    * snapshot — fine for most read paths but misses revocations committed
    * after issuance.

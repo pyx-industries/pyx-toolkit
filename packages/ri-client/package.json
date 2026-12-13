@@ -1,7 +1,7 @@
 {
-  "name": "@pyx/ri-client",
+  "name": "@pyx-industries/ri-client",
   "version": "0.1.0",
-  "description": "UNTP Reference Implementation HTTP client. Used by every @pyx/* Issuer feature and the future Verifier class.",
+  "description": "UNTP Reference Implementation HTTP client. Used by every @pyx-industries/* Issuer feature and the future Verifier class.",
   "keywords": [
     "untp",
     "pyx",
@@ -37,11 +37,11 @@
     "zod": "^4.6.6"
   },
   "peerDependencies": {
-    "@pyx/core": "^0.1.0"
+    "@pyx-industries/core": "^0.1.0"
   },
   "devDependencies": {
-    "@pyx/core": "*",
-    "@pyx/ri-mock": "*",
+    "@pyx-industries/core": "*",
+    "@pyx-industries/ri-mock": "*",
     "fastify": "^5.6.0",
     "jose": "^5.9.6",
     "typescript": "^5.6.0",

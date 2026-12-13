@@ -2,7 +2,7 @@
   "name": "pyx-toolkit",
   "version": "0.0.0",
   "private": true,
-  "description": "Monorepo root for @pyx/* UNTP deployment-feature packages. Individual packages publish; this root does not.",
+  "description": "Monorepo root for @pyx-industries/* UNTP deployment-feature packages. Individual packages publish; this root does not.",
   "homepage": "https://github.com/pyx-industries/pyx-toolkit",
   "repository": {
     "type": "git",

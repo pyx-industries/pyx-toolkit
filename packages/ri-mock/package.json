@@ -1,7 +1,7 @@
 {
-  "name": "@pyx/ri-mock",
+  "name": "@pyx-industries/ri-mock",
   "version": "0.1.0",
-  "description": "Mock UNTP Reference Implementation for integration testing. In-memory state, real Ed25519/JWS signing via `jose`, no OIDC (accepts `x-tenant-id` header). Used by @pyx/ri-client's tests and by external consumers of @pyx/* packages that need a local RI stub.",
+  "description": "Mock UNTP Reference Implementation for integration testing. In-memory state, real Ed25519/JWS signing via `jose`, no OIDC (accepts `x-tenant-id` header). Used by @pyx-industries/ri-client's tests and by external consumers of @pyx-industries/* packages that need a local RI stub.",
   "keywords": [
     "untp",
     "pyx",

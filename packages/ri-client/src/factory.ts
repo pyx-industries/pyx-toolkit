@@ -4,7 +4,7 @@ import { UserSessionTokenProvider, ZitadelTokenProvider } from './token-provider
 
 /**
  * Config shape the factory needs. Consumer applications (ta-dash, example-issuer,
- * customer CAPs) provide this from their own validated env config — @pyx/ri-client
+ * customer CAPs) provide this from their own validated env config — @pyx-industries/ri-client
  * does not read env vars itself (E-5 dependency contract per ARC-001-EJM-v1.0).
  */
 export interface RiConfig {

@@ -2,19 +2,19 @@
 
 Open-source npm packages for building UN Transparency Protocol (UNTP) deployment features — the ejectable components that customer-CAP operators install to run their own UNTP infrastructure.
 
-**License**: Apache-2.0 · **npm namespace**: `@pyx/*` · **Maintainer**: [Pyx Industries](https://pyx.io)
+**License**: Apache-2.0 · **npm namespace**: `@pyx-industries/*` · **Maintainer**: [Pyx Industries](https://pyx.io)
 
 ## What's in this repo
 
-Each UNTP deployment feature ships as its own `@pyx/*` package. Consumers install only what they need.
+Each UNTP deployment feature ships as its own `@pyx-industries/*` package. Consumers install only what they need.
 
 | Package | Status | Purpose |
 |---|---|---|
-| [`@pyx/core`](./packages/core) | 🚧 scaffold | Shared foundation — Fastify plugin surface, auth hooks, Prisma base + `UserProfile`, config framework. Peer-dep for every other package. |
-| [`@pyx/ri-client`](./packages/ri-client) | 🚧 scaffold | UNTP Reference Implementation HTTP client. Used by every Issuer feature and the Verifier class. |
-| [`@pyx/dfr-issuer`](./packages/dfr-issuer) | 🚧 scaffold | Digital Facility Record issuer. First worked Issuer-class package per ARC-001-EJM-v1.0. |
+| [`@pyx-industries/core`](./packages/core) | 🚧 scaffold | Shared foundation — Fastify plugin surface, auth hooks, Prisma base + `UserProfile`, config framework. Peer-dep for every other package. |
+| [`@pyx-industries/ri-client`](./packages/ri-client) | 🚧 scaffold | UNTP Reference Implementation HTTP client. Used by every Issuer feature and the Verifier class. |
+| [`@pyx-industries/dfr-issuer`](./packages/dfr-issuer) | 🚧 scaffold | Digital Facility Record issuer. First worked Issuer-class package per ARC-001-EJM-v1.0. |
 
-Future packages (per `ARC-001-ROAD-v1.0`): `@pyx/dcr-issuer`, `@pyx/dpp-issuer`, `@pyx/dcc-issuer`, `@pyx/dia-issuer`, `@pyx/verifier`, `@pyx/cvc-authoring`, `@pyx/extension-authoring`, `@pyx/idr-streamer`, `@pyx/credential-graph`.
+Future packages (per `ARC-001-ROAD-v1.0`): `@pyx-industries/dcr-issuer`, `@pyx-industries/dpp-issuer`, `@pyx-industries/dcc-issuer`, `@pyx-industries/dia-issuer`, `@pyx-industries/verifier`, `@pyx-industries/cvc-authoring`, `@pyx-industries/extension-authoring`, `@pyx-industries/idr-streamer`, `@pyx-industries/credential-graph`.
 
 ## Who this is for
 
@@ -39,18 +39,18 @@ Each package ships a per-feature `EJECT.md` instantiating EJM §4's template.
 ## Installation
 
 ```bash
-npm install @pyx/core @pyx/dfr-issuer @pyx/ri-client
+npm install @pyx-industries/core @pyx-industries/dfr-issuer @pyx-industries/ri-client
 ```
 
 See the [example-issuer app](./apps/example-issuer) for a minimal reference consumer wiring these together end-to-end.
 
 ## Eject / self-host documentation
 
-Public self-serve eject guide: [`docs/eject/`](./docs/eject/) — follow this if you want to run any `@pyx/*` deployment feature against your own UNTP Reference Implementation without Pyx involvement.
+Public self-serve eject guide: [`docs/eject/`](./docs/eject/) — follow this if you want to run any `@pyx-industries/*` deployment feature against your own UNTP Reference Implementation without Pyx involvement.
 
 ## Status
 
-This repo is in **Phase 1.5** — initial scaffolding and first-package extraction underway. DFR issuer is the pilot. Target: first `@pyx/*` 0.x releases by end of Phase 1.5.
+This repo is in **Phase 1.5** — initial scaffolding and first-package extraction underway. DFR issuer is the pilot. Target: first `@pyx-industries/*` 0.x releases by end of Phase 1.5.
 
 Track progress in the [GitHub project board](https://github.com/pyx-industries/pyx-toolkit) and read [`ARC-001-ROAD-v1.0`](https://github.com/pyx-industries/pyx-trust-architecture) for the full roadmap.
 
