@@ -129,7 +129,6 @@ export class ZitadelAdminClient {
     return true;
   }
 
-
   /**
    * High-level convenience: ensure the user has `tenant:<centralSub>`
    * on the RI's project. Creates the role if missing; grants it to the
@@ -169,6 +168,5 @@ export class ZitadelAdminClient {
 
 /** True only for Zitadel's "already exists" answer (HTTP 409), not for any error that mentions 409. */
 function alreadyExists(err: unknown): boolean {
-  const message = (err as Error).message;
-  return / -> 409: /.test(message) || /already exists/i.test(message);
+  return / -> 409: /.test((err as Error).message);
 }
