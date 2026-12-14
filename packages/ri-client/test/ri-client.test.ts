@@ -99,7 +99,8 @@ describe('adopting a DID after a 409, as the real RI answers', () => {
   afterEach(() => server.close());
 
   it('finds the DID by its address when the list has no alias', async () => {
-    const did = 'did:web:vckit.example.com:community-pyx-io-users-alice'.replace('community-pyx-io-users-alice', managedDidSuffix('community.pyx.io:users:alice'));
+    // How the real RI writes the DID for the alias community.pyx.io:users:alice.
+    const did = 'did:web:vckit.example.com:communitypyxiousersalice';
     server = createServer(async (req, res) => {
       for await (const _ of req);
       const listed = { id: 'd1', did, type: 'MANAGED', method: 'DID_WEB', keyId: `${did}#key-1`, isDefault: true, status: 'ACTIVE', createdAt: '2026-12-15T00:00:00.000Z', updatedAt: '2026-12-15T00:00:00.000Z' };
