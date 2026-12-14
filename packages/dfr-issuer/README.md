@@ -12,7 +12,7 @@ See [EJECT.md](./EJECT.md) for the per-feature eject documentation (how to self-
 - Mints a managed `did:web:<your-domain>:users:<slug>` under that tenant
 - Serves the user's DID document at `GET /users/<slug>/did.json`
 - Issues DFR credentials via the RI (`POST /api/v1/credentials`) with `credentialType: "DigitalFacilityRecord"`
-- Persists a library-record snapshot per issued DFR (`IssuedDfr` model) so verification doesn't require an RI round-trip
+- Persists a library-record snapshot per issued DFR (`IssuedDfr` model), and asks the RI to check each credential when it's viewed
 - Ships a React page (`IssueDfr.tsx`) for the authoring UX
 
 ## Installation
