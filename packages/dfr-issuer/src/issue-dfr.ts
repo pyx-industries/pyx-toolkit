@@ -9,8 +9,8 @@
  *   4. GET /api/v1/library/{id} → library-record snapshot (verification,
  *      storage pointer, revocation status entries)
  *   5. Finish the IssuedDfr row with the library-record snapshot and the
- *      RI-side credentialId. verify-dfr reads from this snapshot — ta-dash
- *      does not re-verify locally.
+ *      RI-side credentialId. verify-dfr uses it for the stored digest and
+ *      asks the RI to check the credential each time it's viewed.
  *
  * Injection-shaped (prisma + riClient) so tests can exercise the whole
  * path against the mock RI + a Prisma stub without a running Postgres.
@@ -139,7 +139,7 @@ export async function issueDfr(deps: IssueDfrDeps): Promise<IssueDfrResult> {
 
   // F-05f: pull the library record snapshot so the issuer row owns the
   // RI's view of the credential (verification result, storage pointer,
-  // status entries). verify-dfr reads from this snapshot.
+  // status entries). verify-dfr uses it for the stored digest.
   const libraryRecord = await deps.riClient.getLibraryRecord(issuance.credentialId);
 
   const issuedDfr = await deps.prisma.issuedDfr.update({
