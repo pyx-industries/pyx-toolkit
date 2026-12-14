@@ -27,7 +27,7 @@ See the [example-issuer app](../../apps/example-issuer) for all three routes, wo
 
 ## Display template
 
-Every DFR links to its display template at `<your site>/.well-known/render-templates/dfr-v1.html`, with a digest of the file. The package includes the file, and your app needs to serve it unchanged at that address:
+Every DFR links to the display template it was issued with, under `<your site>/.well-known/render-templates/`, with a digest of the file. The package includes the templates (`@pyx-industries/dfr-issuer/templates/*`), and your app needs to serve each one unchanged at that address, with `Access-Control-Allow-Origin: *` so other UNTP viewers can load it. For template v1:
 
 ```ts
 import { readFileSync } from 'node:fs';
