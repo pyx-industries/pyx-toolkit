@@ -100,6 +100,20 @@ async function request<T>(opts: {
   return { status: response.status, data: data as T };
 }
 
+/**
+ * The last part of a MANAGED did:web, made from its alias the way the RI's
+ * did:web normalisation does it: lower case, spaces to hyphens, and only
+ * letters, digits and single hyphens left.
+ */
+export function managedDidSuffix(alias: string): string {
+  return alias
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
 export function createRiClient(options: RiClientOptions): RiClient {
   const { baseUrl, auth } = options;
 
@@ -123,9 +137,18 @@ export function createRiClient(options: RiClientOptions): RiClient {
       });
 
       if (status === 409) {
-        // Adopt the existing DID for the same alias — tenant-scoped list.
+        // Adopt the existing DID for the same alias, from this tenant's list.
+        // The real RI leaves the alias out of that list, so match on the DID
+        // too: it ends with the alias the way the RI normalises it.
         const dids = await this.listDids();
-        const existing = dids.find((d) => d.alias === input.alias);
+        const wanted = managedDidSuffix(input.alias);
+        const existing =
+          dids.find((d) => d.alias === input.alias) ??
+          dids.find(
+            (d) =>
+              d.type === 'MANAGED' &&
+              (d.did.endsWith(`:${wanted}`) || managedDidSuffix(d.did.replace(/^did:web:/, '')) === wanted),
+          );
         if (!existing) {
           throw new Error(
             `RI 409 on createManagedDid(alias=${input.alias}) but no matching DID found on this tenant`,

@@ -1,4 +1,4 @@
-export { createRiClient, RiHttpError } from './client.js';
+export { createRiClient, managedDidSuffix, RiHttpError } from './client.js';
 export type { RiAuth, RiClient, RiClientOptions } from './client.js';
 export { ZitadelTokenProvider, StaticTenantProvider, UserSessionTokenProvider } from './token-provider.js';
 export type { TokenProvider } from './token-provider.js';
