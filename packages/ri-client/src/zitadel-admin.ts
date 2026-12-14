@@ -92,17 +92,14 @@ export class ZitadelAdminClient {
       });
       return true;
     } catch (err) {
-      const message = (err as Error).message;
-      if (message.includes('409') || message.toLowerCase().includes('already exists')) {
-        return false;
-      }
+      if (alreadyExists(err)) return false;
       throw err;
     }
   }
 
   /**
-   * Grant a user a project-role. Idempotent via same 409-tolerance.
-   * Note: Zitadel's grants API takes an array of role keys.
+   * Grant a user a project-role. Returns true if the role was added, false
+   * if the user already had it. Note: Zitadel's grants API takes an array of role keys.
    */
   async grantUserProjectRole(userId: string, projectId: string, roleKey: string): Promise<boolean> {
     try {
@@ -112,13 +109,26 @@ export class ZitadelAdminClient {
       });
       return true;
     } catch (err) {
-      const message = (err as Error).message;
-      if (message.includes('409') || message.toLowerCase().includes('already exists')) {
-        return false;
-      }
-      throw err;
+      if (!alreadyExists(err)) throw err;
     }
+    // Zitadel keeps one grant per user and project. If the user already has
+    // one here, for another role, the new role has to be added to it.
+    // Otherwise the user signs in without a tenant role.
+    const found = (await this.request('POST', '/management/v1/users/grants/_search', {
+      queries: [{ userIdQuery: { userId } }, { projectIdQuery: { projectId } }],
+    })) as { result?: Array<{ id: string; projectId?: string; roleKeys?: string[] }> } | null;
+    const grant = found?.result?.find((g) => g.projectId === projectId);
+    if (!grant) throw new Error(`Zitadel admin: the user has a grant on project ${projectId}, but it could not be found`);
+    const roleKeys = grant.roleKeys ?? [];
+    if (roleKeys.includes(roleKey)) return false;
+    await this.request(
+      'PUT',
+      `/management/v1/users/${encodeURIComponent(userId)}/grants/${encodeURIComponent(grant.id)}`,
+      { roleKeys: [...roleKeys, roleKey] },
+    );
+    return true;
   }
+
 
   /**
    * High-level convenience: ensure the user has `tenant:<centralSub>`
@@ -137,7 +147,7 @@ export class ZitadelAdminClient {
     return { centralSub, roleKey, createdRole, grantedRole };
   }
 
-  private async request(method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
+  private async request(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<unknown> {
     const url = `${this.baseUrl.replace(/\/$/, '')}${path}`;
     const init: RequestInit = {
       method,
@@ -155,4 +165,10 @@ export class ZitadelAdminClient {
     if (res.status === 204) return null;
     return res.json();
   }
+}
+
+/** True only for Zitadel's "already exists" answer (HTTP 409), not for any error that mentions 409. */
+function alreadyExists(err: unknown): boolean {
+  const message = (err as Error).message;
+  return / -> 409: /.test(message) || /already exists/i.test(message);
 }
