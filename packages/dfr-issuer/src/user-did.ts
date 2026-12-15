@@ -11,13 +11,13 @@
  */
 
 import type { PrismaClient, UserDid, UserProfile, Prisma } from '@prisma/client';
-import type { RiClient } from '@pyx/ri-client';
-import type { Ed25519PublicJwk } from '@pyx/ri-client';
+import type { RiClient } from '@pyx-industries/ri-client';
+import type { Ed25519PublicJwk } from '@pyx-industries/ri-client';
 
 /**
  * Config shape the DFR issuer package needs. Consumer applications (ta-dash,
  * example-issuer, customer CAPs) provide this from their own validated env
- * config — @pyx/dfr-issuer does not read env vars itself (E-5 dependency
+ * config — @pyx-industries/dfr-issuer does not read env vars itself (E-5 dependency
  * contract per ARC-001-EJM-v1.0).
  */
 export interface DfrIssuerConfig {

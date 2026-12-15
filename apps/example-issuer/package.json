@@ -2,7 +2,7 @@
   "name": "example-issuer",
   "version": "0.0.0",
   "private": true,
-  "description": "Minimal reference consumer of @pyx/* packages. IS the EJM §5 dogfood eject-test target — git clone, npm install, npm run demo → working DFR issuance against a fresh RI.",
+  "description": "Minimal reference consumer of @pyx-industries/* packages. IS the EJM §5 dogfood eject-test target — git clone, npm install, npm run demo → working DFR issuance against a fresh RI.",
   "type": "module",
   "scripts": {
     "compose:schema": "pyx-compose-schema --out prisma/schema",
@@ -16,15 +16,17 @@
     "typecheck": "echo 'no typescript yet' && exit 0"
   },
   "dependencies": {
-    "@pyx/core": "*",
-    "@pyx/dfr-issuer": "*",
-    "@pyx/ri-client": "*",
-    "@prisma/client": "^6.19.3",
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "@pyx-industries/core": "*",
+    "@pyx-industries/dfr-issuer": "*",
+    "@pyx-industries/ri-client": "*",
+    "better-sqlite3": "^13.2.0",
     "fastify": "^5.6.0"
   },
   "devDependencies": {
-    "@pyx/ri-mock": "*",
-    "prisma": "^6.19.3",
+    "@pyx-industries/ri-mock": "*",
+    "prisma": "^7.10.1",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   }

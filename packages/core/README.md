@@ -1,8 +1,8 @@
-# @pyx/core
+# @pyx-industries/core
 
-Shared foundation for every `@pyx/*` deployment-feature package.
+Shared foundation for every `@pyx-industries/*` deployment-feature package.
 
-**Status**: 🚧 scaffold (Phase-1.5 pilot). First `0.1.0` release targets coincides with `@pyx/dfr-issuer@0.1.0`.
+**Status**: 🚧 scaffold (Phase-1.5 pilot). First `0.1.0` release targets coincides with `@pyx-industries/dfr-issuer@0.1.0`.
 
 ## What's inside (Phase 1.5)
 
@@ -10,22 +10,22 @@ Intentionally minimal. Only what the DFR issuer extraction actually needed; ever
 
 ### Ships now
 
-- **Prisma fragment** (`prisma/core.prisma`) — the shared `UserProfile` model. Every other `@pyx/*` package's Prisma fragment references `UserProfile` via `@relation`. Owned here so the relation target exists in exactly one place.
-- **`compose-schema` CLI** (`npx pyx-compose-schema`) — walks `node_modules/@pyx/*` and copies each installed package's `prisma/*.prisma` fragment into the consumer app's `prisma/schema/` folder. Prisma 6.x's built-in multi-file schema support picks them up. Validated against the Prisma spike 2026-12-10.
+- **Prisma fragment** (`prisma/core.prisma`) — the shared `UserProfile` model. Every other `@pyx-industries/*` package's Prisma fragment references `UserProfile` via `@relation`. Owned here so the relation target exists in exactly one place.
+- **`compose-schema` CLI** (`npx pyx-compose-schema`) — walks `node_modules/@pyx-industries/*` and copies each installed package's `prisma/*.prisma` fragment into the consumer app's `prisma/schema/` folder. Prisma 6.x's built-in multi-file schema support picks them up. Validated against the Prisma spike 2026-12-10.
 
 ### Deferred (graduate-to-core only when a second feature needs them)
 
 - Fastify plugin registration conventions (pattern is documented; no code enforcement yet)
 - OIDC auth plumbing (consumer apps provide auth + inject `UserProfile` type)
 - Shared middleware (rate-limit, logging, observability)
-- Config framework (each feature package takes config via parameter injection; see `@pyx/ri-client`'s `RiConfig` interface as the worked example)
+- Config framework (each feature package takes config via parameter injection; see `@pyx-industries/ri-client`'s `RiConfig` interface as the worked example)
 - Tenant isolation primitives, white-label config
 
-Every graduation into `@pyx/core` must cite the consuming feature in its PR description (see [CONTRIBUTING.md](../../CONTRIBUTING.md)).
+Every graduation into `@pyx-industries/core` must cite the consuming feature in its PR description (see [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## Usage
 
-In a consumer app that installs `@pyx/*` deployment-feature packages:
+In a consumer app that installs `@pyx-industries/*` deployment-feature packages:
 
 ```jsonc
 // package.json
@@ -35,17 +35,17 @@ In a consumer app that installs `@pyx/*` deployment-feature packages:
     "generate": "pyx-compose-schema && prisma generate --schema=prisma/schema"
   },
   "devDependencies": {
-    "@pyx/core": "^0.1.0"
+    "@pyx-industries/core": "^0.1.0"
   }
 }
 ```
 
-Your `prisma/schema/00-datasource.prisma` owns the datasource + generator config; `pyx-compose-schema` populates the rest of `prisma/schema/` from `node_modules/@pyx/*/prisma/*.prisma`. Prisma generate against the folder as usual.
+Your `prisma/schema/00-datasource.prisma` owns the datasource + generator config; `pyx-compose-schema` populates the rest of `prisma/schema/` from `node_modules/@pyx-industries/*/prisma/*.prisma`. Prisma generate against the folder as usual.
 
 ## Peer dependencies
 
 - `@prisma/client` `^6.19.0`
-- `fastify` `^5.0.0` (optional; only needed if the consumer registers Fastify plugins from other `@pyx/*` packages)
+- `fastify` `^5.0.0` (optional; only needed if the consumer registers Fastify plugins from other `@pyx-industries/*` packages)
 
 ## License
 

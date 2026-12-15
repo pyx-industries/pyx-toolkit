@@ -17,8 +17,8 @@
 
 import type { PrismaClient, IssuedDfr, UserProfile } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
-import type { RiClient } from '@pyx/ri-client';
-import type { RiLibraryRecord } from '@pyx/ri-client';
+import type { RiClient } from '@pyx-industries/ri-client';
+import type { RiLibraryRecord } from '@pyx-industries/ri-client';
 import { ensureCommunityDid, type DfrIssuerConfig } from './user-did.js';
 import { buildDfrPayload, type DfrInput, type DfrPayload } from './build-dfr-payload.js';
 

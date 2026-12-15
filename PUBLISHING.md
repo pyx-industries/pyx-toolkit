@@ -1,6 +1,6 @@
-# Publishing `@pyx/*` packages
+# Publishing `@pyx-industries/*` packages
 
-Who runs this: **a maintainer with npm publish rights to the `@pyx` scope and 2FA enabled.** Not Claude; not CI (yet). Each `npm publish` is a non-reversible shared-state action and must be explicitly initiated.
+Who runs this: **a maintainer with npm publish rights to the `@pyx-industries` scope and 2FA enabled.** Not Claude; not CI (yet). Each `npm publish` is a non-reversible shared-state action and must be explicitly initiated.
 
 ## Gate before any `npm publish`
 
@@ -20,7 +20,7 @@ Per [ADR-002](https://github.com/pyx-industries/pyx-community-ta-dash/blob/main/
 npx changeset version
 
 # 2. Review the generated CHANGELOG.md diffs, commit
-git add . && git commit -m "release: @pyx/* 0.1.0 initial"
+git add . && git commit -m "release: @pyx-industries/* 0.1.0 initial"
 
 # 3. Build everything
 npm run build
@@ -37,10 +37,10 @@ git push origin main --follow-tags
 ## Verifying the publish
 
 ```bash
-npm view @pyx/core
-npm view @pyx/ri-client
-npm view @pyx/ri-mock
-npm view @pyx/dfr-issuer
+npm view @pyx-industries/core
+npm view @pyx-industries/ri-client
+npm view @pyx-industries/ri-mock
+npm view @pyx-industries/dfr-issuer
 ```
 
 Each should show version `0.1.0`, `license: Apache-2.0`, and the `main` / `types` entry points pointing at `dist/`.

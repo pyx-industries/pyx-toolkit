@@ -1,6 +1,6 @@
 # example-issuer
 
-Minimal reference consumer of `@pyx/*` packages. **This app IS the EJM §5 dogfood eject-test target** per [ADR-002](https://github.com/pyx-industries/pyx-community-ta-dash/blob/main/docs/adr/002-monorepo-package-split.md) D7 step 7.
+Minimal reference consumer of `@pyx-industries/*` packages. **This app IS the EJM §5 dogfood eject-test target** per [ADR-002](https://github.com/pyx-industries/pyx-community-ta-dash/blob/main/docs/adr/002-monorepo-package-split.md) D7 step 7.
 
 ## The promise
 
@@ -12,7 +12,7 @@ A stranger clones this repo and has a working UNTP DFR issuer running in under 3
 git clone https://github.com/pyx-industries/pyx-toolkit
 cd pyx-toolkit
 npm install
-npm run build                    # build all @pyx/* packages so the demo can import their dist/
+npm run build                    # builds the packages in the order they need each other
 cd apps/example-issuer
 npm run demo
 ```
@@ -21,10 +21,10 @@ Watch it: boot the mock RI → push a Prisma schema to SQLite → boot the examp
 
 ## What it demonstrates
 
-- `@pyx/ri-mock` as a dev-time stand-in for a real UNTP Reference Implementation
-- `@pyx/ri-client` talking to the RI (header-auth; swap to bearer-mode OIDC M2M for prod)
-- `@pyx/dfr-issuer`'s `ensureCommunityDid` + `issueDfr` + `loadAndVerifyDfr` end-to-end
-- `@pyx/core`'s `pyx-compose-schema` CLI composing Prisma fragments from installed `@pyx/*` packages
+- `@pyx-industries/ri-mock` as a dev-time stand-in for a real UNTP Reference Implementation
+- `@pyx-industries/ri-client` talking to the RI (header-auth; swap to bearer-mode OIDC M2M for prod)
+- `@pyx-industries/dfr-issuer`'s `ensureCommunityDid` + `issueDfr` + `loadAndVerifyDfr` end-to-end
+- `@pyx-industries/core`'s `pyx-compose-schema` CLI composing Prisma fragments from installed `@pyx-industries/*` packages
 - Prisma 6 multi-file schema via SQLite (zero infra)
 
 ## The architecture in one diagram
@@ -33,13 +33,13 @@ Watch it: boot the mock RI → push a Prisma schema to SQLite → boot the examp
 curl POST /credentials/dfr
      ↓
 example-issuer (this app)
-  Fastify route → issueDfr (@pyx/dfr-issuer)
-                   ├─ ensureCommunityDid (@pyx/dfr-issuer)
-                   │    └─ RiClient.listDids / createManagedDid (@pyx/ri-client)
-                   │         └─ HTTP → @pyx/ri-mock on :4100
-                   ├─ buildDfrPayload (@pyx/dfr-issuer)
-                   └─ RiClient.issueCredential (@pyx/ri-client)
-                        └─ HTTP → @pyx/ri-mock on :4100
+  Fastify route → issueDfr (@pyx-industries/dfr-issuer)
+                   ├─ ensureCommunityDid (@pyx-industries/dfr-issuer)
+                   │    └─ RiClient.listDids / createManagedDid (@pyx-industries/ri-client)
+                   │         └─ HTTP → @pyx-industries/ri-mock on :4100
+                   ├─ buildDfrPayload (@pyx-industries/dfr-issuer)
+                   └─ RiClient.issueCredential (@pyx-industries/ri-client)
+                        └─ HTTP → @pyx-industries/ri-mock on :4100
                    ├─ RiClient.getLibraryRecord → snapshot
                    └─ Prisma: persist IssuedDfr to SQLite
      ↓
@@ -68,7 +68,7 @@ RI_OIDC_AUDIENCE=<your-ri-zitadel-project-id>
 DFR_DID_HOST=yours.com
 ```
 
-Then `npm run dev`. Everything else — the Fastify routes, the Prisma schema, the `@pyx/*` imports — stays identical. That's the whole point.
+Then `npm run dev`. Everything else — the Fastify routes, the Prisma schema, the `@pyx-industries/*` imports — stays identical. That's the whole point.
 
 ## What's NOT in this demo
 
@@ -80,7 +80,7 @@ Deliberately simplified to keep the eject-test readable:
 
 ## CI integration
 
-The repo's CI runs `npm run demo` in `example-issuer` on every PR touching a `@pyx/*` deployment-feature package. A broken demo blocks merge — making the eject promise mechanically testable, not just documented.
+The repo's CI runs `npm run demo` in `example-issuer` on every PR touching a `@pyx-industries/*` deployment-feature package. A broken demo blocks merge — making the eject promise mechanically testable, not just documented.
 
 ## License
 

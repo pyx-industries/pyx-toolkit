@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please do **NOT** file a public GitHub issue for security vulnerabilities in any `@pyx/*` package.
+Please do **NOT** file a public GitHub issue for security vulnerabilities in any `@pyx-industries/*` package.
 
 Instead, report via one of:
 
@@ -31,14 +31,14 @@ Post-1.0: the two most recent minor versions of each package are supported. Olde
 ## Scope
 
 In scope:
-- Vulnerabilities in any `@pyx/*` package's code or published build
+- Vulnerabilities in any `@pyx-industries/*` package's code or published build
 - Issues in the example-issuer app under `apps/`
 - Issues in the compose-schema tooling
 
 Out of scope:
 - Vulnerabilities in UNTP itself — route to UN/CEFACT via their Rec 49 processes
 - Vulnerabilities in the UNTP Reference Implementation (`tests-untp`) — route to UNICC
-- Vulnerabilities in consumers of `@pyx/*` packages (e.g. `ta-dash`, RBTP Credentials Portal) — route to those repos directly
+- Vulnerabilities in consumers of `@pyx-industries/*` packages (e.g. `ta-dash`, RBTP Credentials Portal) — route to those repos directly
 - Denial-of-service against your own deployment (operational concern, not a library-level vulnerability)
 
 ## Security review commitment

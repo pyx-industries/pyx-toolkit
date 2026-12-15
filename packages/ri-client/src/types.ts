@@ -172,7 +172,7 @@ export const RiIssuedCredentialSchema = z
     tenantId: z.string(),
     issuerDid: z.string(),
     jws: z.string(),
-    credentialPayload: z.record(z.unknown()),
+    credentialPayload: z.record(z.string(), z.unknown()),
     createdAt: z.string(),
   })
   .passthrough();

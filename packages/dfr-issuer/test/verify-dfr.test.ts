@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { buildMockRi } from '@pyx/ri-mock';
+import { buildMockRi } from '@pyx-industries/ri-mock';
 import type { FastifyInstance } from 'fastify';
 import type { PrismaClient, UserDid, IssuedDfr, UserProfile } from '@prisma/client';
-import { createRiClient } from '@pyx/ri-client';
+import { createRiClient } from '@pyx-industries/ri-client';
 import { issueDfr } from '../src/issue-dfr.js';
 import { loadAndVerifyDfr } from '../src/verify-dfr.js';
 

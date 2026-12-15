@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { buildMockRi } from '@pyx/ri-mock';
+import { buildMockRi } from '@pyx-industries/ri-mock';
 import type { FastifyInstance } from 'fastify';
 import { importJWK, jwtVerify } from 'jose';
 import { createRiClient, RiHttpError } from '../src/index.js';

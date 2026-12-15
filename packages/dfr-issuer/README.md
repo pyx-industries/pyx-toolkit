@@ -1,4 +1,4 @@
-# @pyx/dfr-issuer
+# @pyx-industries/dfr-issuer
 
 UNTP **Digital Facility Record (DFR)** issuer. Per-user `did:web`, signing keys held by the UNTP Reference Implementation, library-record snapshot cached locally.
 
@@ -18,16 +18,16 @@ See [EJECT.md](./EJECT.md) for the per-feature eject documentation (how to self-
 ## Installation
 
 ```bash
-npm install @pyx/dfr-issuer @pyx/core @pyx/ri-client
+npm install @pyx-industries/dfr-issuer @pyx-industries/core @pyx-industries/ri-client
 ```
 
 Boot (API side) — minimal example:
 
 ```ts
 import Fastify from 'fastify';
-import { pyxCore, pyxAuth } from '@pyx/core';
-import { createRiClient } from '@pyx/ri-client';
-import { dfrIssuer } from '@pyx/dfr-issuer';
+import { pyxCore, pyxAuth } from '@pyx-industries/core';
+import { createRiClient } from '@pyx-industries/ri-client';
+import { dfrIssuer } from '@pyx-industries/dfr-issuer';
 
 const app = Fastify();
 await app.register(pyxCore, { prisma, config });
@@ -50,11 +50,11 @@ See the [example-issuer app](../../apps/example-issuer) for a full working refer
 | `DFR_DID_HOST` | (none; required) | `did:web:<DFR_DID_HOST>:users:<slug>` — your DID host |
 | `DFR_ALIAS_SLUG_PREFIX` | (empty) | Non-prod prefix for minted aliases (dev/staging only) |
 
-Plus the usual `@pyx/ri-client` env surface (`RI_BASE_URL`, `RI_AUTH_MODE`, `RI_OIDC_*`) and `@pyx/core` config.
+Plus the usual `@pyx-industries/ri-client` env surface (`RI_BASE_URL`, `RI_AUTH_MODE`, `RI_OIDC_*`) and `@pyx-industries/core` config.
 
 ## Prisma fragment
 
-Owns two models — `UserDid` (DID registry per user, cached public key JWK) and `IssuedDfr` (per-DFR library-record snapshot). The fragment lives at `prisma/dfr.prisma` and is composed into consumer apps' Prisma schema via `@pyx/core`'s compose-schema CLI.
+Owns two models — `UserDid` (DID registry per user, cached public key JWK) and `IssuedDfr` (per-DFR library-record snapshot). The fragment lives at `prisma/dfr.prisma` and is composed into consumer apps' Prisma schema via `@pyx-industries/core`'s compose-schema CLI.
 
 ## Eject / self-host
 

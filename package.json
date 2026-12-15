@@ -2,7 +2,7 @@
   "name": "pyx-toolkit",
   "version": "0.0.0",
   "private": true,
-  "description": "Monorepo root for @pyx/* UNTP deployment-feature packages. Individual packages publish; this root does not.",
+  "description": "Monorepo root for @pyx-industries/* UNTP deployment-feature packages. Individual packages publish; this root does not.",
   "homepage": "https://github.com/pyx-industries/pyx-toolkit",
   "repository": {
     "type": "git",
@@ -14,8 +14,10 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build -w packages/core -w packages/ri-client -w packages/ri-mock -w packages/dfr-issuer",
+    "pretest": "npm run build",
     "test": "npm run test --workspaces --if-present",
+    "pretypecheck": "npm run build",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "changeset": "changeset",
@@ -24,12 +26,14 @@
   },
   "devDependencies": {
     "@changesets/cli": "^2.27.0",
+    "@types/node": "^20.14.0",
     "typescript": "^5.6.0"
   },
   "overrides": {
-    "human-id": "4.1.1"
+    "human-id": "4.1.1",
+    "effect": "^3.22.6"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

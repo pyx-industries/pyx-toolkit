@@ -1,11 +1,14 @@
 // example-issuer's dev datasource. SQLite — zero infrastructure for the demo.
 // Real deployments would point at Postgres via a DATABASE_URL env var.
 
+// Prisma 7 removed `url` from schema blocks; the connection URL lives in
+// `prisma.config.ts` and PrismaClient takes a driver adapter at construction
+// time. The adapter in src/server.ts points at `file:./dev.db`.
+
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "sqlite"
-  url      = "file:./dev.db"
 }
