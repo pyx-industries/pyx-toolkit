@@ -7,7 +7,7 @@ Welcome. This guide is for anyone who wants to run a Pyx-built UNTP deployment f
 - You're a customer-CAP operator standing up your own UNTP stack and want the Pyx-provided components without being a Pyx customer.
 - You're a security auditor confirming the eject promise is real (not nominal).
 
-**TL;DR**: `npm install @pyx/<feature>`, configure env, boot against your own RI, done. This guide walks through the shape and routes you to per-feature `EJECT.md` files for specifics.
+**TL;DR**: install the `@pyx/*` packages, compose the Prisma schema, write your routes around the package functions, configure env, and point it at your own RI. The packages are not on npm yet, so install them from packed tarballs. The steps are below, and per-feature `EJECT.md` files carry the specifics.
 
 ## What's ejectable
 
@@ -27,7 +27,7 @@ Every `@pyx/*` deployment-feature package is ejectable. Features belong to one o
 Before ejecting any `@pyx/*` feature, you'll need:
 
 1. **A UNTP Reference Implementation** you operate yourself. Source: [UNICC / UN/CEFACT `tests-untp`](https://github.com/uncefact/tests-untp). Pyx operates an instance at `ri.community.pyx.io` for its own community; you operate yours wherever you want.
-2. **An OIDC provider** for member authentication (your own Zitadel, Keycloak, Auth0 — anything with OIDC + role claims).
+2. **An OIDC provider** for member authentication (your own Zitadel, Keycloak, Auth0 or similar). `@pyx/ri-client`'s built-in machine login uses Zitadel's token endpoint. With another provider, get a client-credentials token from it and pass it to `buildRiClient` as `userAccessToken`.
 3. **A domain you control** for the `did:web` host (if you're ejecting an Issuer-class feature).
 4. **Postgres** for the consuming application's state. (Each `@pyx/*` feature ships a Prisma schema fragment; `@pyx/core`'s compose-schema CLI merges them.)
 5. **Node.js 20+**.
@@ -49,27 +49,30 @@ Most people want **Partial**. It gives you sovereignty over new issuance + verif
 Every Issuer-class package follows this shape:
 
 ```bash
-# 1. Install into your own Node app
-npm install @pyx/core @pyx/ri-client @pyx/<feature>
+# 1. Install into your own Node app. The packages are not on npm yet: in this repo run
+#    `npm install && npm run build`, then `npm pack` in each package, and install the tarballs.
+npm install ./pyx-core-0.1.0.tgz ./pyx-ri-client-0.1.0.tgz ./pyx-<feature>-0.1.0.tgz
+npm install prisma tsx                 # the Prisma CLI and a TypeScript runner, as apps/example-issuer uses
 
-# 2. Configure env (per-feature + per-core env-var reference in each EJECT.md)
-cp .env.example .env
-# edit: RI_BASE_URL, OIDC_*, DFR_DID_HOST / <feature>_*, etc.
+# 2. Configure env. Start from apps/example-issuer/.env.example.
+# edit: RI_BASE_URL, RI_OIDC_*, DFR_DID_HOST / <feature>_*, etc.
 
 # 3. Compose Prisma schema (the compose step)
 npx @pyx/core compose-schema
 
-# 4. Run migrations
-npx prisma migrate deploy
+# 4. Add a datasource file (copy apps/example-issuer/prisma/schema/00-datasource.prisma),
+#    then create the tables. The packages ship schema fragments, not migrations.
+npx prisma generate --schema=prisma/schema
+npx prisma db push --schema=prisma/schema
 
-# 5. Wire the Fastify plugin + React routes in your app
-# (see each feature's README for the register() + router manifest)
+# 5. Write your routes around the package functions. For the DFR issuer: ensureCommunityDid,
+#    issueDfr, loadAndVerifyDfr and buildDidDocument. Start from apps/example-issuer/src/server.ts.
 
 # 6. Start your app
-npm run start
+npx tsx src/server.ts
 ```
 
-That's the full eject for everything except credential-key-material migration (Issuer-class Full Eject pattern). For a worked end-to-end example, see [`apps/example-issuer`](../../apps/example-issuer) in this repo — `git clone; npm install; npm run dev` and you'll have a working DFR issuer against a fresh RI.
+That's the full eject for everything except moving signing keys (Issuer-class Full Eject pattern). Past credentials can be registered in your own RI's library with `POST /api/v1/library`; see the per-feature `EJECT.md`. For a worked example, see [`apps/example-issuer`](../../apps/example-issuer) in this repo: `npm run demo` runs it end to end against `@pyx/ri-mock`. To use a real RI, set `RI_BASE_URL` and `RI_OIDC_*` to point at it.
 
 ## Per-feature guides
 
