@@ -1,6 +1,6 @@
 # @pyx-industries/dfr-issuer
 
-UNTP **Digital Facility Record (DFR)** issuer. Per-user `did:web`, signing keys held by the UNTP Reference Implementation, library-record snapshot cached locally.
+UNTP **Digital Facility Record (DFR)** issuer, for **UNTP 0.7.0**. Per-user `did:web`, signing keys held by the UNTP Reference Implementation, library-record snapshot cached locally.
 
 **Status**: 🚧 scaffold (Phase-1.5 pilot). First worked Issuer-class package per [ARC-001-EJM-v1.0](https://github.com/pyx-industries/pyx-trust-architecture). First `0.1.0` release unblocks the paused DFR feature-branch merge in `pyx-community-ta-dash`.
 

@@ -1,7 +1,7 @@
 # EJECT — @pyx-industries/dfr-issuer
 
 **Feature class**: Issuer (per [ARC-001-EJM-v1.0](https://github.com/pyx-industries/pyx-trust-architecture) §2)
-**1-line summary**: Issues UNTP Digital Facility Records (DFRs) on behalf of signed-in community members via a user-held `did:web`, delegated to a UNTP Reference Implementation that holds the keys.
+**1-line summary**: Issues UNTP 0.7.0 Digital Facility Records (DFRs) on behalf of signed-in community members via a user-held `did:web`, delegated to a UNTP Reference Implementation that holds the keys.
 
 > **Status (2026-12-15)**: version 0.1.0 is built and used by the Pyx community app. It is not on npm yet. A local eject test on 15 Dec 2026 issued a DFR on a second, independent UNTP Reference Implementation with a 0.1.0 build that includes changes still in review, and registered a past DFR in that RI's library with `POST /api/v1/library`.
 

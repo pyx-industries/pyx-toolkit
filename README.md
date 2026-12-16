@@ -6,7 +6,7 @@ Open-source npm packages for building UN Transparency Protocol (UNTP) deployment
 
 ## What's in this repo
 
-Each UNTP deployment feature ships as its own `@pyx-industries/*` package. Consumers install only what they need.
+Each UNTP deployment feature ships as its own `@pyx-industries/*` package. Consumers install only what they need. The packages follow **UNTP 0.7.0**.
 
 | Package | Status | Purpose |
 |---|---|---|
