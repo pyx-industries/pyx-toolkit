@@ -27,7 +27,7 @@ Every `@pyx-industries/*` deployment-feature package is ejectable. Features belo
 Before ejecting any `@pyx-industries/*` feature, you'll need:
 
 1. **A UNTP Reference Implementation** you operate yourself. Source: [UNICC / UN/CEFACT `tests-untp`](https://github.com/uncefact/tests-untp). Pyx operates an instance at `ri.community.pyx.io` for its own community; you operate yours wherever you want.
-2. **An OIDC provider** for member authentication (your own Zitadel, Keycloak, Auth0 or similar). `@pyx-industries/ri-client`'s built-in machine login uses Zitadel's token endpoint. With another provider, get a client-credentials token from it and pass it to `buildRiClient` as `userAccessToken`.
+2. **An OIDC provider** for member authentication (your own Zitadel, Keycloak, Auth0 or similar). `@pyx-industries/ri-client`'s built-in machine login defaults to Zitadel. For Keycloak, set `RiConfig.oidcIssuer` to the realm URL, `oidcTokenEndpoint` to `<realm URL>/protocol/openid-connect/token` and `oidcScopes` to `[]` to omit scope. Supply a list of strings if your provider requires scopes. See the [example settings](../../apps/example-issuer/README.md#ejecting-to-a-real-ri).
 3. **A domain you control** for the `did:web` host (if you're ejecting an Issuer-class feature).
 4. **Postgres** for the consuming application's state. (Each `@pyx-industries/*` feature ships a Prisma schema fragment; `@pyx-industries/core`'s compose-schema CLI merges them.)
 5. **Node.js 22+**.
