@@ -3,7 +3,8 @@
 
 // Prisma 7 removed `url` from schema blocks; the connection URL lives in
 // `prisma.config.ts` and PrismaClient takes a driver adapter at construction
-// time. The adapter in src/server.ts points at `file:./dev.db`.
+// time. The adapter in src/server.ts points at `EXAMPLE_ISSUER_DB_URL`, or
+// `file:./prisma/schema/dev.db` when that isn't set (demo.sh sets its own demo.db).
 
 generator client {
   provider = "prisma-client-js"
