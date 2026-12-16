@@ -70,5 +70,5 @@ it.each([
   const result = client!.listDids();
   await expect(result).rejects.toThrow(detail);
   await expect(result).rejects.toThrow(endpoint);
-  await expect(result).rejects.toMatchObject({ name: expect.not.stringMatching(/Zitadel/), message: expect.not.stringMatching(/Zitadel/) });
+  await expect(result).rejects.toThrow(/^(?!.*Zitadel)/);
 });

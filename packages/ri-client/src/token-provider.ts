@@ -1,4 +1,13 @@
-/** OIDC client credentials with Zitadel defaults. */
+/**
+ * OIDC M2M (client_credentials) token provider, with Zitadel's endpoint and
+ * scopes as the defaults.
+ *
+ * Adapted from RBA's ZitadelClientCredentialsTokenProvider (keeping just the
+ * minimum: client_credentials grant with the three Zitadel scopes, in-memory
+ * cache with a refresh margin, in-flight dedup). The RBA version adds
+ * logging redaction, retry policies, and a fresh-secret 400 retry loop —
+ * add those back once we hit production and need them.
+ */
 
 const REFRESH_MARGIN_MS = 60_000;
 
@@ -35,7 +44,7 @@ export class ZitadelTokenError extends Error {
         `client_id=${clientId}, audience=${audience}. ` +
         `Response: ${body.slice(0, 300)}`,
     );
-    this.name = 'OidcTokenError';
+    this.name = 'ZitadelTokenError';
   }
 }
 
