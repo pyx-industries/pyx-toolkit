@@ -44,6 +44,8 @@ export interface VerifiedDfr {
     digestMultibase: string;
     mediaType: 'text/html';
   };
+  /** What the credential says: the signed claims, which template v2 is filled from. */
+  claims: Record<string, unknown>;
   /** Full field dictionary the verifier page feeds into the template. */
   renderFields: DfrRenderFields;
   /**
@@ -102,8 +104,9 @@ export async function loadAndVerifyDfr(
           }
         : await checkWithRi(riClient, storageUri, parsedLib.data?.digestMultibase, did.did);
 
+  const shownClaims = claims ?? fallbackClaims(row.facilityName, row.facilityDesc, did.did, row.createdAt);
   const renderFields = renderFieldsFromVc(
-    (claims ?? fallbackClaims(row.facilityName, row.facilityDesc, did.did, row.createdAt)) as Parameters<typeof renderFieldsFromVc>[0],
+    shownClaims as Parameters<typeof renderFieldsFromVc>[0],
     { credentialUrl, trust: { class: trust.status, label: trust.label } },
   );
 
@@ -116,11 +119,19 @@ export async function loadAndVerifyDfr(
     facilityDescription: row.facilityDesc,
     revokedAt: row.revokedAt?.toISOString() ?? null,
     trust,
-    renderMethod: buildDfrRenderMethod(appPublicUrl),
+    // The credential's own template, not today's: v1 credentials stay on v1.
+    renderMethod: ownRenderMethod(claims) ?? buildDfrRenderMethod(appPublicUrl),
+    claims: shownClaims,
     renderFields,
     storageUri,
     libraryRecord: row.libraryRecord,
   };
+}
+
+function ownRenderMethod(claims: Record<string, unknown> | null): VerifiedDfr['renderMethod'] | null {
+  const methods = Array.isArray(claims?.renderMethod) ? (claims.renderMethod as Partial<VerifiedDfr['renderMethod']>[]) : [];
+  const own = methods.find((m) => m?.type?.[0] === 'RenderTemplate2024' && m.url && m.digestMultibase);
+  return own ? (own as VerifiedDfr['renderMethod']) : null;
 }
 
 /**

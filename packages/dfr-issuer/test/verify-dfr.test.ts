@@ -138,12 +138,13 @@ describe('loadAndVerifyDfr — end-to-end smoke', () => {
     expect(verified!.trust.status).toBe('verified');
     expect(verified!.trust.label).toBe('Signature verified');
     expect(verified!.renderMethod.url).toBe(
-      'http://localhost:3000/.well-known/render-templates/dfr-v1.html',
+      'http://localhost:3000/.well-known/render-templates/dfr-v2.html',
     );
-    expect(verified!.renderMethod.digestMultibase).toMatch(/^u/);
+    expect(verified!.renderMethod.digestMultibase).toMatch(/^z/);
     expect(verified!.renderMethod.mediaType).toBe('text/html');
     // F-05h: verify-dfr fetches the storage artifact + decodes the JWS so
     // the full facility fields are available for the render template.
+    expect(verified!.claims).toMatchObject({ credentialSubject: { name: 'Sunny Acres Farm' } });
     expect(verified!.renderFields.facilityName).toBe('Sunny Acres Farm');
     expect(verified!.renderFields.addressHtml).toContain('123 Rural Rd');
     expect(verified!.renderFields.addressHtml).toContain('Byron Bay');
