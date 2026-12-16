@@ -9,7 +9,10 @@ import {
   toLibraryRecord,
   toStorageArtifact,
 } from './state.js';
-import { DID_METHODS, DID_TYPES, type CreateDidRequest, type IssueCredentialRequest } from './types.js';
+import { DID_METHODS, DID_TYPES, type CreateDidRequest, type DidRecord, type IssueCredentialRequest } from './types.js';
+
+/** A DID as the real RI shows it: no public key and no alias. The key is only in the DID's own document. */
+const shown = ({ publicKeyJwk: _key, alias: _alias, ...record }: DidRecord) => record;
 
 /**
  * Factory for the mock RI Fastify app. Each call returns an independent
@@ -75,7 +78,7 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     }
 
     const record = await createDid(store, tenantId, body as CreateDidRequest);
-    return reply.code(201).send(record);
+    return reply.code(201).send(shown(record));
   });
 
   app.get('/api/v1/dids/:id', async (req, reply) => {
@@ -84,13 +87,13 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     const { id } = req.params as { id: string };
     const record = findDidById(store, tenantId, id);
     if (!record) return reply.code(404).send({ error: 'not_found' });
-    return record;
+    return shown(record);
   });
 
   app.get('/api/v1/dids', async (req, reply) => {
     const tenantId = requireTenantId(req.headers);
     if (!tenantId) return reply.code(401).send({ error: 'missing_tenant' });
-    return { data: listDids(store, tenantId) };
+    return { data: listDids(store, tenantId).map(shown) };
   });
 
   app.post('/api/v1/credentials', async (req, reply) => {
