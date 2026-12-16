@@ -48,8 +48,12 @@ function makePrismaStub(): PrismaClient {
       issuedDfrs.push(row);
       return row;
     },
-    findUnique: async (args: { where: { id: string }; include?: { userDid?: boolean } }) => {
-      const row = issuedDfrs.find((r) => r.id === args.where.id);
+    findMany: async () => [],
+    update: async (args: { where: { id: string }; data: Partial<IssuedDfr> }) =>
+      Object.assign(issuedDfrs.find((r) => r.id === args.where.id)!, args.data),
+    findUnique: async (args: { where: { id?: string; signedId?: string }; include?: { userDid?: boolean } }) => {
+      const [[column, value]] = Object.entries(args.where) as [['id' | 'signedId', string]];
+      const row = issuedDfrs.find((r) => r[column] === value);
       if (!row) return null;
       if (args.include?.userDid) {
         const did = userDids.find((d) => d.id === row.userDidId);
@@ -134,16 +138,38 @@ describe('loadAndVerifyDfr — end-to-end smoke', () => {
     expect(verified!.trust.status).toBe('verified');
     expect(verified!.trust.label).toBe('Signature verified');
     expect(verified!.renderMethod.url).toBe(
-      'http://localhost:3000/.well-known/render-templates/dfr-v1.html',
+      'http://localhost:3000/.well-known/render-templates/dfr-v2.html',
     );
-    expect(verified!.renderMethod.digestMultibase).toMatch(/^u/);
+    expect(verified!.renderMethod.digestMultibase).toMatch(/^z/);
     expect(verified!.renderMethod.mediaType).toBe('text/html');
     // F-05h: verify-dfr fetches the storage artifact + decodes the JWS so
     // the full facility fields are available for the render template.
+    expect(verified!.claims).toMatchObject({ credentialSubject: { name: 'Sunny Acres Farm' } });
     expect(verified!.renderFields.facilityName).toBe('Sunny Acres Farm');
     expect(verified!.renderFields.addressHtml).toContain('123 Rural Rd');
     expect(verified!.renderFields.addressHtml).toContain('Byron Bay');
     expect(verified!.renderFields.functionsHtml).toContain('Other crops');
+  });
+
+  it('opens at the address signed into the credential too, and shows the same', async () => {
+    const { prisma, issuedDfr } = await issueOne();
+    const { id: address } = mock.store.credentials.get(issuedDfr.credentialId!)!.credentialPayload as { id: string };
+    const signedId = address.replace('http://localhost:3000/credentials/dfr/', '');
+    expect(signedId).not.toBe(issuedDfr.id);
+    const open = (id: string) => loadAndVerifyDfr(prisma, id, 'http://localhost:3000', visitor());
+    const opened = await open(signedId);
+    expect(opened).not.toBeNull();
+    expect(opened).toEqual(await open(issuedDfr.id));
+    // The RI's own ID for it isn't in the address, so it opens nothing.
+    expect(await open(issuedDfr.credentialId!)).toBeNull();
+  });
+
+  it("doesn't open one that was never finished, at either address", async () => {
+    const { prisma, issuedDfr } = await issueOne();
+    issuedDfr.credentialId = null;
+    for (const id of [issuedDfr.id, issuedDfr.signedId!]) {
+      expect(await loadAndVerifyDfr(prisma, id, 'http://localhost:3000', visitor())).toBeNull();
+    }
   });
 
   const trustOf = async (made: Awaited<ReturnType<typeof issueOne>>, client = visitor()) =>

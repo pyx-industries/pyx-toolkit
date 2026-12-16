@@ -14,6 +14,7 @@ See [EJECT.md](./EJECT.md) for the per-feature eject documentation (how to self-
 - Issues DFR credentials via the RI (`POST /api/v1/credentials`) with `credentialType: "DigitalFacilityRecord"`
 - Persists a library-record snapshot per issued DFR (`IssuedDfr` model), and asks the RI to check each credential when it's viewed
 - Ships a React page (`IssueDfr.tsx`) for the authoring UX
+- Issues new DFRs with display template v2 (`assets/render-templates/dfr-v2.html`), which any UNTP viewer can fill in. Serve it unchanged next to v1, at `/.well-known/render-templates/dfr-v2.html`, with `Access-Control-Allow-Origin: *`
 
 ## Installation
 

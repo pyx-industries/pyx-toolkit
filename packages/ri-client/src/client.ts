@@ -42,6 +42,11 @@ export interface RiClient {
     version?: string;
     /** Opt out of at-rest encryption of the stored artifact. */
     storageOptions?: { encrypt?: boolean };
+    /**
+     * Sending the same body again with the same key gives back the first
+     * credential instead of a new one (409 while the first is still running).
+     */
+    idempotencyKey?: string;
   }): Promise<RiIssuanceResponse>;
   /** GET /api/v1/library/{id} — the library record for a tenant-owned credential. */
   getLibraryRecord(id: string): Promise<RiLibraryRecord>;
@@ -82,6 +87,7 @@ async function request<T>(opts: {
   /** Null for the RI's public endpoints. */
   auth: RiAuth | null;
   timeoutMs?: number;
+  idempotencyKey?: string | undefined;
   body?: unknown;
   acceptStatus?: (status: number) => boolean;
 }): Promise<{ status: number; data: T }> {
@@ -89,6 +95,7 @@ async function request<T>(opts: {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(opts.auth ? await buildAuthHeaders(opts.auth) : {}),
+    ...(opts.idempotencyKey ? { 'Idempotency-Key': opts.idempotencyKey } : {}),
   };
 
   const init: RequestInit = { method: opts.method, headers };
@@ -179,6 +186,7 @@ export function createRiClient(options: RiClientOptions): RiClient {
         path: '/api/v1/credentials',
         method: 'POST',
         auth,
+        idempotencyKey: input.idempotencyKey,
         body: {
           // Top-level `issuer` is a mock-ism (the real RI reads
           // credentialPayload.issuer.id). Kept for mock compatibility.
