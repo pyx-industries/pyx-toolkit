@@ -245,7 +245,7 @@ export function toCredential(f: Field, value: Value | undefined): unknown {
   if (!text) return undefined;
   if (f.kind === 'pick') return f.values[f.choices.indexOf(text)];
   if (f.kind === 'number') {
-    const n = Number(f.percent ? text.replace(/\s*%$/, '') : text);
+    const n = Number(f.percent ? text.replace(/%$/, '') : text);
     return Number.isNaN(n) ? text : f.percent ? hundredth(n) : n;
   }
   if (f.kind === 'datetime') {
