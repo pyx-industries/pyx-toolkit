@@ -1,5 +1,5 @@
 ---
-"@pyx-industries/core": minor
+"@pyx-industries/core": patch
 "@pyx-industries/dfr-issuer": minor
 ---
 
