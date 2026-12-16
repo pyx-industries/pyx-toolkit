@@ -38,7 +38,7 @@
     "build": "tsc -p tsconfig.json",
     "prepack": "test -f dist/index.js || (echo 'Not built yet: run npm run build at the repo root first.' >&2; exit 1)",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "echo 'no tests yet' && exit 0"
+    "test": "node --test test/*.test.mjs"
   },
   "peerDependencies": {
     "@prisma/client": "^7.10.1",
