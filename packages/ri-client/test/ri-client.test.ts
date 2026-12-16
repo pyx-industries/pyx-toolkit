@@ -87,6 +87,18 @@ describe('RI client <-> mock RI (end-to-end)', () => {
     );
   });
 
+  it('gives back the same credential for the same idempotency key', async () => {
+    const client = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 'user-alice' } });
+    await client.createManagedDid({ alias: 'example.com:users:alice' });
+    const issue = (name: string, idempotencyKey?: string) =>
+      client.issueCredential({ credentialPayload: { name }, ...(idempotencyKey ? { idempotencyKey } : {}) });
+    const { credentialId } = await issue('A', 'key-1');
+    expect((await issue('A', 'key-1')).credentialId).toBe(credentialId);
+    await expect(issue('B', 'key-1')).rejects.toMatchObject({ status: 422 });
+    expect((await issue('A', 'key-2')).credentialId).not.toBe(credentialId);
+    expect((await issue('A')).credentialId).not.toBe(credentialId);
+  });
+
   it('refuses requests without a tenant header', async () => {
     // Directly instantiate with an empty tenantId to simulate a bad caller.
     const client = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: '' } });

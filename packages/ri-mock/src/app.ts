@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { decodeJwt } from 'jose';
 import type { MockRiStore } from './state.js';
 import {
   createStore,
@@ -8,6 +9,7 @@ import {
   issueCredential,
   toLibraryRecord,
   toStorageArtifact,
+  verifyCredential,
 } from './state.js';
 import { DID_METHODS, DID_TYPES, type CreateDidRequest, type DidRecord, type IssueCredentialRequest } from './types.js';
 
@@ -42,7 +44,8 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     store.defaultDid.clear();
     store.privateKeys.clear();
     store.credentials.clear();
-    return { ok: true, cleared: ['dids', 'defaultDid', 'privateKeys', 'credentials'] };
+    store.idempotencyKeys.clear();
+    return { ok: true, cleared: ['dids', 'defaultDid', 'privateKeys', 'credentials', 'idempotencyKeys'] };
   });
 
   // Tenant resolver. In the real RI this comes from withTenantAuth +
@@ -103,14 +106,35 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     if (!body || !body.credentialPayload || typeof body.credentialPayload !== 'object') {
       return reply.code(400).send({ error: 'invalid_credential_payload' });
     }
+    // Like the real RI: the same key and body give back the same credential.
+    const key = req.headers['idempotency-key'] && `${tenantId} ${req.headers['idempotency-key']}`;
+    const sent = JSON.stringify(body);
+    const earlier = key && store.idempotencyKeys.get(key);
+    if (earlier) {
+      if (earlier.body === sent) return reply.code(201).send({ credentialId: earlier.credentialId });
+      return reply.code(422).send({ error: 'This Idempotency-Key was already used with a different request body.', code: 'IDEMPOTENCY_KEY_MISMATCH' });
+    }
     try {
       const record = await issueCredential(store, tenantId, body as IssueCredentialRequest);
+      if (key) store.idempotencyKeys.set(key, { body: sent, credentialId: record.id });
       // Match the real RI v0.7.x response shape: only `{ credentialId }`.
       // The full artifact is reachable via GET /api/v1/library/{id}.
       return reply.code(201).send({ credentialId: record.id });
     } catch (err) {
       return reply.code(400).send({ error: 'issue_failed', message: (err as Error).message });
     }
+  });
+
+  // Public, like the real one: no tenant needed.
+  app.post('/api/v1/credentials/verify', async (req, reply) => {
+    const { uri, digestMultibase } = (req.body ?? {}) as { uri?: unknown; digestMultibase?: unknown };
+    const id = typeof uri === 'string' ? /\/__mock-storage\/([^/]+)\.json$/.exec(uri)?.[1] : undefined;
+    const record = id && store.credentials.get(id);
+    if (!record) return reply.code(502).send({ error: 'Failed to fetch credential', code: 'UPSTREAM_ERROR' });
+    if (digestMultibase !== undefined && digestMultibase !== toLibraryRecord(record, '').digestMultibase) {
+      return reply.code(422).send({ error: 'Credential digest does not match the expected digest', code: 'DIGEST_MISMATCH' });
+    }
+    return { ...(await verifyCredential(store, record)), decodedCredential: decodeJwt(record.jws) };
   });
 
   // Library record — maps to the real RI's GET /api/v1/library/{id}.

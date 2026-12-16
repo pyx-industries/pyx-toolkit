@@ -5,7 +5,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   DFR_V1_TEMPLATE_DIGEST,
-  DFR_V1_TEMPLATE_URL_PATH,
+  DFR_V2_TEMPLATE_DIGEST,
+  DFR_V2_TEMPLATE_URL_PATH,
   buildDfrRenderMethod,
   renderTemplate,
   type DfrRenderFields,
@@ -70,14 +71,14 @@ describe('DFR render template v1', () => {
 
   it('buildDfrRenderMethod composes url + digest correctly', () => {
     const rm = buildDfrRenderMethod('https://community.pyx.io');
-    expect(rm.url).toBe(`https://community.pyx.io${DFR_V1_TEMPLATE_URL_PATH}`);
-    expect(rm.digestMultibase).toBe(DFR_V1_TEMPLATE_DIGEST);
+    expect(rm.url).toBe(`https://community.pyx.io${DFR_V2_TEMPLATE_URL_PATH}`);
+    expect(rm.digestMultibase).toBe(DFR_V2_TEMPLATE_DIGEST);
     expect(rm.mediaType).toBe('text/html');
   });
 
   it('buildDfrRenderMethod strips a trailing slash on APP_PUBLIC_URL', () => {
     const rm = buildDfrRenderMethod('http://localhost:3000/');
-    expect(rm.url).toBe(`http://localhost:3000${DFR_V1_TEMPLATE_URL_PATH}`);
+    expect(rm.url).toBe(`http://localhost:3000${DFR_V2_TEMPLATE_URL_PATH}`);
   });
 
   function emptyFields(overrides: Partial<DfrRenderFields> = {}): DfrRenderFields {
