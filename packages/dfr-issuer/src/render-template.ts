@@ -49,7 +49,7 @@ export const DFR_V2_TEMPLATE_URL_PATH = '/.well-known/render-templates/dfr-v2.ht
  * Implementation's viewer compares the text of the digest and only writes
  * base58btc, so a base64url digest (`u...`, as v1 uses) never matches there.
  */
-export const DFR_V2_TEMPLATE_DIGEST = 'zQmfDvbCwy1aRy34bjoRrZcDbZVeWUnSqWVEL6sYEQK1fJH';
+export const DFR_V2_TEMPLATE_DIGEST = 'zQmVsh8sbb21Bj8ikkvTtYgs8ggzCajbG4z8jEykH5w4Hmk';
 
 /**
  * Fields the verifier substitutes into the template HTML.
