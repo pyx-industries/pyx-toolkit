@@ -32,11 +32,24 @@ export interface DfrIssuerConfig {
    * slug.
    */
   aliasSlugPrefix: string | null;
+  /**
+   * Let several members use the same DID. Only for development, where they
+   * can share one RI tenant. Off by default: a member who is offered someone
+   * else's DID gets a `DidOfAnotherMemberError`.
+   */
+  allowSharedDid?: boolean;
 }
 
 export class UsernameRequiredError extends Error {
   constructor(public readonly userId: string) {
     super(`user ${userId} has no username — set one before minting a DID`);
+  }
+}
+
+/** The RI offers a DID that's already saved for another member. Their tenant role needs checking. */
+export class DidOfAnotherMemberError extends Error {
+  constructor(userId: string, ownerId: string) {
+    super(`the RI offers user ${userId} a DID that is already saved for user ${ownerId}: check the user's tenant role`);
   }
 }
 
@@ -89,6 +102,12 @@ export async function ensureCommunityDid(deps: {
   });
   if (existing) return existing;
 
+  const refuseSomeoneElses = async (did: string) => {
+    if (config.allowSharedDid) return;
+    const other = await prisma.userDid.findFirst({ where: { did, userId: { not: user.id } } });
+    if (other) throw new DidOfAnotherMemberError(user.id, other.userId);
+  };
+
   // Tenant id = the user's internal id (cuid). Stable, unguessable,
   // isolates every user's credentials library in the RI.
   const tenantId = user.id;
@@ -107,6 +126,7 @@ export async function ensureCommunityDid(deps: {
     existingOnRi.find((d) => d.type === 'MANAGED');
 
   if (adopt) {
+    await refuseSomeoneElses(adopt.did);
     const data: Prisma.UserDidUncheckedCreateInput = {
       userId: user.id,
       kind: 'community',
@@ -136,6 +156,8 @@ export async function ensureCommunityDid(deps: {
     name: user.displayName ?? user.username,
     description: `Community DID for ${user.username}`,
   });
+
+  await refuseSomeoneElses(riRecord.did);
 
   const publicKeyJwk = riRecord.publicKeyJwk ?? null;
   const data: Prisma.UserDidUncheckedCreateInput = {

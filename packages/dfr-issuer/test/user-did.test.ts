@@ -7,6 +7,7 @@ import { createRiClient } from '@pyx-industries/ri-client';
 import {
   aliasFor,
   buildDidDocument,
+  DidOfAnotherMemberError,
   ensureCommunityDid,
   UsernameRequiredError,
 } from '../src/user-did.js';
@@ -19,9 +20,11 @@ import {
 function makePrismaStub(): PrismaClient {
   const rows: UserDid[] = [];
   const userDid = {
-    findFirst: async (args: { where: { userId: string; kind: string; isActive: boolean } }) => {
+    findFirst: async ({ where }: { where: { userId: string | { not: string }; did?: string; kind?: string; isActive?: boolean } }) => {
       return rows.find(
-        (r) => r.userId === args.where.userId && r.kind === args.where.kind && r.isActive === args.where.isActive,
+        (r) =>
+          (typeof where.userId === 'string' ? r.userId === where.userId : r.userId !== where.userId.not) &&
+          (['did', 'kind', 'isActive'] as const).every((key) => where[key] === undefined || r[key] === where[key]),
       ) ?? null;
     },
     create: async (args: { data: Omit<UserDid, 'id' | 'createdAt' | 'rotatedAt'> }) => {
@@ -97,6 +100,32 @@ describe('ensureCommunityDid', () => {
     const riClient = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: user.id } });
 
     await expect(ensureCommunityDid({ prisma, riClient, user, config: TEST_CONFIG })).rejects.toBeInstanceOf(UsernameRequiredError);
+  });
+
+  describe("when a wrong tenant role puts a member in another member's tenant", () => {
+    const alice = makeUser();
+    const bob = makeUser({ id: 'cu-bob', username: 'bob' });
+    const inAlicesTenant = () => createRiClient({ baseUrl, auth: { mode: 'header', tenantId: alice.id } });
+
+    it("doesn't give them the other member's DID, and saves nothing", async () => {
+      const prisma = makePrismaStub();
+      await ensureCommunityDid({ prisma, riClient: inAlicesTenant(), user: alice, config: TEST_CONFIG });
+
+      const error = await ensureCommunityDid({ prisma, riClient: inAlicesTenant(), user: bob, config: TEST_CONFIG }).catch((err: Error) => err);
+
+      expect(error).toBeInstanceOf(DidOfAnotherMemberError);
+      // It ends up in the log, so it names our own IDs only.
+      expect((error as Error).message).toBe("the RI offers user cu-bob a DID that is already saved for user cu-alice: check the user's tenant role");
+      expect(await prisma.userDid.findFirst({ where: { userId: bob.id } })).toBeNull();
+    });
+
+    it('lets them share it where the app says members share one tenant', async () => {
+      const prisma = makePrismaStub();
+      const config = { ...TEST_CONFIG, allowSharedDid: true };
+      const first = await ensureCommunityDid({ prisma, riClient: inAlicesTenant(), user: alice, config });
+      const second = await ensureCommunityDid({ prisma, riClient: inAlicesTenant(), user: bob, config });
+      expect(second).toMatchObject({ did: first.did, userId: bob.id });
+    });
   });
 
   it('aliasFor produces <didHost>:users:<slug>', () => {
