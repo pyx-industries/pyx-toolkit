@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   DFR_V1_TEMPLATE_DIGEST,
@@ -26,6 +27,11 @@ describe('DFR render template v1', () => {
   it('template file exists at the documented path', () => {
     const bytes = readFileSync(TEMPLATE_FILE);
     expect(bytes.length).toBeGreaterThan(0);
+  });
+
+  it('apps can find the template through the package', () => {
+    const exported = createRequire(import.meta.url).resolve('@pyx-industries/dfr-issuer/templates/dfr-v1.html');
+    expect(computeMultibaseDigest(exported)).toBe(DFR_V1_TEMPLATE_DIGEST);
   });
 
   it('DFR_V1_TEMPLATE_DIGEST matches the on-disk file', () => {
