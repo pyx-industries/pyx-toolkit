@@ -32,6 +32,7 @@ export function fillEverything(f: Field, n = { next: 1 }): any {
   if (f.kind === 'choice') return f.choices[0];
   const i = n.next++;
   if (f.kind === 'pick') return f.choices[i % f.choices.length];
+  if (f.key === 'unit') return `U${i}`; // a code, so no spaces
   return { url: `https://example.com/${f.key}/${i}`, date: `2026-01-${String((i % 28) + 1).padStart(2, '0')}`, datetime: '2026-12-11T09:00', number: f.key === 'rank' ? String(i) : f.percent ? `${i % 100}.5` : `0.${i + 100}`, yesno: 'yes', file: 'iVBORw0KGgo=' }[f.kind as string] ?? `${f.label} ${i}`;
 }
 

@@ -39,9 +39,11 @@ To use a mock that's already running, set `RI_BASE_URL` to its address.
 
 ## A real Reference Implementation
 
-Set `RI_AUTH_MODE=bearer`, `RI_BASE_URL`, `ISSUER_DID` and the `RI_OIDC_*` settings. They go to `@pyx-industries/ri-client` the same way [example-issuer](../example-issuer) does it. The tests here only use the mock, so expect to check this yourself. Set `APP_PUBLIC_URL` too: it goes into every credential as the address of its display template, and other people's viewers have to be able to reach it.
+Set `RI_AUTH_MODE=bearer`, `RI_BASE_URL`, `ISSUER_DID` and the `RI_OIDC_*` settings. They go to `@pyx-industries/ri-client` the same way [example-issuer](../example-issuer) does it. Set `APP_PUBLIC_URL` too: it goes into every credential as the address of its display template, and other people's viewers have to be able to reach it.
 
-After issuing, the page says the credential was signed but doesn't check the signature. `@pyx-industries/ri-client` has no call for that yet.
+After issuing, the page says the credential was signed but doesn't check the signature. `verifyCredential` in `@pyx-industries/ri-client` does that.
+
+The tests use the mock, which signs anything. A real one can refuse a credential, so `test/real-ri.test.ts` issues, opens and verifies all five types on one, with only the required fields and with every field. It's skipped unless you give it an RI on your own machine. The top of the file says how. What it issues stays on that RI.
 
 ## What's not in it
 

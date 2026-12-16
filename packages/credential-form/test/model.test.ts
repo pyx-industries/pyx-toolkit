@@ -211,3 +211,16 @@ it('keeps a time the way it was typed, with its time zone', () => {
 it('turns property names into words', () => {
   expect(['registeredName', 'idScheme', 'linkURL', 'plusCode'].map(humanise)).toEqual(['Registered name', 'ID scheme', 'Link URL', 'Plus code']);
 });
+
+it('asks for a code where the schema points to a published list', () => {
+  // The unit ends up in an address, so an issuer refuses "square metres". An image's type doesn't.
+  const part = (list: string): JsonSchema => ({ type: 'string', 'x-external-enumeration': list }) as JsonSchema;
+  const schema: JsonSchema = {
+    type: 'object',
+    properties: { credentialSubject: { type: 'object', properties: { unit: part('https://vocabulary.uncefact.org/UnitMeasureCode#'), mediaType: part('https://mimetype.io/') } } },
+  };
+  const said = (unit: string) => check(schema, { credentialSubject: { unit, mediaType: 'image/svg+xml; charset=utf-8' } });
+  expect(said('KGM')).toEqual({});
+  expect(said('square metres')).toEqual({ 'credentialSubject/unit': 'This needs to be a code, with no spaces.' });
+  expect(DPP.schema.$defs!.Measure!.properties!.unit).toHaveProperty('x-external-enumeration', 'https://vocabulary.uncefact.org/UnitMeasureCode#');
+});

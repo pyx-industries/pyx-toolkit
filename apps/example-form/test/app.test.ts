@@ -1,11 +1,12 @@
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { check, emptyValue, readSchema, toCredential, type Field } from '@pyx-industries/credential-form';
+import { check, emptyValue, readSchema, toCredential } from '@pyx-industries/credential-form';
 import { createRiClient, type RiDidRecord } from '@pyx-industries/ri-client';
 import { buildMockRi, createStore } from '@pyx-industries/ri-mock';
 import { buildApp, digestMultibase } from '../src/app.js';
 import { TYPES } from '../src/types.js';
+import { fill } from './fill.js';
 
 const PUBLIC_URL = 'http://example-form.test';
 const store = createStore();
@@ -20,14 +21,6 @@ beforeAll(async () => {
 });
 afterAll(() => Promise.all([app.close(), ri.close()]));
 
-/** The required fields, filled in with something that fits. */
-function fill(f: Field): any {
-  if (f.kind === 'group') return { ...(emptyValue(f) as object), ...Object.fromEntries(f.fields().filter((c) => c.required).map((c) => [c.key, fill(c)])) };
-  if (f.kind === 'either') return { [f.options()[0]!.key]: fill(f.options()[0]!) };
-  if (f.kind === 'list') return [fill(f.item()!)];
-  if (f.choices.length) return f.choices[0];
-  return { url: 'https://example.com/x', date: '2026-01-31', datetime: '2026-01-31T09:00', number: '1', yesno: 'yes' }[f.kind as string] ?? 'Example';
-}
 const post = (payload: object) => app.inject({ method: 'POST', url: '/api/credentials', payload });
 
 describe.each(Object.entries(TYPES))('%s', (key, type) => {

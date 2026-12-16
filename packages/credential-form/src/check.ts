@@ -13,6 +13,9 @@ function validator(schema: JsonSchema, root = schema): ValidateFunction {
   if (!v) {
     const ajv = new Ajv2020({ allErrors: true, strict: false, verbose: true });
     (formats as unknown as (a: Ajv2020) => void)(ajv);
+    // A code from a published list, such as a unit. Where the list's address ends in #, the code becomes the
+    // end of that address, and an issuer refuses the credential if it has a space or something else an address can't have.
+    ajv.addKeyword({ keyword: 'x-external-enumeration', type: 'string', validate: (list: string, code: string) => !list.endsWith('#') || /^[^\s<>"{}|\\^`]+$/.test(code) });
     v = ajv.compile(root.$defs ? { ...schema, $defs: root.$defs } : schema);
     compiled.set(schema, v);
   }
@@ -75,6 +78,7 @@ function explain(e: ErrorObject, percent = false): string {
   if (e.keyword === 'maximum') return `This can't be more than ${limit}.`;
   if (e.keyword === 'minimum') return `This can't be less than ${limit}.`;
   if (e.keyword === 'minItems') return 'Add at least one.';
+  if (e.keyword === 'x-external-enumeration') return 'This needs to be a code, with no spaces.';
   if (e.keyword === 'enum') return 'Pick one from the list.';
   if (e.keyword === 'additionalProperties') return `"${String(p.additionalProperty)}" can't be added here.`;
   return `This ${e.message ?? "isn't right"}.`;
