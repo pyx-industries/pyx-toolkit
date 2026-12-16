@@ -16,6 +16,7 @@ export {
   aliasFor,
   buildDidDocument,
   ensureCommunityDid,
+  DidOfAnotherMemberError,
   UsernameRequiredError,
   RiUnavailableError,
 } from './user-did.js';

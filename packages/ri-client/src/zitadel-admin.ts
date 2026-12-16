@@ -3,14 +3,16 @@
  * tenant roles on the RI's project (R3).
  *
  * When a new community user SSOs for the first time, ta-dash:
- *   1. Looks at the user's federated IDP link to find their stable
- *      central-IDP sub (survives the staging→central IDP migration).
- *   2. Ensures a project role `tenant:<central-sub>` exists on the
- *      RI's project (creates idempotently).
- *   3. Grants that role to the user's right-hand Zitadel user record.
+ *   1. Keeps the `tenant:` role they already have on the RI's project,
+ *      if any. Their DID and keys belong to that tenant.
+ *   2. Otherwise ensures a project role `tenant:<their own sub>` exists
+ *      (creates idempotently) and grants it to them.
+ *
+ * The role is never based on a linked login (Google, GitHub): members can
+ * add and remove those, and their tenant has to stay the same.
  *
  * On the user's next access-token mint (or an immediate refresh in-
- * callback), the `groups` claim will contain `["tenant:<central-sub>"]`
+ * callback), the `groups` claim will contain `["tenant:<sub>"]`
  * and the RI's closed-mode tenancy resolver maps it to a per-user
  * tenant row + default DID.
  *
@@ -34,49 +36,33 @@ export class ZitadelAdminClient {
     private readonly pat: string,
   ) {}
 
-  /**
-   * Compute the tenant role key for a central-IDP sub. Stable across
-   * the staging-IDP → central-IDP migration (the central sub doesn't
-   * change; what changes is which Zitadel mints the user's token).
-   */
-  static tenantRoleKey(centralSub: string): string {
-    return `${TENANT_ROLE_PREFIX}${centralSub}`;
+  /** The tenant role key for a user's own sub on the login server. */
+  static tenantRoleKey(sub: string): string {
+    return `${TENANT_ROLE_PREFIX}${sub}`;
+  }
+
+  /** The user's grant on a project. Zitadel keeps one per user and project. */
+  private async findGrant(userId: string, projectId: string): Promise<{ id: string; roleKeys: string[] } | undefined> {
+    const found = (await this.request('POST', '/management/v1/users/grants/_search', {
+      queries: [{ userIdQuery: { userId } }, { projectIdQuery: { projectId } }],
+    })) as { result?: Array<{ id: string; projectId?: string; roleKeys?: string[] }> } | null;
+    const grant = found?.result?.find((g) => g.projectId === projectId);
+    return grant && { id: grant.id, roleKeys: grant.roleKeys ?? [] };
   }
 
   /**
-   * Fetch the user's external IDP links so we can resolve the central-
-   * IDP sub for a right-hand JIT user. Returns the first link; most
-   * JIT users only have one external IDP.
+   * The tenant role the user has on a project. If there are several it's the
+   * first, because that's the one the RI uses. Throws when the lookup fails:
+   * a second role could cut them off from their DID.
    */
-  async getUserIdpLinks(userId: string): Promise<Array<{ idpId: string; externalUserId: string; displayName?: string }>> {
-    const res = await this.request('POST', `/management/v1/users/${encodeURIComponent(userId)}/idps/_search`, {});
-    const data = (res as { result?: Array<Record<string, unknown>> }).result ?? [];
-    return data.map((r) => {
-      const link: { idpId: string; externalUserId: string; displayName?: string } = {
-        idpId: String(r.idpId ?? ''),
-        externalUserId: String(r.providedUserId ?? ''),
-      };
-      if (r.providedUserName) link.displayName = String(r.providedUserName);
-      return link;
-    });
-  }
-
-  /**
-   * Resolve the central-IDP sub for a right-hand user. Falls back to
-   * the right-hand sub when no federated IDP link is present (dev-login
-   * or a locally-created user). Throws when the lookup fails: Zitadel
-   * keeps a user's first grant, so a role on the wrong ID would stay.
-   */
-  async resolveCentralSub(rightHandUserId: string): Promise<string> {
-    let links: Awaited<ReturnType<typeof this.getUserIdpLinks>>;
+  private async currentTenantRole(userId: string, projectId: string): Promise<string | undefined> {
     try {
-      links = await this.getUserIdpLinks(rightHandUserId);
+      return (await this.findGrant(userId, projectId))?.roleKeys.find((r) => r.startsWith(TENANT_ROLE_PREFIX));
     } catch (err) {
       // Callers log this, so leave out the user's ID and Zitadel's answer.
       const status = / -> (\d+):/.exec((err as Error).message)?.[1];
-      throw new Error(`Couldn't look up the user's linked login (${status ? `HTTP ${status}` : 'no answer'})`);
+      throw new Error(`Couldn't look up the member's roles (${status ? `HTTP ${status}` : 'no answer'})`);
     }
-    return links[0]?.externalUserId || rightHandUserId;
   }
 
   /**
@@ -114,12 +100,9 @@ export class ZitadelAdminClient {
     // Zitadel keeps one grant per user and project. If the user already has
     // one here, for another role, the new role has to be added to it.
     // Otherwise the user signs in without a tenant role.
-    const found = (await this.request('POST', '/management/v1/users/grants/_search', {
-      queries: [{ userIdQuery: { userId } }, { projectIdQuery: { projectId } }],
-    })) as { result?: Array<{ id: string; projectId?: string; roleKeys?: string[] }> } | null;
-    const grant = found?.result?.find((g) => g.projectId === projectId);
+    const grant = await this.findGrant(userId, projectId);
     if (!grant) throw new Error(`Zitadel admin: the user has a grant on project ${projectId}, but it could not be found`);
-    const roleKeys = grant.roleKeys ?? [];
+    const { roleKeys } = grant;
     if (roleKeys.includes(roleKey)) return false;
     await this.request(
       'PUT',
@@ -130,20 +113,22 @@ export class ZitadelAdminClient {
   }
 
   /**
-   * High-level convenience: ensure the user has `tenant:<centralSub>`
-   * on the RI's project. Creates the role if missing; grants it to the
-   * user. Returns true when either step actually created something
-   * (caller may want to trigger a token refresh to pick up new claims).
+   * High-level convenience: ensure the user has one tenant role on the RI's
+   * project. They keep the one they have. Without one they get
+   * `tenant:<their own sub>`. `centralSub` is the ID in that role.
    */
   async ensureTenantRole(
-    rightHandUserId: string,
+    userId: string,
     projectId: string,
   ): Promise<{ centralSub: string; roleKey: string; createdRole: boolean; grantedRole: boolean }> {
-    const centralSub = await this.resolveCentralSub(rightHandUserId);
-    const roleKey = ZitadelAdminClient.tenantRoleKey(centralSub);
-    const createdRole = await this.ensureProjectRole(projectId, roleKey, `Tenant for ${centralSub}`);
-    const grantedRole = await this.grantUserProjectRole(rightHandUserId, projectId, roleKey);
-    return { centralSub, roleKey, createdRole, grantedRole };
+    const current = await this.currentTenantRole(userId, projectId);
+    if (current) {
+      return { centralSub: current.slice(TENANT_ROLE_PREFIX.length), roleKey: current, createdRole: false, grantedRole: false };
+    }
+    const roleKey = ZitadelAdminClient.tenantRoleKey(userId);
+    const createdRole = await this.ensureProjectRole(projectId, roleKey, `Tenant for ${userId}`);
+    const grantedRole = await this.grantUserProjectRole(userId, projectId, roleKey);
+    return { centralSub: userId, roleKey, createdRole, grantedRole };
   }
 
   private async request(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<unknown> {

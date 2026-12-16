@@ -1,4 +1,4 @@
-/** The tenant role has to be based on the central login's ID, or not be given at all. */
+/** A member's tenant holds their DID and keys, so the role that names it must stay the same and be theirs alone. */
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, expect, it } from 'vitest';
@@ -8,76 +8,76 @@ let server: Server;
 /** Requests the login server got. */
 let asked: { path: string; body: unknown }[] = [];
 
-/** Answers like Zitadel's Management API: an unknown address is a 404. */
-async function adminFor(links: { status: number; body: unknown }) {
+/** A login server with one member, who may have linked logins and a grant on the project. It behaves like Zitadel's Management API. */
+async function loginServer(member: { links?: string[]; grant?: string[]; searchStatus?: number }) {
   asked = [];
+  let grant = member.grant;
   server = createServer(async (req, res) => {
-    let body = '';
-    for await (const chunk of req) body += chunk;
-    asked.push({ path: `${req.method} ${req.url}`, body: JSON.parse(body) });
-    const answer =
-      req.url === '/management/v1/users/local-1/idps/_search' ? links
-      : /\/(roles|grants)$/.test(req.url!) ? { status: 200, body: {} }
-      : { status: 404, body: { code: 5, message: 'Not Found' } };
-    res.writeHead(answer.status, { 'content-type': 'application/json' }).end(JSON.stringify(answer.body));
+    let text = '';
+    for await (const chunk of req) text += chunk;
+    const body = text ? JSON.parse(text) : null;
+    asked.push({ path: `${req.method} ${req.url}`, body });
+    const answer = (status: number, data: unknown) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(data));
+    if (req.url === '/management/v1/users/member-1/idps/_search') return answer(200, { result: (member.links ?? []).map((id) => ({ idpId: 'idp-1', providedUserId: id })) });
+    if (req.url === '/management/v1/projects/p1/roles') return answer(200, {});
+    if (req.url === '/management/v1/users/grants/_search') return answer(member.searchStatus ?? 200, member.searchStatus ? { message: 'sam@example.com may not do this' } : { result: grant ? [{ id: 'grant-1', projectId: 'p1', roleKeys: grant }] : [] });
+    if (req.url === '/management/v1/users/member-1/grants') {
+      if (grant) return answer(409, { code: 6, message: 'User grant already exists (USER-x)' });
+      grant = body.roleKeys;
+      return answer(200, {});
+    }
+    if (req.method === 'PUT' && req.url === '/management/v1/users/member-1/grants/grant-1') {
+      grant = body.roleKeys;
+      return answer(200, {});
+    }
+    return answer(404, { code: 5, message: 'Not Found' });
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  return new ZitadelAdminClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, 'made-up');
+  const admin = new ZitadelAdminClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, 'made-up');
+  return { admin, roles: () => grant, changed: () => asked.filter((a) => !a.path.endsWith('/_search')) };
 }
 
 afterEach(() => server.close());
 
-it("bases the role on the linked login's ID", async () => {
-  const result = [{ userId: 'local-1', idpId: 'idp-1', idpName: 'Central', providedUserId: 'central-1', providedUserName: 'sam@example.com' }];
-  const admin = await adminFor({ status: 200, body: { details: { totalResult: '1' }, result } });
-  expect(await admin.ensureTenantRole('local-1', 'p1')).toMatchObject({ centralSub: 'central-1', roleKey: 'tenant:central-1' });
-  expect(asked.at(-1)).toEqual({ path: 'POST /management/v1/users/local-1/grants', body: { projectId: 'p1', roleKeys: ['tenant:central-1'] } });
+it("bases a new member's role on their own ID", async () => {
+  const { admin, roles } = await loginServer({});
+  expect(await admin.ensureTenantRole('member-1', 'p1')).toMatchObject({ roleKey: 'tenant:member-1', grantedRole: true });
+  expect(roles()).toEqual(['tenant:member-1']);
 });
 
-it('uses their own ID when they have no linked login', async () => {
-  const admin = await adminFor({ status: 200, body: { details: {} } });
-  expect(await admin.ensureTenantRole('local-1', 'p1')).toMatchObject({ roleKey: 'tenant:local-1' });
+it("doesn't base it on a linked login, because members can add and remove those", async () => {
+  const { admin, roles } = await loginServer({ links: ['google-1'] });
+  expect(await admin.ensureTenantRole('member-1', 'p1')).toMatchObject({ roleKey: 'tenant:member-1' });
+  expect(roles()).toEqual(['tenant:member-1']);
 });
 
-it('gives no role when the lookup fails, and says so without personal data', async () => {
-  const admin = await adminFor({ status: 403, body: { message: 'sam@example.com may not do this' } });
-  const error = await admin.ensureTenantRole('local-1', 'p1').catch((err: Error) => err);
+it('changes nothing for a member who links another login later', async () => {
+  const { admin, roles, changed } = await loginServer({ links: ['google-1'], grant: ['tenant:member-1'] });
+  expect(await admin.ensureTenantRole('member-1', 'p1')).toMatchObject({ roleKey: 'tenant:member-1', grantedRole: false });
+  expect(roles()).toEqual(['tenant:member-1']);
+  expect(changed()).toEqual([]);
+});
+
+it('keeps the tenant role a member already has, whatever it was based on, and never adds a second', async () => {
+  const { admin, roles, changed } = await loginServer({ links: ['google-2'], grant: ['admin', 'tenant:google-1'] });
+  expect(await admin.ensureTenantRole('member-1', 'p1')).toMatchObject({ centralSub: 'google-1', roleKey: 'tenant:google-1', createdRole: false, grantedRole: false });
+  expect(roles()).toEqual(['admin', 'tenant:google-1']);
+  expect(changed()).toEqual([]);
+});
+
+it('adds the tenant role to a grant the member already has on the project', async () => {
+  const { admin, roles } = await loginServer({ grant: ['admin'] });
+  expect(await admin.ensureTenantRole('member-1', 'p1')).toMatchObject({ roleKey: 'tenant:member-1', grantedRole: true });
+  expect(roles()).toEqual(['admin', 'tenant:member-1']);
+});
+
+it("gives no role when it can't see the roles they have, and says so without personal data", async () => {
+  const { admin, changed } = await loginServer({ searchStatus: 403 });
+  const error = await admin.ensureTenantRole('member-1', 'p1').catch((err: Error) => err);
   expect(error).toBeInstanceOf(Error);
-  expect((error as Error).message).toBe("Couldn't look up the user's linked login (HTTP 403)");
-  expect(JSON.stringify([(error as Error).stack, (error as Error).cause])).not.toMatch(/local-1|sam@|made-up/);
-  expect(asked).toHaveLength(1);
-});
-
-/** A login server where the user already has a grant on the project, for another role. */
-async function adminWithGrant(roleKeys: string[]) {
-  asked = [];
-  server = createServer(async (req, res) => {
-    let body = '';
-    for await (const chunk of req) body += chunk;
-    asked.push({ path: `${req.method} ${req.url}`, body: body ? JSON.parse(body) : null });
-    const answer =
-      req.url === '/management/v1/users/local-1/idps/_search' ? { status: 200, body: { details: {} } }
-      : req.url!.endsWith('/roles') ? { status: 200, body: {} }
-      : req.method === 'POST' && req.url === '/management/v1/users/local-1/grants' ? { status: 409, body: { code: 6, message: 'User grant already exists (USER-x)' } }
-      : req.url === '/management/v1/users/grants/_search' ? { status: 200, body: { result: [{ id: 'grant-1', projectId: 'p1', roleKeys }] } }
-      : req.method === 'PUT' ? { status: 200, body: {} }
-      : { status: 404, body: { code: 5, message: 'Not Found' } };
-    res.writeHead(answer.status, { 'content-type': 'application/json' }).end(JSON.stringify(answer.body));
-  });
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  return new ZitadelAdminClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, 'made-up');
-}
-
-it('adds the tenant role to a grant the user already has on the project', async () => {
-  const admin = await adminWithGrant(['admin']);
-  expect(await admin.ensureTenantRole('local-1', 'p1')).toMatchObject({ roleKey: 'tenant:local-1', grantedRole: true });
-  expect(asked.at(-1)).toEqual({ path: 'PUT /management/v1/users/local-1/grants/grant-1', body: { roleKeys: ['admin', 'tenant:local-1'] } });
-});
-
-it('changes nothing when the grant already has the tenant role', async () => {
-  const admin = await adminWithGrant(['tenant:local-1']);
-  expect(await admin.ensureTenantRole('local-1', 'p1')).toMatchObject({ grantedRole: false });
-  expect(asked.some((a) => a.path.startsWith('PUT'))).toBe(false);
+  expect((error as Error).message).toBe("Couldn't look up the member's roles (HTTP 403)");
+  expect(JSON.stringify([(error as Error).stack, (error as Error).cause])).not.toMatch(/member-1|sam@|made-up/);
+  expect(changed()).toEqual([]);
 });
 
 it('does not take an error that only mentions 409 as "already exists"', async () => {
