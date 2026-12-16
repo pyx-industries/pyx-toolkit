@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { buildMockRi } from '@pyx/ri-mock';
+import { buildMockRi, createStore, type MockRiStore } from '@pyx-industries/ri-mock';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { importJWK, jwtVerify } from 'jose';
-import { createRiClient, RiHttpError } from '../src/index.js';
+import { createRiClient, managedDidSuffix, RiHttpError } from '../src/index.js';
 
 /**
  * End-to-end integration between ta-dash's RI client and the mock RI,
@@ -13,9 +15,11 @@ import { createRiClient, RiHttpError } from '../src/index.js';
 describe('RI client <-> mock RI (end-to-end)', () => {
   let mock: FastifyInstance;
   let baseUrl: string;
+  let store: MockRiStore;
 
   beforeEach(async () => {
-    mock = buildMockRi();
+    store = createStore();
+    mock = buildMockRi({ store });
     baseUrl = await mock.listen({ port: 0, host: '127.0.0.1' });
   });
 
@@ -28,7 +32,9 @@ describe('RI client <-> mock RI (end-to-end)', () => {
     const record = await client.createManagedDid({ alias: 'community.pyx.io:users:alice' });
     expect(record.did).toBe('did:web:community.pyx.io:users:alice');
     expect(record.isDefault).toBe(true);
-    expect(record.publicKeyJwk?.kty).toBe('OKP');
+    // Like the real RI: no key and no alias in the answer.
+    expect(record.publicKeyJwk).toBeUndefined();
+    expect(record.alias).toBeUndefined();
 
     const list = await client.listDids();
     expect(list).toHaveLength(1);
@@ -74,16 +80,52 @@ describe('RI client <-> mock RI (end-to-end)', () => {
     const artifactRes = await fetch(library.storageUri!);
     const artifact = (await artifactRes.json()) as { id: string };
     const jws = artifact.id.replace(/^data:application\/vc\+jwt,/, '');
-    const key = await importJWK(did.publicKeyJwk!, 'EdDSA');
+    const key = await importJWK([...store.dids.values()].find((d) => d.did === did.did)!.publicKeyJwk, 'EdDSA');
     const verified = await jwtVerify(jws, key, { issuer: did.did });
     expect((verified.payload as { credentialSubject?: { name?: string } }).credentialSubject?.name).toBe(
       "Alice's farm",
     );
   });
 
+  it('gives back the same credential for the same idempotency key', async () => {
+    const client = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 'user-alice' } });
+    await client.createManagedDid({ alias: 'example.com:users:alice' });
+    const issue = (name: string, idempotencyKey?: string) =>
+      client.issueCredential({ credentialPayload: { name }, ...(idempotencyKey ? { idempotencyKey } : {}) });
+    const { credentialId } = await issue('A', 'key-1');
+    expect((await issue('A', 'key-1')).credentialId).toBe(credentialId);
+    await expect(issue('B', 'key-1')).rejects.toMatchObject({ status: 422 });
+    expect((await issue('A', 'key-2')).credentialId).not.toBe(credentialId);
+    expect((await issue('A')).credentialId).not.toBe(credentialId);
+  });
+
   it('refuses requests without a tenant header', async () => {
     // Directly instantiate with an empty tenantId to simulate a bad caller.
     const client = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: '' } });
     await expect(client.listDids()).rejects.toBeInstanceOf(RiHttpError);
+  });
+});
+
+describe('adopting a DID after a 409, as the real RI answers', () => {
+  let server: Server;
+  afterEach(() => server.close());
+
+  it('finds the DID by its address when the list has no alias', async () => {
+    // How the real RI writes the DID for the alias community.pyx.io:users:alice.
+    const did = 'did:web:vckit.example.com:communitypyxiousersalice';
+    server = createServer(async (req, res) => {
+      for await (const _ of req);
+      const listed = { id: 'd1', did, type: 'MANAGED', method: 'DID_WEB', keyId: `${did}#key-1`, isDefault: true, status: 'ACTIVE', createdAt: '2026-12-15T00:00:00.000Z', updatedAt: '2026-12-15T00:00:00.000Z' };
+      const [status, body] = req.method === 'POST' ? [409, { error: 'A DID with this alias already exists' }] : [200, { data: [listed] }];
+      res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const client = createRiClient({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, auth: { mode: 'header', tenantId: 't1' } });
+    expect((await client.createManagedDid({ alias: 'community.pyx.io:users:alice' })).did).toBe(did);
+  });
+
+  it('normalises an alias the way the RI does', () => {
+    expect(managedDidSuffix('community.pyx.io:users:Alice Smith')).toBe('communitypyxiousersalice-smith');
+    expect(managedDidSuffix('--a  b--')).toBe('a-b');
   });
 });

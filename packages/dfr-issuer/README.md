@@ -1,4 +1,4 @@
-# @pyx/dfr-issuer
+# @pyx-industries/dfr-issuer
 
 UNTP **Digital Facility Record (DFR)** issuer. Per-user `did:web`, signing keys held by the UNTP Reference Implementation, library-record snapshot cached locally.
 
@@ -10,37 +10,34 @@ See [EJECT.md](./EJECT.md) for the per-feature eject documentation (how to self-
 
 - Provisions a per-user tenant on an UNTP Reference Implementation
 - Mints a managed `did:web:<your-domain>:users:<slug>` under that tenant
-- Serves the user's DID document at `GET /users/<slug>/did.json`
+- Builds the user's DID document, for your app to serve at `GET /users/<slug>/did.json`
 - Issues DFR credentials via the RI (`POST /api/v1/credentials`) with `credentialType: "DigitalFacilityRecord"`
-- Persists a library-record snapshot per issued DFR (`IssuedDfr` model) so verification doesn't require an RI round-trip
+- Persists a library-record snapshot per issued DFR (`IssuedDfr` model), and asks the RI to check each credential when it's viewed
 - Ships a React page (`IssueDfr.tsx`) for the authoring UX
+- Issues new DFRs with display template v2 (`assets/render-templates/dfr-v2.html`), which any UNTP viewer can fill in. Serve it unchanged next to v1, at `/.well-known/render-templates/dfr-v2.html`, with `Access-Control-Allow-Origin: *`
 
 ## Installation
 
 ```bash
-npm install @pyx/dfr-issuer @pyx/core @pyx/ri-client
+npm install @pyx-industries/dfr-issuer @pyx-industries/core @pyx-industries/ri-client
 ```
 
-Boot (API side) — minimal example:
+The package has no ready-made routes. Your app adds its own and calls `issueDfr`, `loadAndVerifyDfr` and `buildDidDocument` from them.
+
+See the [example-issuer app](../../apps/example-issuer) for all three routes, working.
+
+## Display template
+
+Every DFR links to the display template it was issued with, under `<your site>/.well-known/render-templates/`, with a digest of the file. The package includes the templates (`@pyx-industries/dfr-issuer/templates/*`), and your app needs to serve each one unchanged at that address, with `Access-Control-Allow-Origin: *` so other UNTP viewers can load it. For template v1:
 
 ```ts
-import Fastify from 'fastify';
-import { pyxCore, pyxAuth } from '@pyx/core';
-import { createRiClient } from '@pyx/ri-client';
-import { dfrIssuer } from '@pyx/dfr-issuer';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { DFR_V1_TEMPLATE_URL_PATH } from '@pyx-industries/dfr-issuer';
 
-const app = Fastify();
-await app.register(pyxCore, { prisma, config });
-await app.register(pyxAuth, { oidc: config.oidc });
-const riClient = createRiClient({
-  baseUrl: process.env.RI_BASE_URL,
-  auth: { mode: 'bearer', /* ... */ },
-});
-await app.register(dfrIssuer, { prisma, riClient });
-await app.listen({ port: 8787 });
+const template = readFileSync(fileURLToPath(import.meta.resolve('@pyx-industries/dfr-issuer/templates/dfr-v1.html')));
+app.get(DFR_V1_TEMPLATE_URL_PATH, (_req, reply) => reply.type('text/html; charset=utf-8').send(template));
 ```
-
-See the [example-issuer app](../../apps/example-issuer) for a full working reference.
 
 ## Env vars
 
@@ -50,11 +47,11 @@ See the [example-issuer app](../../apps/example-issuer) for a full working refer
 | `DFR_DID_HOST` | (none; required) | `did:web:<DFR_DID_HOST>:users:<slug>` — your DID host |
 | `DFR_ALIAS_SLUG_PREFIX` | (empty) | Non-prod prefix for minted aliases (dev/staging only) |
 
-Plus the usual `@pyx/ri-client` env surface (`RI_BASE_URL`, `RI_AUTH_MODE`, `RI_OIDC_*`) and `@pyx/core` config.
+Plus the usual `@pyx-industries/ri-client` env surface (`RI_BASE_URL`, `RI_AUTH_MODE`, `RI_OIDC_*`) and `@pyx-industries/core` config.
 
 ## Prisma fragment
 
-Owns two models — `UserDid` (DID registry per user, cached public key JWK) and `IssuedDfr` (per-DFR library-record snapshot). The fragment lives at `prisma/dfr.prisma` and is composed into consumer apps' Prisma schema via `@pyx/core`'s compose-schema CLI.
+Owns two models — `UserDid` (DID registry per user, cached public key JWK) and `IssuedDfr` (per-DFR library-record snapshot). The fragment lives at `prisma/dfr.prisma` and is composed into consumer apps' Prisma schema via `@pyx-industries/core`'s compose-schema CLI.
 
 ## Eject / self-host
 

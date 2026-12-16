@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   DFR_V1_TEMPLATE_DIGEST,
-  DFR_V1_TEMPLATE_URL_PATH,
+  DFR_V2_TEMPLATE_DIGEST,
+  DFR_V2_TEMPLATE_URL_PATH,
   buildDfrRenderMethod,
   renderTemplate,
   type DfrRenderFields,
@@ -26,6 +28,11 @@ describe('DFR render template v1', () => {
   it('template file exists at the documented path', () => {
     const bytes = readFileSync(TEMPLATE_FILE);
     expect(bytes.length).toBeGreaterThan(0);
+  });
+
+  it('apps can find the template through the package', () => {
+    const exported = createRequire(import.meta.url).resolve('@pyx-industries/dfr-issuer/templates/dfr-v1.html');
+    expect(computeMultibaseDigest(exported)).toBe(DFR_V1_TEMPLATE_DIGEST);
   });
 
   it('DFR_V1_TEMPLATE_DIGEST matches the on-disk file', () => {
@@ -64,14 +71,14 @@ describe('DFR render template v1', () => {
 
   it('buildDfrRenderMethod composes url + digest correctly', () => {
     const rm = buildDfrRenderMethod('https://community.pyx.io');
-    expect(rm.url).toBe(`https://community.pyx.io${DFR_V1_TEMPLATE_URL_PATH}`);
-    expect(rm.digestMultibase).toBe(DFR_V1_TEMPLATE_DIGEST);
+    expect(rm.url).toBe(`https://community.pyx.io${DFR_V2_TEMPLATE_URL_PATH}`);
+    expect(rm.digestMultibase).toBe(DFR_V2_TEMPLATE_DIGEST);
     expect(rm.mediaType).toBe('text/html');
   });
 
   it('buildDfrRenderMethod strips a trailing slash on APP_PUBLIC_URL', () => {
     const rm = buildDfrRenderMethod('http://localhost:3000/');
-    expect(rm.url).toBe(`http://localhost:3000${DFR_V1_TEMPLATE_URL_PATH}`);
+    expect(rm.url).toBe(`http://localhost:3000${DFR_V2_TEMPLATE_URL_PATH}`);
   });
 
   function emptyFields(overrides: Partial<DfrRenderFields> = {}): DfrRenderFields {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * @pyx/core compose-schema — walks node_modules/@pyx/* and copies each
+ * @pyx-industries/core compose-schema — walks node_modules/@pyx-industries-industries/* and copies each
  * installed package's `prisma/*.prisma` fragment into the consumer app's
  * `prisma/schema/` folder. Prisma 6.x's built-in multi-file schema support
  * (formerly the `prismaSchemaFolder` preview feature, now default) picks
@@ -11,7 +11,7 @@
  *
  * Usage:
  *   # from a consumer app (ta-dash, example-issuer, customer CAP):
- *   npx @pyx/core compose-schema [--out <dir>]
+ *   npx @pyx-industries/core compose-schema [--out <dir>]
  *
  * Default output directory: ./prisma/schema/
  *
@@ -20,7 +20,7 @@
  * 00-datasource.prisma) are left alone.
  */
 
-import { readdirSync, existsSync, mkdirSync, copyFileSync, realpathSync } from 'node:fs';
+import { readdirSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { argv, exit, cwd } from 'node:process';
 
@@ -30,18 +30,18 @@ interface ComposeOptions {
 }
 
 function findNodeModulesDir(startDir: string): string {
-  // Walk up looking for node_modules/@pyx — mirrors Node's resolution so
+  // Walk up looking for node_modules/@pyx-industries — mirrors Node's resolution so
   // the CLI works whether packages are installed locally or hoisted by a
   // monorepo tool (npm workspaces, pnpm, yarn).
   let dir = startDir;
   while (true) {
-    const candidate = resolve(dir, 'node_modules/@pyx');
+    const candidate = resolve(dir, 'node_modules/@pyx-industries');
     if (existsSync(candidate)) return candidate;
     const parent = resolve(dir, '..');
     if (parent === dir) {
       // Hit the filesystem root; return cwd-relative so the "not found"
       // error message still makes sense to the user.
-      return resolve(startDir, 'node_modules/@pyx');
+      return resolve(startDir, 'node_modules/@pyx-industries');
     }
     dir = parent;
   }
@@ -73,8 +73,8 @@ function composeSchema(opts: ComposeOptions): { composed: number; skipped: numbe
 
   const packages = listPyxPackages(opts.nodeModulesDir);
   if (packages.length === 0) {
-    console.error(`No @pyx/* packages found under ${opts.nodeModulesDir}`);
-    console.error('Install @pyx/* packages first, then re-run compose-schema.');
+    console.error(`No @pyx-industries/* packages found under ${opts.nodeModulesDir}`);
+    console.error('Install @pyx-industries/* packages first, then re-run compose-schema.');
     return { composed, skipped };
   }
 
@@ -97,7 +97,7 @@ function composeSchema(opts: ComposeOptions): { composed: number; skipped: numbe
       const dst = join(opts.outDir, `_from_pyx_${pkgName}_${file}`);
       copyFileSync(src, dst);
       composed += 1;
-      console.log(`composed: @pyx/${pkgName} → ${dst}`);
+      console.log(`composed: @pyx-industries/${pkgName} → ${dst}`);
     }
   }
 
@@ -108,20 +108,12 @@ function main(): void {
   const opts = parseArgs(argv.slice(2));
   const { composed, skipped } = composeSchema(opts);
   if (composed === 0) {
-    console.error('No @pyx/* Prisma fragments composed.');
+    console.error('No @pyx-industries/* Prisma fragments composed.');
     exit(1);
   }
   console.log(`\nSchema composition complete: ${composed} fragment(s) composed, ${skipped} package(s) with no Prisma fragment.`);
   console.log(`Next: run \`prisma generate\` (or \`prisma migrate dev\`) with --schema=${opts.outDir}`);
 }
 
-// Only run when invoked directly as a CLI; keep importable for programmatic use.
-// Use realpath on argv[1] so symlinked bins (npm's node_modules/.bin/*) match
-// the fileURLToPath of import.meta.url correctly.
-import { fileURLToPath } from 'node:url';
-const invokedPath = argv[1] ? realpathSync(argv[1]) : '';
-if (fileURLToPath(import.meta.url) === invokedPath) {
-  main();
-}
-
-export { composeSchema, type ComposeOptions };
+// bin/pyx-compose-schema.js runs main().
+export { composeSchema, main, type ComposeOptions };

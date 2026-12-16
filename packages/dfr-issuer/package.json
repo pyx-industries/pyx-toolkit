@@ -1,5 +1,5 @@
 {
-  "name": "@pyx/dfr-issuer",
+  "name": "@pyx-industries/dfr-issuer",
   "version": "0.1.0",
   "description": "UNTP Digital Facility Record (DFR) issuer. Per-user did:web, keys held by the UNTP RI, library-record snapshot cached locally. First worked Issuer-class package per ARC-001-EJM-v1.0.",
   "keywords": [
@@ -24,13 +24,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./routes": {
-      "types": "./dist/routes.d.ts",
-      "import": "./dist/routes.js"
-    },
-    "./prisma": "./prisma"
+    "./prisma": "./prisma",
+    "./templates/*": "./assets/render-templates/*"
   },
   "files": [
+    "assets/**",
     "dist/**",
     "prisma/**",
     "README.md",
@@ -38,7 +36,9 @@
     "LICENSE"
   ],
   "scripts": {
+    "prebuild": "npm run prisma:generate",
     "build": "tsc -p tsconfig.json",
+    "prepack": "test -f dist/index.js || (echo 'Not built yet: run npm run build at the repo root first.' >&2; exit 1)",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "prisma:generate": "node prepare-dev-schema.mjs && prisma generate --schema=prisma/dev-schema",
@@ -50,21 +50,22 @@
     "ajv-formats": "^3.0.1"
   },
   "peerDependencies": {
-    "@pyx/core": "^0.1.0",
-    "@pyx/ri-client": "^0.1.0",
-    "@prisma/client": "^6.19.0",
+    "@pyx-industries/core": "^0.1.0",
+    "@pyx-industries/ri-client": "^0.1.0",
+    "@prisma/client": "^7.10.1",
     "fastify": "^5.0.0"
   },
   "devDependencies": {
-    "@pyx/core": "*",
-    "@pyx/ri-client": "*",
-    "@pyx/ri-mock": "*",
-    "@prisma/client": "^6.19.3",
+    "@pyx-industries/core": "*",
+    "@pyx-industries/ri-client": "*",
+    "@pyx-industries/ri-mock": "*",
+    "@prisma/client": "^7.10.1",
     "fastify": "^5.6.0",
+    "handlebars": "^4.7.8",
     "jose": "^5.9.6",
-    "prisma": "^6.19.3",
+    "prisma": "^7.10.1",
     "typescript": "^5.6.0",
-    "vitest": "^2.1.8"
+    "vitest": "^4.1.12"
   },
   "publishConfig": {
     "access": "public"

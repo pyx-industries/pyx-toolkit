@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { buildMockRi } from '@pyx/ri-mock';
+import { buildMockRi, createStore } from '@pyx-industries/ri-mock';
 import type { FastifyInstance } from 'fastify';
 import type { PrismaClient, UserDid, UserProfile } from '@prisma/client';
 import { importJWK, jwtVerify } from 'jose';
-import { createRiClient } from '@pyx/ri-client';
+import { createRiClient } from '@pyx-industries/ri-client';
 import {
   aliasFor,
   buildDidDocument,
@@ -76,7 +76,8 @@ describe('ensureCommunityDid', () => {
     expect(row.kind).toBe('community');
     expect(row.riTenantId).toBe(user.id);
     expect(row.isActive).toBe(true);
-    expect(row.publicKeyJwk).toBeTruthy();
+    // Like the real RI, the mock doesn't hand out the key: it's in the DID's own document.
+    expect(row.publicKeyJwk ?? null).toBeNull();
   });
 
   it('returns the existing row on second call (idempotent)', async () => {
@@ -104,14 +105,20 @@ describe('ensureCommunityDid', () => {
 });
 
 describe('buildDidDocument', () => {
-  it('builds a resolvable did:web document from a community row', async () => {
+  it('builds a resolvable did:web document from a community row that has a key', async () => {
     const prisma = makePrismaStub();
     const user = makeUser();
-    const mock = buildMockRi();
+    const store = createStore();
+    const mock = buildMockRi({ store });
     const url = await mock.listen({ port: 0, host: '127.0.0.1' });
     const riClient = createRiClient({ baseUrl: url, auth: { mode: 'header', tenantId: user.id } });
     try {
-      const row = await ensureCommunityDid({ prisma, riClient, user, config: TEST_CONFIG });
+      const minted = await ensureCommunityDid({ prisma, riClient, user, config: TEST_CONFIG });
+      // The RI keeps the key, so a row made from it has none. Rows saved
+      // before that change can still have one: take it from the mock's store.
+      expect(buildDidDocument(minted)).toBeNull();
+      const stored = [...store.dids.values()].find((d) => d.did === minted.did)!;
+      const row = { ...minted, publicKeyJwk: stored.publicKeyJwk } as unknown as UserDid;
       const doc = buildDidDocument(row);
       expect(doc).not.toBeNull();
       expect(doc?.id).toBe(row.did);
@@ -120,8 +127,6 @@ describe('buildDidDocument', () => {
 
       // The published key verifies a JWS the RI signs under this DID
       // (F-05f: fetch the library record → storage artifact → JWS).
-      const dids = await riClient.listDids();
-      const riDid = dids[0]!;
       const issuance = await riClient.issueCredential({
         credentialPayload: { type: ['VerifiableCredential'], credentialSubject: { ok: true } },
       });
@@ -129,7 +134,7 @@ describe('buildDidDocument', () => {
       const artifactRes = await fetch(library.storageUri!);
       const artifact = (await artifactRes.json()) as { id: string };
       const jws = artifact.id.replace(/^data:application\/vc\+jwt,/, '');
-      const key = await importJWK(riDid.publicKeyJwk!, 'EdDSA');
+      const key = await importJWK(stored.publicKeyJwk, 'EdDSA');
       const verified = await jwtVerify(jws, key, { issuer: row.did });
       expect((verified.payload as { credentialSubject?: { ok?: boolean } }).credentialSubject?.ok).toBe(true);
     } finally {

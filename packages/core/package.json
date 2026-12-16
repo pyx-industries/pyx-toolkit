@@ -1,7 +1,7 @@
 {
-  "name": "@pyx/core",
+  "name": "@pyx-industries/core",
   "version": "0.1.0",
-  "description": "Shared foundation for @pyx/* UNTP deployment-feature packages. Fastify plugin surface, auth hooks, Prisma base + UserProfile, config framework. Peer-dep for every other package.",
+  "description": "Shared foundation for @pyx-industries/* UNTP deployment-feature packages. Fastify plugin surface, auth hooks, Prisma base + UserProfile, config framework. Peer-dep for every other package.",
   "keywords": [
     "untp",
     "pyx",
@@ -25,9 +25,10 @@
     "./prisma": "./prisma"
   },
   "bin": {
-    "pyx-compose-schema": "./dist/compose-schema.js"
+    "pyx-compose-schema": "./bin/pyx-compose-schema.js"
   },
   "files": [
+    "bin/**",
     "dist/**",
     "prisma/**",
     "README.md",
@@ -35,15 +36,16 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "test -f dist/index.js || (echo 'Not built yet: run npm run build at the repo root first.' >&2; exit 1)",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "echo 'no tests yet' && exit 0"
   },
   "peerDependencies": {
-    "@prisma/client": "^6.19.0",
+    "@prisma/client": "^7.10.1",
     "fastify": "^5.0.0"
   },
   "devDependencies": {
-    "@prisma/client": "^6.19.3",
+    "@prisma/client": "^7.10.1",
     "fastify": "^5.6.0",
     "typescript": "^5.6.0"
   },

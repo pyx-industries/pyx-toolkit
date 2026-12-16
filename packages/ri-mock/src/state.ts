@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { generateKeyPair, exportJWK, SignJWT, type JWK } from 'jose';
+import { compactVerify, generateKeyPair, exportJWK, importJWK, SignJWT, type JWK } from 'jose';
 import type {
   CreateDidRequest,
   DidRecord,
@@ -23,6 +23,8 @@ export interface MockRiStore {
   privateKeys: Map<string, JWK>;
   /** credential id -> record */
   credentials: Map<string, IssuedCredentialRecord>;
+  /** tenant + Idempotency-Key -> what was sent with it, and the credential it made */
+  idempotencyKeys: Map<string, { body: string; credentialId: string }>;
 }
 
 export function createStore(): MockRiStore {
@@ -31,6 +33,7 @@ export function createStore(): MockRiStore {
     defaultDid: new Map(),
     privateKeys: new Map(),
     credentials: new Map(),
+    idempotencyKeys: new Map(),
   };
 }
 
@@ -147,6 +150,21 @@ export async function issueCredential(
   if (req.version !== undefined) record.version = req.version;
   store.credentials.set(record.id, record);
   return record;
+}
+
+/** Checks a credential the way the RI's public verify endpoint does: signature, then revocation. */
+export async function verifyCredential(
+  store: MockRiStore,
+  record: IssuedCredentialRecord,
+): Promise<{ verified: boolean; error?: { message: string } }> {
+  const did = [...store.dids.values()].find((d) => d.did === record.issuerDid);
+  try {
+    if (!did?.publicKeyJwk) throw new Error('unknown issuer');
+    await compactVerify(record.jws, await importJWK(did.publicKeyJwk as JWK, 'EdDSA'));
+  } catch {
+    return { verified: false, error: { message: 'Invalid signature' } };
+  }
+  return record.revoked ? { verified: false, error: { message: 'The credential has been revoked' } } : { verified: true };
 }
 
 /**
