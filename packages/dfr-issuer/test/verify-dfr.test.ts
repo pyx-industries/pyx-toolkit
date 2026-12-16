@@ -48,8 +48,12 @@ function makePrismaStub(): PrismaClient {
       issuedDfrs.push(row);
       return row;
     },
-    findUnique: async (args: { where: { id: string }; include?: { userDid?: boolean } }) => {
-      const row = issuedDfrs.find((r) => r.id === args.where.id);
+    findMany: async () => [],
+    update: async (args: { where: { id: string }; data: Partial<IssuedDfr> }) =>
+      Object.assign(issuedDfrs.find((r) => r.id === args.where.id)!, args.data),
+    findUnique: async (args: { where: { id?: string; signedId?: string }; include?: { userDid?: boolean } }) => {
+      const [[column, value]] = Object.entries(args.where) as [['id' | 'signedId', string]];
+      const row = issuedDfrs.find((r) => r[column] === value);
       if (!row) return null;
       if (args.include?.userDid) {
         const did = userDids.find((d) => d.id === row.userDidId);
@@ -61,8 +65,8 @@ function makePrismaStub(): PrismaClient {
   return { userDid, issuedDfr } as unknown as PrismaClient;
 }
 
-function makeUser(): UserProfile {
-  return { id: 'cu-alice', username: 'alice', displayName: 'Alice' } as UserProfile;
+function makeUser(name = 'alice'): UserProfile {
+  return { id: `cu-${name}`, username: name, displayName: name } as UserProfile;
 }
 
 describe('loadAndVerifyDfr — end-to-end smoke', () => {
@@ -78,9 +82,10 @@ describe('loadAndVerifyDfr — end-to-end smoke', () => {
     await mock.close();
   });
 
-  it('issue → verify returns status=verified reading from the library record', async () => {
+  /** Alice (or somebody else) issues a DFR. */
+  async function issueOne(name = 'alice') {
     const prisma = makePrismaStub();
-    const user = makeUser();
+    const user = makeUser(name);
     const riClient = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: user.id } });
 
     const { issuedDfr } = await issueDfr({
@@ -117,8 +122,15 @@ describe('loadAndVerifyDfr — end-to-end smoke', () => {
         externalCredentials: [],
       },
     });
+    return { prisma, issuedDfr };
+  }
 
-    const verified = await loadAndVerifyDfr(prisma, issuedDfr.id, 'http://localhost:3000');
+  /** What a visitor's page uses: not Alice, and no account of its own. */
+  const visitor = () => createRiClient({ baseUrl, auth: { mode: 'header', tenantId: '' } });
+
+  it('issue → anyone can check it', async () => {
+    const { prisma, issuedDfr } = await issueOne();
+    const verified = await loadAndVerifyDfr(prisma, issuedDfr.id, 'http://localhost:3000', visitor());
     expect(verified).not.toBeNull();
     expect(verified!.facilityName).toBe('Sunny Acres Farm');
     expect(verified!.facilityDescription).toBe('Market garden');
@@ -126,16 +138,89 @@ describe('loadAndVerifyDfr — end-to-end smoke', () => {
     expect(verified!.trust.status).toBe('verified');
     expect(verified!.trust.label).toBe('Signature verified');
     expect(verified!.renderMethod.url).toBe(
-      'http://localhost:3000/.well-known/render-templates/dfr-v1.html',
+      'http://localhost:3000/.well-known/render-templates/dfr-v2.html',
     );
-    expect(verified!.renderMethod.digestMultibase).toMatch(/^u/);
+    expect(verified!.renderMethod.digestMultibase).toMatch(/^z/);
     expect(verified!.renderMethod.mediaType).toBe('text/html');
     // F-05h: verify-dfr fetches the storage artifact + decodes the JWS so
     // the full facility fields are available for the render template.
+    expect(verified!.claims).toMatchObject({ credentialSubject: { name: 'Sunny Acres Farm' } });
     expect(verified!.renderFields.facilityName).toBe('Sunny Acres Farm');
     expect(verified!.renderFields.addressHtml).toContain('123 Rural Rd');
     expect(verified!.renderFields.addressHtml).toContain('Byron Bay');
     expect(verified!.renderFields.functionsHtml).toContain('Other crops');
+  });
+
+  it('opens at the address signed into the credential too, and shows the same', async () => {
+    const { prisma, issuedDfr } = await issueOne();
+    const { id: address } = mock.store.credentials.get(issuedDfr.credentialId!)!.credentialPayload as { id: string };
+    const signedId = address.replace('http://localhost:3000/credentials/dfr/', '');
+    expect(signedId).not.toBe(issuedDfr.id);
+    const open = (id: string) => loadAndVerifyDfr(prisma, id, 'http://localhost:3000', visitor());
+    const opened = await open(signedId);
+    expect(opened).not.toBeNull();
+    expect(opened).toEqual(await open(issuedDfr.id));
+    // The RI's own ID for it isn't in the address, so it opens nothing.
+    expect(await open(issuedDfr.credentialId!)).toBeNull();
+  });
+
+  it("doesn't open one that was never finished, at either address", async () => {
+    const { prisma, issuedDfr } = await issueOne();
+    issuedDfr.credentialId = null;
+    for (const id of [issuedDfr.id, issuedDfr.signedId!]) {
+      expect(await loadAndVerifyDfr(prisma, id, 'http://localhost:3000', visitor())).toBeNull();
+    }
+  });
+
+  const trustOf = async (made: Awaited<ReturnType<typeof issueOne>>, client = visitor()) =>
+    (await loadAndVerifyDfr(made.prisma, made.issuedDfr.id, 'http://localhost:3000', client))!.trust;
+
+  it('a credential revoked after issuing stops being verified', async () => {
+    const made = await issueOne();
+    expect((await trustOf(made)).status).toBe('verified');
+    mock.store.credentials.get(made.issuedDfr.credentialId!)!.revoked = true;
+    expect(await trustOf(made)).toEqual({ status: 'unverified', label: 'Not valid', reason: 'The credential has been revoked' });
+  });
+
+  it('a credential that was changed is not verified', async () => {
+    const made = await issueOne();
+    const stored = mock.store.credentials.get(made.issuedDfr.credentialId!)!;
+    const [header, payload, signature] = stored.jws.split('.');
+    const changed = { ...JSON.parse(Buffer.from(payload!, 'base64url').toString()), name: 'Changed' };
+    stored.jws = [header, Buffer.from(JSON.stringify(changed)).toString('base64url'), signature].join('.');
+    expect(await trustOf(made)).toMatchObject({ status: 'unverified', label: 'Not valid' });
+  });
+
+  it('a valid credential from somebody else is not verified', async () => {
+    const alice = await issueOne();
+    const bob = await issueOne('bob');
+    expect((await trustOf(bob)).status).toBe('verified');
+    // Alice's record now points at Bob's credential, digest and all.
+    const saved = alice.issuedDfr.libraryRecord as Record<string, unknown>;
+    const { storageUri, digestMultibase } = bob.issuedDfr.libraryRecord as Record<string, unknown>;
+    Object.assign(saved, { storageUri, digestMultibase });
+    expect(await trustOf(alice)).toEqual({ status: 'unverified', label: 'Not valid', reason: 'Somebody else issued this credential.' });
+  });
+
+  it('another valid credential from the same member is not verified', async () => {
+    const made = await issueOne();
+    const riClient = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 'cu-alice' } });
+    const stored = mock.store.credentials.get(made.issuedDfr.credentialId!)!;
+    const other = await riClient.issueCredential({ credentialPayload: { ...stored.credentialPayload, name: 'Another one' } });
+    stored.jws = mock.store.credentials.get(other.credentialId)!.jws; // valid, ours, but not what was issued here
+    expect(await trustOf(made)).toMatchObject({ status: 'unverified', label: 'Not valid' });
+  });
+
+  it("says it wasn't checked when there's no digest to compare with", async () => {
+    const made = await issueOne();
+    (made.issuedDfr.libraryRecord as Record<string, unknown>).digestMultibase = null;
+    expect(await trustOf(made)).toMatchObject({ status: 'unverified', label: 'Not checked' });
+  });
+
+  it("says it wasn't checked when the RI doesn't answer", async () => {
+    const made = await issueOne();
+    const nobody = createRiClient({ baseUrl: 'http://127.0.0.1:1', auth: { mode: 'header', tenantId: '' } });
+    expect(await trustOf(made, nobody)).toMatchObject({ status: 'unverified', label: 'Not checked' });
   });
 
   it('returns null when the credential id does not exist', async () => {

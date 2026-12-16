@@ -7,7 +7,7 @@
   "scripts": {
     "compose:schema": "pyx-compose-schema --out prisma/schema",
     "prisma:generate": "npm run compose:schema && prisma generate --schema=prisma/schema",
-    "db:push": "npm run prisma:generate && prisma db push --schema=prisma/schema --accept-data-loss",
+    "db:push": "npm run prisma:generate && prisma db push --schema=prisma/schema",
     "mock:ri": "pyx-ri-mock",
     "dev": "npm run db:push && tsx watch src/server.ts",
     "start": "npm run db:push && tsx src/server.ts",

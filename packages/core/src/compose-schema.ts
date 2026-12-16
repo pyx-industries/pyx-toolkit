@@ -20,7 +20,7 @@
  * 00-datasource.prisma) are left alone.
  */
 
-import { readdirSync, existsSync, mkdirSync, copyFileSync, realpathSync } from 'node:fs';
+import { readdirSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { argv, exit, cwd } from 'node:process';
 
@@ -115,13 +115,5 @@ function main(): void {
   console.log(`Next: run \`prisma generate\` (or \`prisma migrate dev\`) with --schema=${opts.outDir}`);
 }
 
-// Only run when invoked directly as a CLI; keep importable for programmatic use.
-// Use realpath on argv[1] so symlinked bins (npm's node_modules/.bin/*) match
-// the fileURLToPath of import.meta.url correctly.
-import { fileURLToPath } from 'node:url';
-const invokedPath = argv[1] ? realpathSync(argv[1]) : '';
-if (fileURLToPath(import.meta.url) === invokedPath) {
-  main();
-}
-
-export { composeSchema, type ComposeOptions };
+// bin/pyx-compose-schema.js runs main().
+export { composeSchema, main, type ComposeOptions };

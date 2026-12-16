@@ -34,6 +34,24 @@ export const DFR_V1_TEMPLATE_URL_PATH = '/.well-known/render-templates/dfr-v1.ht
 export const DFR_V1_TEMPLATE_DIGEST = 'uEiBsm4jpyOTKGRAw8rKDoP1A0Yu70NPFo19A40fm0UK8Qw';
 
 /**
+ * DFR template v2. Reads the signed credential directly, so any UNTP viewer
+ * can fill it in (v1 needs fields only our server makes). Plain Handlebars,
+ * built-in helpers only. "All details" lists every field in the subject, so
+ * fields added by an extension show without a new template.
+ *
+ * Serve the file with `Access-Control-Allow-Origin: *`, or viewers on other
+ * sites can't load it. v1 stays for credentials already issued with it.
+ */
+export const DFR_V2_TEMPLATE_URL_PATH = '/.well-known/render-templates/dfr-v2.html';
+
+/**
+ * SHA-256 multihash of dfr-v2.html in base58btc (`z...`). The UNTP Reference
+ * Implementation's viewer compares the text of the digest and only writes
+ * base58btc, so a base64url digest (`u...`, as v1 uses) never matches there.
+ */
+export const DFR_V2_TEMPLATE_DIGEST = 'zQmVsh8sbb21Bj8ikkvTtYgs8ggzCajbG4z8jEykH5w4Hmk';
+
+/**
  * Fields the verifier substitutes into the template HTML.
  *
  * Templates use two placeholder syntaxes:
@@ -88,9 +106,9 @@ export function buildDfrRenderMethod(appPublicUrl: string): {
   const base = appPublicUrl.replace(/\/$/, '');
   return {
     type: ['RenderTemplate2024'],
-    name: 'Pyx DFR v1',
-    url: `${base}${DFR_V1_TEMPLATE_URL_PATH}`,
-    digestMultibase: DFR_V1_TEMPLATE_DIGEST,
+    name: 'Pyx DFR v2',
+    url: `${base}${DFR_V2_TEMPLATE_URL_PATH}`,
+    digestMultibase: DFR_V2_TEMPLATE_DIGEST,
     mediaType: 'text/html',
   };
 }

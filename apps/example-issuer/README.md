@@ -12,7 +12,7 @@ A stranger clones this repo and has a working UNTP DFR issuer running in under 3
 git clone https://github.com/pyx-industries/pyx-toolkit
 cd pyx-toolkit
 npm install
-npm run build                    # build all @pyx-industries/* packages so the demo can import their dist/
+npm run build                    # builds the packages in the order they need each other
 cd apps/example-issuer
 npm run demo
 ```
@@ -25,7 +25,7 @@ Watch it: boot the mock RI → push a Prisma schema to SQLite → boot the examp
 - `@pyx-industries/ri-client` talking to the RI (header-auth; swap to bearer-mode OIDC M2M for prod)
 - `@pyx-industries/dfr-issuer`'s `ensureCommunityDid` + `issueDfr` + `loadAndVerifyDfr` end-to-end
 - `@pyx-industries/core`'s `pyx-compose-schema` CLI composing Prisma fragments from installed `@pyx-industries/*` packages
-- Prisma 6 multi-file schema via SQLite (zero infra)
+- Prisma 7 multi-file schema via SQLite (zero infra)
 
 ## The architecture in one diagram
 
@@ -75,7 +75,7 @@ Then `npm run dev`. Everything else — the Fastify routes, the Prisma schema, t
 Deliberately simplified to keep the eject-test readable:
 - **No auth.** Hardcoded dev user. Plug in OIDC in a real deployment.
 - **No UI.** curl-against-JSON only. Build whatever UX fits your audience.
-- **SQLite.** Swap `prisma/schema/00-datasource.prisma` to point at Postgres.
+- **SQLite.** To use Postgres, change the provider in `prisma/schema/00-datasource.prisma`, the address in `prisma.config.ts`, and the adapter in `src/server.ts` (`@prisma/adapter-pg`). `npm run demo` then stops, because it only runs on its own SQLite file.
 - **No admin surface, workbench, or community features.** Those are Pyx-community-collab scope; use `pyx-community-ta-dash` as the reference if you want that pattern.
 
 ## CI integration

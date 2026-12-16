@@ -25,15 +25,17 @@
     }
   },
   "files": [
+    "bin/**",
     "dist/**",
     "README.md",
     "LICENSE"
   ],
   "bin": {
-    "pyx-ri-mock": "./dist/server.js"
+    "pyx-ri-mock": "./bin/pyx-ri-mock.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "test -f dist/index.js || (echo 'Not built yet: run npm run build at the repo root first.' >&2; exit 1)",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "echo 'no tests yet' && exit 0"
   },
