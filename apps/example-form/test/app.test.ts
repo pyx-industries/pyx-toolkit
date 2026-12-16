@@ -3,12 +3,13 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { check, emptyValue, readSchema, toCredential, type Field } from '@pyx-industries/credential-form';
 import { createRiClient, type RiDidRecord } from '@pyx-industries/ri-client';
-import { buildMockRi } from '@pyx-industries/ri-mock';
+import { buildMockRi, createStore } from '@pyx-industries/ri-mock';
 import { buildApp, digestMultibase } from '../src/app.js';
 import { TYPES } from '../src/types.js';
 
 const PUBLIC_URL = 'http://example-form.test';
-const ri = buildMockRi();
+const store = createStore();
+const ri = buildMockRi({ store });
 let app: FastifyInstance;
 let did: RiDidRecord;
 
@@ -43,7 +44,9 @@ describe.each(Object.entries(TYPES))('%s', (key, type) => {
 
     const jws = ((await (await fetch(storageUri)).json()) as { id: string }).id.split(',')[1]!;
     const [header, payload, signature] = jws.split('.') as [string, string, string];
-    const publicKey = createPublicKey({ key: { ...did.publicKeyJwk! }, format: 'jwk' });
+    // The RI doesn't hand out the key, so take it from the mock's own store.
+    const { publicKeyJwk } = [...store.dids.values()].find((d) => d.did === did.did)!;
+    const publicKey = createPublicKey({ key: { ...publicKeyJwk }, format: 'jwk' });
     expect(verify(null, Buffer.from(`${header}.${payload}`), publicKey, Buffer.from(signature, 'base64url'))).toBe(true);
 
     const [template] = credential.renderMethod;

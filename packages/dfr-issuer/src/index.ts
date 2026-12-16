@@ -40,7 +40,9 @@ export type { DfrInput, DfrPayload, Classification } from './build-dfr-payload.j
 // Render method (UNTP 0.7.0 RenderTemplate2024)
 export {
   DFR_V1_TEMPLATE_URL_PATH,
+  DFR_V2_TEMPLATE_URL_PATH,
   DFR_V1_TEMPLATE_DIGEST,
+  DFR_V2_TEMPLATE_DIGEST,
   buildDfrRenderMethod,
   renderTemplate,
   escapeHtml,

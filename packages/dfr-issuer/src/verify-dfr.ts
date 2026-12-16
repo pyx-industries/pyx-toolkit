@@ -4,9 +4,9 @@
  * Reads the library-record snapshot persisted at issuance time, fetches
  * the stored unencrypted artifact (EnvelopedVerifiableCredential), decodes
  * the JWS claims, and builds the full render-field dictionary the public
- * verifier page uses. ta-dash does not re-verify the JWS locally — the RI
- * is the authority and `verification.checks.proof` is what drives the
- * trust badge.
+ * verifier page uses. The trust badge comes from asking the RI to check the
+ * credential each time, never from the snapshot: its `proof: pass` only says
+ * the RI signed it.
  *
  * Legacy rows (pre-F-05f) have NULL credentialId; they're reported as
  * `unverified` with a clear reason so users know to re-issue.
@@ -16,7 +16,7 @@ import type { PrismaClient } from '@prisma/client';
 import { buildDfrRenderMethod } from './render-template.js';
 import type { DfrRenderFields } from './render-template.js';
 import { renderFieldsFromVc } from './render-fields.js';
-import type { RiClient, RiLibraryRecord } from '@pyx-industries/ri-client';
+import type { RiClient } from '@pyx-industries/ri-client';
 import { RiLibraryRecordSchema } from '@pyx-industries/ri-client';
 
 export type TrustState =
@@ -44,6 +44,8 @@ export interface VerifiedDfr {
     digestMultibase: string;
     mediaType: 'text/html';
   };
+  /** What the credential says: the signed claims, which template v2 is filled from. */
+  claims: Record<string, unknown>;
   /** Full field dictionary the verifier page feeds into the template. */
   renderFields: DfrRenderFields;
   /**
@@ -61,46 +63,20 @@ export async function loadAndVerifyDfr(
   id: string,
   appPublicUrl: string,
   /**
-   * Optional RI client for fresh library-record lookup. Consumer builds it
-   * via `@pyx-industries/ri-client`'s `buildRiClient` with their own config + tenant
-   * context. When null/undefined, verification falls back to the persisted
-   * snapshot — fine for most read paths but misses revocations committed
-   * after issuance.
+   * Checks the credential with the RI. The endpoint is public, so any client
+   * for that RI will do. Without one, the badge says it wasn't checked.
    */
   riClient?: RiClient | null,
 ): Promise<VerifiedDfr | null> {
-  const row = await prisma.issuedDfr.findUnique({
-    where: { id },
-    include: { userDid: true },
-  });
-  if (!row) return null;
+  const include = { userDid: true };
+  const row =
+    (await prisma.issuedDfr.findUnique({ where: { id }, include })) ??
+    // The address signed into the credential has its own ID.
+    (await prisma.issuedDfr.findUnique({ where: { signedId: id }, include }));
+  // With a signed ID but no credential ID, issuing never finished.
+  if (!row || (row.signedId && !row.credentialId)) return null;
 
   const did = row.userDid;
-
-  // Re-fetch the library record from the RI for a FRESH verification state.
-  // Picks up revocations + verification regressions that happened after
-  // issuance; the stored snapshot is frozen at mint time. Falls back to
-  // the snapshot when the RI isn't configured or the call fails, so a
-  // transient RI outage doesn't break the public view.
-  //
-  // tenantId (used only by the mock's header-mode path) is the owner's
-  // internal id; bearer mode ignores it and routes via the M2M token's
-  // `groups` claim.
-  let liveRecord: unknown = row.libraryRecord;
-  if (row.credentialId && riClient) {
-    // Public verifier view — no user session available, so the consumer
-    // typically passes a shared M2M-backed RI client here. The RI exposes
-    // revocation state via the library record regardless of which tenant
-    // is asking.
-    try {
-      liveRecord = await riClient.getLibraryRecord(row.credentialId);
-    } catch {
-      // Keep the snapshot. Silently falling back is deliberate: a
-      // transient RI 5xx or network blip shouldn't 500 the public view.
-    }
-  }
-
-  const trust = computeTrust(row.credentialId, liveRecord, row.revokedAt !== null);
 
   // Try to resolve the signed VC claims so the render template has the
   // full facility fields (address, functions, materials, external links).
@@ -109,7 +85,7 @@ export async function loadAndVerifyDfr(
   const credentialUrl = `${base}/credentials/dfr/${row.id}`;
   let claims: Record<string, unknown> | null = null;
   let storageUri: string | null = null;
-  const parsedLib = RiLibraryRecordSchema.safeParse(liveRecord);
+  const parsedLib = RiLibraryRecordSchema.safeParse(row.libraryRecord);
   if (parsedLib.success) {
     storageUri = parsedLib.data.storageUri ?? null;
     if (!parsedLib.data.encrypted && storageUri) {
@@ -117,8 +93,20 @@ export async function loadAndVerifyDfr(
     }
   }
 
+  const trust: TrustState =
+    row.revokedAt !== null
+      ? { status: 'unverified', label: 'Revoked', reason: 'Credential has been revoked.' }
+      : !row.credentialId
+        ? {
+            status: 'unverified',
+            label: 'Legacy credential',
+            reason: 'Issued before the UNTP-0.7.0 refactor; re-issue to get a verified badge.',
+          }
+        : await checkWithRi(riClient, storageUri, parsedLib.data?.digestMultibase, did.did);
+
+  const shownClaims = claims ?? fallbackClaims(row.facilityName, row.facilityDesc, did.did, row.createdAt);
   const renderFields = renderFieldsFromVc(
-    (claims ?? fallbackClaims(row.facilityName, row.facilityDesc, did.did, row.createdAt)) as Parameters<typeof renderFieldsFromVc>[0],
+    shownClaims as Parameters<typeof renderFieldsFromVc>[0],
     { credentialUrl, trust: { class: trust.status, label: trust.label } },
   );
 
@@ -131,58 +119,44 @@ export async function loadAndVerifyDfr(
     facilityDescription: row.facilityDesc,
     revokedAt: row.revokedAt?.toISOString() ?? null,
     trust,
-    renderMethod: buildDfrRenderMethod(appPublicUrl),
+    // The credential's own template, not today's: v1 credentials stay on v1.
+    renderMethod: ownRenderMethod(claims) ?? buildDfrRenderMethod(appPublicUrl),
+    claims: shownClaims,
     renderFields,
     storageUri,
-    // Expose the LIVE library record (or snapshot fallback) — not the
-    // frozen Postgres copy — so the debug panel reflects what the badge
-    // just computed from.
-    libraryRecord: liveRecord,
+    libraryRecord: row.libraryRecord,
   };
 }
 
-function computeTrust(
-  credentialId: string | null,
-  libraryRecord: unknown,
-  revoked: boolean,
-): TrustState {
-  if (revoked) {
-    return { status: 'unverified', label: 'Revoked', reason: 'Credential has been revoked.' };
+function ownRenderMethod(claims: Record<string, unknown> | null): VerifiedDfr['renderMethod'] | null {
+  const methods = Array.isArray(claims?.renderMethod) ? (claims.renderMethod as Partial<VerifiedDfr['renderMethod']>[]) : [];
+  const own = methods.find((m) => m?.type?.[0] === 'RenderTemplate2024' && m.url && m.digestMultibase);
+  return own ? (own as VerifiedDfr['renderMethod']) : null;
+}
+
+/**
+ * The RI says yes to any valid credential, whoever issued it. So the badge also
+ * needs the digest we saved when issuing (same contents) and our issuer.
+ */
+async function checkWithRi(
+  riClient: RiClient | null | undefined,
+  uri: string | null,
+  digestMultibase: string | null | undefined,
+  issuerDid: string,
+): Promise<TrustState> {
+  if (riClient && uri && digestMultibase) {
+    try {
+      const result = await riClient.verifyCredential({ uri, digestMultibase });
+      if (result.verified && result.issuerDid !== issuerDid) {
+        return { status: 'unverified', label: 'Not valid', reason: 'Somebody else issued this credential.' };
+      }
+      if (result.verified) return { status: 'verified', label: 'Signature verified' };
+      return { status: 'unverified', label: 'Not valid', reason: result.error ?? 'The check failed.' };
+    } catch {
+      // No answer isn't a failed check, so say which one it is.
+    }
   }
-  if (!credentialId) {
-    return {
-      status: 'unverified',
-      label: 'Legacy credential',
-      reason: 'Issued before the UNTP-0.7.0 refactor; re-issue to get a verified badge.',
-    };
-  }
-  const parsed = RiLibraryRecordSchema.safeParse(libraryRecord);
-  if (!parsed.success) {
-    return {
-      status: 'unverified',
-      label: 'Verification unavailable',
-      reason: 'Stored library record is unreadable.',
-    };
-  }
-  const v: RiLibraryRecord['verification'] = parsed.data.verification;
-  if (v.state === 'pending') {
-    return { status: 'unverified', label: 'Verification pending', reason: 'Awaiting RI verification.' };
-  }
-  if (v.state === 'failed') {
-    return { status: 'unverified', label: 'Verification failed', reason: 'RI reported a failed verification.' };
-  }
-  const proof = v.checks.proof;
-  if (proof === 'pass' && (v.summary === 'verified' || v.summary == null)) {
-    return { status: 'verified', label: 'Signature verified' };
-  }
-  if (proof === 'fail') {
-    return { status: 'unverified', label: 'Signature mismatch', reason: 'RI reported a failed signature check.' };
-  }
-  return {
-    status: 'unverified',
-    label: v.summary ? capitaliseFirst(v.summary) : 'Not yet verified',
-    reason: `RI summary: ${v.summary ?? 'unknown'}, proof check: ${proof ?? 'unknown'}.`,
-  };
+  return { status: 'unverified', label: 'Not checked', reason: "The signature couldn't be checked just now." };
 }
 
 /**
@@ -229,8 +203,4 @@ function fallbackClaims(
       description: facilityDesc ?? '',
     },
   };
-}
-
-function capitaliseFirst(s: string): string {
-  return s.length === 0 ? s : s[0]!.toUpperCase() + s.slice(1);
 }

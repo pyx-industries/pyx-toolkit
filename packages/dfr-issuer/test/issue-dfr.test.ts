@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { buildMockRi } from '@pyx-industries/ri-mock';
 import type { FastifyInstance } from 'fastify';
 import type { PrismaClient, UserDid, IssuedDfr, UserProfile } from '@prisma/client';
@@ -9,6 +9,12 @@ import {
   CredentialNameRequiredError,
 } from '../src/issue-dfr.js';
 import type { DfrInput } from '../src/build-dfr-payload.js';
+
+/** Postgres keeps JSON with its keys in another order, so saved JSON comes back like that here too. */
+const asStored = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value), (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v,
+  );
 
 function makePrismaStub(): PrismaClient {
   const userDids: UserDid[] = [];
@@ -41,12 +47,19 @@ function makePrismaStub(): PrismaClient {
         id: `dfr-${issuedDfrs.length + 1}`,
         createdAt: new Date(),
         revokedAt: null,
+        credentialId: null,
         ...args.data,
+        libraryRecord: asStored(args.data.libraryRecord),
       } as IssuedDfr;
       issuedDfrs.push(row);
       return row;
     },
-    findMany: async () => issuedDfrs,
+    update: async (args: { where: { id: string }; data: Partial<IssuedDfr> }) =>
+      Object.assign(issuedDfrs.find((r) => r.id === args.where.id)!, args.data),
+    delete: async (args: { where: { id: string } }) =>
+      issuedDfrs.splice(issuedDfrs.findIndex((r) => r.id === args.where.id), 1)[0],
+    findMany: async (args?: { where: { userDidId: string } }) =>
+      issuedDfrs.filter((r) => !args || (r.userDidId === args.where.userDidId && !r.credentialId && r.signedId)),
   };
   return { userDid, issuedDfr } as unknown as PrismaClient;
 }
@@ -223,5 +236,80 @@ describe('issueDfr', () => {
     expect(a.issuedDfr.userDidId).toBe(b.issuedDfr.userDidId);
     const dids = await riClient.listDids();
     expect(dids).toHaveLength(1);
+  });
+
+  describe('when something fails after signing', () => {
+    const issue = (prisma: PrismaClient, input = minimalInput(), more: { retryKey?: string } = {}) => {
+      const user = makeUser();
+      return issueDfr({
+        prisma,
+        riClient: createRiClient({ baseUrl, auth: { mode: 'header', tenantId: user.id } }),
+        user,
+        appPublicUrl: APP_URL,
+        config: { didHost: 'example.com', aliasSlugPrefix: null },
+        input,
+        ...more,
+      });
+    };
+    const signed = () => [...mock.store.credentials.keys()];
+
+    it('trying again finishes that credential instead of signing another', async () => {
+      const prisma = makePrismaStub();
+      let recovered = false;
+      for (const write of ['create', 'update'] as const) {
+        const real = prisma.issuedDfr[write] as (args: never) => unknown;
+        prisma.issuedDfr[write] = (async (args: never) => {
+          // The database goes away once the credential is signed.
+          if (signed().length === 1 && !recovered) throw new Error('database is down');
+          return real(args);
+        }) as never;
+      }
+      await expect(issue(prisma)).rejects.toThrow('database is down');
+      expect(signed()).toHaveLength(1);
+
+      recovered = true;
+      const { issuedDfr, payload, libraryRecord } = await issue(prisma);
+      expect(signed()).toEqual([issuedDfr.credentialId]);
+      expect(libraryRecord.id).toBe(issuedDfr.credentialId);
+      expect(payload).toEqual(mock.store.credentials.get(issuedDfr.credentialId!)!.credentialPayload);
+      expect(await prisma.issuedDfr.findMany()).toEqual([issuedDfr]);
+    });
+
+    it('also when the facility gets a new ID each time, given the same retry key', async () => {
+      const prisma = makePrismaStub();
+      vi.spyOn(prisma.issuedDfr, 'update').mockRejectedValueOnce(new Error('database is down'));
+      const attempt = (id: string) =>
+        issue(prisma, minimalInput({ facility: { ...minimalInput().facility, id } }), { retryKey: 'form-1' });
+      await expect(attempt('https://example.com/facilities/1')).rejects.toThrow('database is down');
+      await attempt('https://example.com/facilities/2');
+      expect(signed()).toHaveLength(1);
+    });
+
+    it('signs nothing when it could not be written down first', async () => {
+      const prisma = makePrismaStub();
+      vi.spyOn(prisma.issuedDfr, 'create').mockRejectedValueOnce(new Error('database is down'));
+      await expect(issue(prisma)).rejects.toThrow('database is down');
+      expect(signed()).toHaveLength(0);
+    });
+
+    it('leaves nothing behind when the RI turns the credential down', async () => {
+      const prisma = makePrismaStub();
+      const { issuedDfr } = await issue(prisma);
+      mock.store.dids.clear(); // it answers 400 for a DID it doesn't know
+      await expect(issue(prisma)).rejects.toThrow('HTTP 400');
+      expect(await prisma.issuedDfr.findMany()).toEqual([issuedDfr]);
+    });
+
+    it('a different credential, or the same one again after it worked, is a new one', async () => {
+      const prisma = makePrismaStub();
+      vi.spyOn(prisma.issuedDfr, 'update').mockRejectedValueOnce(new Error('database is down'));
+      await expect(issue(prisma)).rejects.toThrow('database is down');
+      await issue(prisma, minimalInput({ credentialName: 'Another one' }));
+      expect(signed()).toHaveLength(2);
+      await issue(prisma); // finishes the first
+      expect(signed()).toHaveLength(2);
+      await issue(prisma);
+      expect(signed()).toHaveLength(3);
+    });
   });
 });

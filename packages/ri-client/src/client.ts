@@ -42,9 +42,24 @@ export interface RiClient {
     version?: string;
     /** Opt out of at-rest encryption of the stored artifact. */
     storageOptions?: { encrypt?: boolean };
+    /**
+     * Sending the same body again with the same key gives back the first
+     * credential instead of a new one (409 while the first is still running).
+     */
+    idempotencyKey?: string;
   }): Promise<RiIssuanceResponse>;
   /** GET /api/v1/library/{id} — the library record for a tenant-owned credential. */
   getLibraryRecord(id: string): Promise<RiLibraryRecord>;
+  /**
+   * POST /api/v1/credentials/verify — checks a stored credential's signature
+   * and whether it's been revoked, right now. Public: it needs no account and
+   * works for any tenant's credential, so compare `issuerDid` with who you
+   * expect. Throws when no check could be made.
+   */
+  verifyCredential(input: {
+    uri: string;
+    digestMultibase?: string;
+  }): Promise<{ verified: boolean; issuerDid?: string; error?: string }>;
   /** DELETE /api/v1/dids/{id} — remove a MANAGED DID from the tenant. */
   deleteDid(id: string): Promise<void>;
 }
@@ -69,18 +84,23 @@ async function request<T>(opts: {
   baseUrl: string;
   path: string;
   method: 'GET' | 'POST' | 'DELETE';
-  auth: RiAuth;
+  /** Null for the RI's public endpoints. */
+  auth: RiAuth | null;
+  timeoutMs?: number;
+  idempotencyKey?: string | undefined;
   body?: unknown;
   acceptStatus?: (status: number) => boolean;
 }): Promise<{ status: number; data: T }> {
   const url = `${opts.baseUrl}${opts.path}`;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(await buildAuthHeaders(opts.auth)),
+    ...(opts.auth ? await buildAuthHeaders(opts.auth) : {}),
+    ...(opts.idempotencyKey ? { 'Idempotency-Key': opts.idempotencyKey } : {}),
   };
 
   const init: RequestInit = { method: opts.method, headers };
   if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
+  if (opts.timeoutMs !== undefined) init.signal = AbortSignal.timeout(opts.timeoutMs);
   const response = await fetch(url, init);
 
   const accept = opts.acceptStatus ?? ((s: number) => s >= 200 && s < 300);
@@ -98,6 +118,20 @@ async function request<T>(opts: {
     throw new RiHttpError(response.status, opts.path, data);
   }
   return { status: response.status, data: data as T };
+}
+
+/**
+ * The last part of a MANAGED did:web, made from its alias the way the RI's
+ * did:web normalisation does it: lower case, spaces to hyphens, and only
+ * letters, digits and single hyphens left.
+ */
+export function managedDidSuffix(alias: string): string {
+  return alias
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-|-$/g, '');
 }
 
 export function createRiClient(options: RiClientOptions): RiClient {
@@ -123,9 +157,18 @@ export function createRiClient(options: RiClientOptions): RiClient {
       });
 
       if (status === 409) {
-        // Adopt the existing DID for the same alias — tenant-scoped list.
+        // Adopt the existing DID for the same alias, from this tenant's list.
+        // The real RI leaves the alias out of that list, so match on the DID
+        // too: it ends with the alias the way the RI normalises it.
         const dids = await this.listDids();
-        const existing = dids.find((d) => d.alias === input.alias);
+        const wanted = managedDidSuffix(input.alias);
+        const existing =
+          dids.find((d) => d.alias === input.alias) ??
+          dids.find(
+            (d) =>
+              d.type === 'MANAGED' &&
+              (d.did.endsWith(`:${wanted}`) || managedDidSuffix(d.did.replace(/^did:web:/, '')) === wanted),
+          );
         if (!existing) {
           throw new Error(
             `RI 409 on createManagedDid(alias=${input.alias}) but no matching DID found on this tenant`,
@@ -166,6 +209,7 @@ export function createRiClient(options: RiClientOptions): RiClient {
         path: '/api/v1/credentials',
         method: 'POST',
         auth,
+        idempotencyKey: input.idempotencyKey,
         body: {
           // Top-level `issuer` is a mock-ism (the real RI reads
           // credentialPayload.issuer.id). Kept for mock compatibility.
@@ -188,6 +232,31 @@ export function createRiClient(options: RiClientOptions): RiClient {
         auth,
       });
       return RiLibraryRecordSchema.parse(data);
+    },
+
+    async verifyCredential(input) {
+      const { status, data } = await request<{
+        verified?: unknown;
+        error?: unknown;
+        decodedCredential?: { issuer?: unknown };
+      }>({
+        baseUrl,
+        path: '/api/v1/credentials/verify',
+        method: 'POST',
+        auth: null,
+        timeoutMs: 10_000,
+        body: input,
+        // 422: the stored file isn't what was signed for, so it's checked and it failed.
+        acceptStatus: (s) => s === 200 || s === 422,
+      });
+      const message = (data.error as { message?: unknown } | undefined)?.message ?? data.error;
+      const issuer = data.decodedCredential?.issuer;
+      const issuerDid = typeof issuer === 'string' ? issuer : (issuer as { id?: unknown } | undefined)?.id;
+      return {
+        verified: status === 200 && data.verified === true,
+        ...(typeof issuerDid === 'string' ? { issuerDid } : {}),
+        ...(typeof message === 'string' ? { error: message } : {}),
+      };
     },
 
     async deleteDid(id) {

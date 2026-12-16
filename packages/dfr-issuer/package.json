@@ -24,13 +24,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./routes": {
-      "types": "./dist/routes.d.ts",
-      "import": "./dist/routes.js"
-    },
-    "./prisma": "./prisma"
+    "./prisma": "./prisma",
+    "./templates/*": "./assets/render-templates/*"
   },
   "files": [
+    "assets/**",
     "dist/**",
     "prisma/**",
     "README.md",
@@ -40,6 +38,7 @@
   "scripts": {
     "prebuild": "npm run prisma:generate",
     "build": "tsc -p tsconfig.json",
+    "prepack": "test -f dist/index.js || (echo 'Not built yet: run npm run build at the repo root first.' >&2; exit 1)",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "prisma:generate": "node prepare-dev-schema.mjs && prisma generate --schema=prisma/dev-schema",
@@ -62,6 +61,7 @@
     "@pyx-industries/ri-mock": "*",
     "@prisma/client": "^7.10.1",
     "fastify": "^5.6.0",
+    "handlebars": "^4.7.8",
     "jose": "^5.9.6",
     "prisma": "^7.10.1",
     "typescript": "^5.6.0",

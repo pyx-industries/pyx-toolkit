@@ -46,14 +46,14 @@ export const RiDidRecordSchema = z
     did: z.string(),
     type: DidTypeSchema,
     method: DidMethodSchema,
-    // Managed DIDs have an alias; DEFAULT does not.
+    // The real RI leaves this out.
     alias: z.string().optional(),
     keyId: z.string(),
     name: z.string().nullable().optional(),
     description: z.string().nullable().optional(),
     isDefault: z.boolean(),
     status: DidStatusSchema,
-    // Present on mock; the real RI may require resolving did:web separately.
+    // The real RI leaves this out too: the key is in the DID's own document.
     publicKeyJwk: Ed25519PublicJwkSchema.optional(),
     // New in v0.7.x — the VC service instance the DID's keys live on.
     serviceInstanceId: z.string().optional(),
