@@ -32,7 +32,7 @@ npx changeset publish
 git push origin main --follow-tags
 ```
 
-`.changeset/config.json` has `"access": "public"` and `"ignore": ["example-issuer"]`, so `example-issuer` won't be published.
+`.changeset/config.json` has `"access": "public"` and `"ignore": ["example-issuer", "example-form"]`, so the example apps won't be published.
 
 ## Verifying the publish
 

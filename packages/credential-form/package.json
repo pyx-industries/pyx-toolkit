@@ -1,0 +1,77 @@
+{
+  "name": "@pyx-industries/credential-form",
+  "version": "0.0.0",
+  "description": "A React form that builds itself from a UNTP credential schema. Ready for the five UNTP 0.7.0 types: DPP, DFR, DCC, DTE and DIA.",
+  "keywords": [
+    "untp",
+    "pyx",
+    "credentials",
+    "form",
+    "json-schema",
+    "react"
+  ],
+  "homepage": "https://github.com/pyx-industries/pyx-toolkit/tree/main/packages/credential-form",
+  "bugs": "https://github.com/pyx-industries/pyx-toolkit/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pyx-industries/pyx-toolkit.git",
+    "directory": "packages/credential-form"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/CredentialForm.d.ts",
+      "import": "./dist/CredentialForm.js"
+    },
+    "./types": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/types/index.js"
+    },
+    "./form.css": "./assets/form.css",
+    "./templates/*": "./assets/render-templates/*"
+  },
+  "files": [
+    "dist/**",
+    "assets/**",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ajv": "^8.17.0",
+    "ajv-formats": "^3.0.1"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "handlebars": "^4.7.8",
+    "jsdom": "^27.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
