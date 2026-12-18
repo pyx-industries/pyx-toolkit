@@ -49,8 +49,8 @@ describe('the DCC on the shared form', () => {
     expect(shown('no')).toContain('Did not pass');
     expect(shown('')).not.toMatch(/Passed|Did not pass/);
   });
-  it('says the same words in the template as in the form', () => {
-    const html = readFileSync(new URL('../assets/render-templates/untp-dcc-v1.html', import.meta.url), 'utf8');
+  it.each(['untp-dcc-v1.html', 'untp-dcc-v2.html'])('says the same words in %s as in the form', (file) => {
+    const html = readFileSync(new URL(`../assets/render-templates/${file}`, import.meta.url), 'utf8');
     for (const { value, label } of [...ATTESTATIONS, ...ASSESSORS, ...BACKING]) expect(html.includes(` ${value}="${label}"`) || html.includes(`[${value}]="${label}"`), value).toBe(true);
   });
   checkType(DCC, /\/(unit|attestationType|assessorLevel|assessmentLevel|conformance|idVerifiedByCAB)$/);

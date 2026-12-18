@@ -3,15 +3,17 @@
  * each schema and list comes from.
  */
 import type { CredentialType } from './credential-type.js';
-import { DCC, DCC_SELF_DECLARATION } from './dcc.js';
+import { DCC, DCC_SELF_DECLARATION, selfDeclarationProblems, type SelfDeclarationParts } from './dcc.js';
 import { DCR } from './dcr.js';
 import { DFR } from './dfr.js';
 import { DIA } from './dia.js';
 import { DPP } from './dpp.js';
 import { DTE } from './dte.js';
 
-export type { CredentialType };
+export type { CredentialType, SelfDeclarationParts };
 export { DCC, DCC_SELF_DECLARATION, DCR, DFR, DIA, DPP, DTE };
+// A self-declaration's own check, next to `check`: it has to be issued to the issuer itself.
+export { selfDeclarationProblems };
 export const TYPES = { dpp: DPP, dfr: DFR, dcc: DCC, dte: DTE, dia: DIA };
 /**
  * Types from an unreleased UNTP version, kept apart so an app has to choose them. Today that's the DCR,

@@ -42,7 +42,8 @@ describe('the DPP on the shared form', () => {
   checkType(DPP, /\/(unit|role|idGranularity|hazardous)$/);
   it('says codes in words, not as codes', () => {
     const { main } = render(DPP, credentialFor(DPP, { ...yarn, dimensions: { weight: { value: '2', unit: 'KGM' } }, relatedParty: [{ role: 'Brand owner', party: { name: 'Sam Example', id: 'did:web:example.com' } }] }));
-    expect(main).toContain('2 KGM');
+    expect(main).toContain('2 kg');
+    expect(main).not.toMatch(/KGM/);
     expect(main).toContain('Brand owner');
     expect(main).not.toMatch(/brandOwner/);
   });

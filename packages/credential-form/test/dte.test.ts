@@ -42,8 +42,10 @@ describe('the DTE on the shared form', () => {
   });
   it('has plain words for every state the schema allows, the same in the template', () => {
     expect(STATES.map((s) => s.value)).toEqual(DTE.schema.$defs!.EventProduct!.properties!.disposition!.enum);
-    const html = readFileSync(new URL('../assets/render-templates/untp-dte-v1.html', import.meta.url), 'utf8');
-    for (const { value, label } of STATES) expect(html).toContain(` ${value}="${label}"`);
+    for (const file of ['untp-dte-v1.html', 'untp-dte-v2.html']) {
+      const html = readFileSync(new URL(`../assets/render-templates/${file}`, import.meta.url), 'utf8');
+      for (const { value, label } of STATES) expect(html, file).toContain(` ${value}="${label}"`);
+    }
   });
   checkType(DTE, /\/(unit|role|idGranularity|disposition)$/);
 });

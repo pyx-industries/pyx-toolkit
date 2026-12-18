@@ -4,6 +4,16 @@ A React form that builds itself from a UNTP credential schema, and checks what p
 
 **Status**: first version, not on npm yet. It makes the credential but doesn't sign it. Signing is the job of your UNTP Reference Implementation (RI), and [`@pyx-industries/ri-client`](../ri-client) is how you reach one.
 
+## Where it sits
+
+In Pyx Community (the `pyx-community-ta-dash` app), a member fills in this form in the browser and presses Issue. For a DCC, the app's server runs `check` again. For every type, it then hands the subject to [`@pyx-industries/dfr-issuer`](../dfr-issuer), which checks the credential against its schema before signing. That package signs it through the member's own tenant on the RI and keeps a row for it. This package is only the first step: it never calls the RI and has no database, so it works the same in any app.
+
+The browser's check is for the person typing. The rules that hold are on the server, in `@pyx-industries/dfr-issuer`'s credential kinds:
+
+- **DCC:** only as the member's own declaration. `DCC_SELF_DECLARATION` here (and `selfDeclarationProblems`: see [A DCC as a self-declaration](#a-dcc-as-a-self-declaration)), and the issuer's DCC kind refuses anything else with `CredentialRuleError`.
+- **DCR:** only the member's own record. Nothing here checks that: `check` passes a schema-valid DCR about any company. The issuer's DCR kind refuses a record whose `credentialSubject.id` isn't the issuer's DID, and the four fields only a register can state.
+- **DIA:** it's in `TYPES`, because the form itself is harmless, but UNTP has a register issue it after checking who controls the DID. The issuer signs one when asked and checks nothing about that, so leave it out of what members can pick. Pyx Community keeps each type off until its `CREDENTIAL_TYPES` setting lists it, and the DIA needs a second setting on top of that.
+
 ## See it running
 
 You need Node 22 or newer.
@@ -48,7 +58,7 @@ cd ..
 npm create vite@latest my-form -- --template react-ts --no-interactive
 cd my-form
 npm install
-npm install ../pyx-credential-form-0.0.0.tgz
+npm install ../pyx-industries-credential-form-0.0.0.tgz
 ```
 
 Put this in `src/App.tsx` and start it with `npm run dev`:
@@ -177,6 +187,8 @@ UNTP lets an organisation issue a conformity credential about itself, a "first-p
 
 It has to be issued to the issuer itself, under the same ID and name. `check` can't see that, because it compares two parts of the credential, so run `selfDeclarationProblems` as well:
 
+The issuer's DCC kind makes both checks again on the server: `issuedToParty` has to carry the issuer's own DID and name.
+
 ```ts
 import { check } from '@pyx-industries/credential-form';
 import { DCC_SELF_DECLARATION, selfDeclarationProblems } from '@pyx-industries/credential-form/types';
@@ -196,7 +208,9 @@ The form opens with the five fields UNTP requires: registered name, registration
 
 ## Display templates
 
-A UNTP credential can carry the address and fingerprint of a page that shows it. The six here are Handlebars templates with no scripts and nobody's name or logo on them. Host them yourself and leave a published one as it is, because credentials already issued hold its fingerprint. For a new look, use a new file name.
+A UNTP credential can carry the address and fingerprint of a page that shows it. The ones here are Handlebars templates with no scripts and nobody's name or logo on them. Host them yourself and leave a published one as it is, because credentials already issued hold its fingerprint. For a new look, use a new file name.
+
+Each type's `templateFile` names its newest template. The DCC, DFR, DPP and DTE have a `-v2`, where quantities read in short units ("500 kg", not "500 KGM"); their `-v1` stays exactly as it was. Keep hosting every `-v1` you've published, so credentials issued with it still show and still match their fingerprint.
 
 To put a notice at the top, such as for a training site, run the template through `withNotice` before you host it:
 
@@ -205,7 +219,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { withNotice } from '@pyx-industries/credential-form';
 
-const file = fileURLToPath(import.meta.resolve('@pyx-industries/credential-form/templates/untp-dpp-v1.html'));
+const file = fileURLToPath(import.meta.resolve('@pyx-industries/credential-form/templates/untp-dpp-v2.html'));
 const html = withNotice(readFileSync(file, 'utf8'), 'For training only. Not a real credential.');
 ```
 
@@ -223,6 +237,20 @@ Host `html` and make the fingerprint from it, so the credential vouches for the 
 ## How it relates to @pyx-industries/dfr-issuer
 
 [`@pyx-industries/dfr-issuer`](../dfr-issuer) is a server package: it gives each user a DID, has their facility records issued and stores them in your database. This package is the form, for all the types, and stores nothing. Neither needs the other.
+
+## Run the tests
+
+From the `pyx-toolkit` folder, after `npm install`:
+
+```bash
+npm run build
+npm test -w packages/credential-form
+npm run typecheck -w packages/credential-form
+```
+
+The tests need no network and no services. Each type gets the same checks: the form asks for or fills in every field its schema requires, a filled-in credential passes the schema, and the display template shows what was typed. The DCR's schema has a test of its own that fails if the file changes by a byte.
+
+[`apps/example-form`](../../apps/example-form) has tests of the whole round trip on a mock RI (`npm test -w apps/example-form`). Its tests against a real RI are skipped unless `RI_E2E_BASE_URL`, `RI_E2E_TOKEN` and `RI_E2E_ISSUER_DID` are set; never point those at a live RI.
 
 ## Dependencies
 

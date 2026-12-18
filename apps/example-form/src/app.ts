@@ -10,7 +10,8 @@
  * No auth wired: anyone who can open the page can issue. Real consumers put their own sign-in in front.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { createRequire } from 'node:module';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { buildCredential, check, readSchema, withNotice } from '@pyx-industries/credential-form';
@@ -44,7 +45,10 @@ export function buildApp({ riClient, issuer, publicUrl, mock, notice = '' }: App
   const { resolve } = createRequire(import.meta.url);
   // The notice goes in before the fingerprint is made, so each credential vouches for it too.
   const template = (file: string) => Buffer.from(withNotice(readFileSync(resolve(`@pyx-industries/credential-form/templates/${file}`), 'utf8'), notice));
-  const templates = new Map(Object.values(TYPES).map((t) => [t.templateFile, template(t.templateFile)]));
+  // Every template in the package, older versions too: a credential names the one it was made with, and
+  // that page has to keep working. A type's templateFile only picks the template for new credentials.
+  const folder = dirname(resolve(`@pyx-industries/credential-form/templates/${Object.values(TYPES)[0]!.templateFile}`));
+  const templates = new Map(readdirSync(folder).filter((f) => f.endsWith('.html')).map((f) => [f, template(f)]));
 
   app.get('/api/issuer', async () => ({ ...issuer, mock }));
 

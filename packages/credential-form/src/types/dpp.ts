@@ -13,7 +13,7 @@ export const DPP: CredentialType = {
   title: 'Digital Product Passport',
   about: "Describes a product: what it is, what's in it and where it was made.",
   schema: schema as unknown as JsonSchema,
-  templateFile: 'untp-dpp-v1.html',
+  templateFile: 'untp-dpp-v2.html',
   wording: {
     '': {
       order: [
