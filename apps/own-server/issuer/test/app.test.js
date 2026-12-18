@@ -9,6 +9,8 @@ import { createApp } from '../src/server.js';
 import { example } from '../src/form.js';
 import { isPublicAddress } from '../src/fetch-guard.js';
 import { standIn } from './stand-in.js';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 
 let s, store, server, base, port, logs;
 before(() => { assert.ok(process.versions.node.startsWith('24'), 'these tests need Node 24'); });
@@ -220,4 +222,25 @@ test('no secrets in pages or logs', async () => {
   const b = await ready(); s.down = true; const r = await b.post('/issue', '/issue', example); s.down = false;
   const all = r.text + logs.join('\n') + (await b.go('/did')).text; for (const x of ['ri-secret', 'login-secret', 'x'.repeat(40), 'eyJ']) assert.ok(!all.includes(x), x);
   assert.throws(() => readConfig({}), /APP_PUBLIC_URL/);
+});
+
+test('the issue page shows no example button or link', async () => {
+  const t = (await (await ready()).go('/issue')).text;
+  assert.doesNotMatch(t, /data-fill[\s>=]/); for (const x of ['Fill in an example', '?example=1', 'data-undo', '<dialog', '<noscript']) assert.ok(!t.includes(x), x);
+  assert.match(t, /<span role="status" data-filled><\/span>/); assert.match(t, /name="street"[^>]* data-example="12 Example Road"/);
+});
+
+// public/app.js runs here against a few stand-in boxes, the way a browser would run it.
+test('Alt+Shift+D fills the empty boxes and keeps what was typed', async () => {
+  const box = (value, example) => ({ value, dataset: { example } }), boxes = [box('', 'EXAMPLE River Bend Sawmill'), box('My street', '12 Example Road'), box('  ', 'Victoria'), box('', 'AU')];
+  const said = { textContent: '' }, keys = [];
+  const document = { querySelectorAll: (q) => (q === '[data-example]' ? boxes : []), querySelector: (q) => (q === '[data-filled]' ? said : null) };
+  vm.runInNewContext(await readFile(new URL('../public/app.js', import.meta.url), 'utf8'), { document, addEventListener: (type, f) => { if (type === 'keydown') keys.push(f); }, setTimeout });
+  assert.equal(keys.length, 1);
+  const press = (more) => { const e = { code: 'KeyD', altKey: true, shiftKey: true, ctrlKey: false, metaKey: false, stopped: false, preventDefault() { e.stopped = true; }, ...more }; keys[0](e); return e; };
+  for (const other of [{ code: 'KeyE' }, { shiftKey: false }, { altKey: false }, { ctrlKey: true }, { metaKey: true }]) assert.equal(press(other).stopped, false, JSON.stringify(other));
+  assert.deepEqual(boxes.map((b) => b.value), ['', 'My street', '  ', '']); assert.equal(said.textContent, '');
+  assert.equal(press({}).stopped, true);
+  assert.deepEqual(boxes.map((b) => b.value), ['EXAMPLE River Bend Sawmill', 'My street', 'Victoria', 'AU']);
+  assert.equal(said.textContent, 'The example is filled in. Look it over, then press "Issue the record".');
 });

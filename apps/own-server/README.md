@@ -14,13 +14,24 @@ It checks for curl, git and Docker, copies this repo into `~/pyx-toolkit` and st
 
 If you already have a copy of this repo, go into `apps/own-server` in the Terminal and run `bash setup.sh`.
 
-The whole walk-through, with every question and what to answer, is in [GUIDE.md](GUIDE.md).
+The whole walk-through, with every question and what to answer, is in [GUIDE.md](GUIDE.md). To check exactly what the command does before you run it (each step, what it downloads, which ports it opens and how to undo it), read [WHAT-THE-SCRIPT-DOES.md](WHAT-THE-SCRIPT-DOES.md).
 
-## What you need
-- A Mac or a Linux PC with at least 8 GB of memory and 20 GB of free disk space. Windows hasn't been tried.
-- Docker Desktop, with at least 4 GB of memory for Docker (Settings, Resources).
-- The internet for the first start.
-- Chrome or Firefox. Safari may not open the sign-in page.
+## Prerequisites
+
+- **Git 2.24 or later.** On a Mac, `xcode-select --install` gives you a recent one.
+- **Docker Desktop 4.24 or later** (it comes with Docker Compose 2.22, which the scripts need). On Linux, Docker Engine with the Compose plugin 2.22 or later works too.
+
+In Docker Desktop, give Docker at least 4 GB of memory (Settings, Resources). The setup checks for 3.5 GB and stops with a clear message if there is less.
+
+## Hardware
+
+- **Memory:** 8 GB RAM is the recommended minimum. The first build uses nearly all of Docker's 4 GB for a few minutes.
+- **Disk:** 20 GB free for the first start. Afterwards it uses less.
+
+## Tested on
+
+- **Browsers:** Chromium (Chrome) and Firefox. Safari may not open the sign-in page.
+- **Systems:** macOS (MacBook Air with Apple silicon) and Linux. Windows hasn't been tried yet.
 
 ## What you get
 

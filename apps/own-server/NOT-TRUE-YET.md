@@ -19,7 +19,7 @@ Both the server part and the issuer page add to this list. It says what is missi
 - **`issuer/packages/` holds two packed toolkit packages that `main` can't rebuild yet.** They come from a change to `packages/ri-client` and `packages/dfr-issuer` that isn't merged here yet. See `issuer/packages/README.md`.
 
 ## A Mac with an Apple chip
-- **The signer only exists for the other kind of chip (amd64).** Docker translates it, which costs speed and memory. We could not try that: this kit was only tested on a Linux PC with an amd64 chip.
+- **The signer only exists for the other kind of chip (amd64).** Docker translates it, which costs speed and memory. It worked on a MacBook Air with Apple silicon (8 GB) in our tests; we haven't measured how much slower the signer is there.
 - **Safari** may not open the login at `keycloak.localhost`. Not tested. Chrome and Firefox do open such addresses.
 
 ## Only for your own computer, not for a server that others can reach

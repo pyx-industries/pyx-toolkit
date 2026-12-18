@@ -7,12 +7,16 @@ This guide takes you from nothing to your own server, with a signed Digital Faci
 - A page where you fill in a DFR and issue it, bring over records from Pyx, and see all of them in your library.
 - A playground: a page that checks any record.
 
-**What you need before you start**
-- A Mac or a Linux computer with at least 8 GB of memory and 20 GB of free disk space. We've tested it on a Linux PC and on a MacBook Air with Apple silicon, in Chrome. Windows hasn't been tried.
-- Docker Desktop from docker.com, installed. It's a separate download, and it's free for personal use and small companies. On Linux, Docker Engine with Compose is enough.
-- Chrome or Firefox. Safari may not open the sign-in page.
-- Internet. The first start downloads about 1.8 GB. Patchy Wi-Fi is fine: when a download fails during the build, it waits and tries again by itself, up to 3 times in all. You only see that step take longer.
-- Time: the setup says about 15 minutes. In our tests the first build took 9 to 23 minutes on a PC and 13 minutes on the MacBook Air. A slower connection takes longer. After that, starting takes about a minute.
+**Prerequisites**
+- Git 2.24 or later. Step 4 below shows which one you have.
+- Docker Desktop 4.24 or later from docker.com, installed. It's a separate download, and it's free for personal use and small companies. On Linux, Docker Engine with the Compose plugin 2.22 or later is enough.
+
+**Hardware**
+- 8 GB of RAM is the recommended minimum, and 20 GB of free disk space for the first start.
+
+**Tested on** macOS (a MacBook Air with Apple silicon) and Linux, with Chromium (Chrome) and Firefox. Safari may not open the sign-in page. Windows hasn't been tried yet.
+
+**Time:** the setup says about 15 minutes. The first start downloads about 1.8 GB; when a download fails during the build, it waits and tries again by itself, up to 3 times in all. In our tests the first build took 9 to 23 minutes on a PC and 13 minutes on the MacBook Air. A slower connection takes longer. After that, starting takes about a minute.
 
 ## Part 1: Get ready
 
@@ -22,7 +26,7 @@ This guide takes you from nothing to your own server, with a signed Digital Faci
 
 **3. Open the Terminal.** On a Mac, press Cmd and the space bar, type `Terminal` and press Enter.
 
-**4. Check that you have Git,** the program that copies the kit and the UN's source code. Type `git --version` and press Enter. If you see a number, go on. If a window opens, click Install and wait until it's done. If you skip this, the next step tells you the same: `xcode-select --install`.
+**4. Check that you have Git,** the program that copies the kit and the UN's source code. Type `git --version` and press Enter. If you see 2.24 or a higher number, go on. If it's older, update Git first. If a window opens, click Install and wait until it's done. If you skip this, the next step tells you the same: `xcode-select --install`.
 
 ## Part 2: The one command
 
@@ -42,14 +46,14 @@ If git or Docker is missing, it says what to install and stops. Install it and p
 
 Each question shows a suggested answer in square brackets. Press Enter alone to take it.
 
-**6. Welcome.** It says what it sets up and that nothing contacts Pyx. *Go on?* Press Enter for yes.
+**6. Welcome.** It says what it sets up, that nothing contacts Pyx, and the six things the first start does in its 15 minutes, including why the computer is slow during the build. *Go on?* Press Enter for yes.
 
 **7. Checking this computer.** You see a line with OK for each check: Docker installed and answering, docker compose, git, curl, openssl, Docker's memory, free disk space and the ports. If a check fails, it says what's wrong and what to do, and stops without changing anything. If a port is in use, it names the program if it can. Close that program and press Enter.
 
 **8. Your organisation.** Type your organisation's name exactly as it should be on your records and your DID, for example "River Bend Timber Pty Ltd". At most 100 characters. You can't change it later.
 
 **9. Your sign-in.** A username for http://localhost:4200, `owner` if you press Enter. Use small letters, digits, dot and dash. Then a password:
-- at least 12 characters,
+- at least 8 characters,
 - no spaces, no arrow or other control keys, and none of these: `$` `#` `'` `"` `\` `` ` ``,
 - you don't see it while you type, and you type it twice.
 
@@ -57,11 +61,11 @@ Or press Enter alone and the setup makes a random one. Either way it's written o
 
 **10. Community test copy.** *Use it?* Press Enter for no. Say yes only if the Pyx team asked you to try a record from the Pyx community test copy (see Part 6).
 
-**11. Demo data.** *Add sample records?* Yes fills your library with 1 to 5 sample records (3 if you press Enter), so it isn't empty when you show it. They're named "EXAMPLE River Bend Sawmill 2" and so on. No is fine too.
+**11. Demo data.** *Add sample records?* Yes fills your library with 1 to 5 sample records (3 if you press Enter), so it isn't empty when you show it. They're named "EXAMPLE River Bend Sawmill 2" and so on. No is fine too. The screen shows where they come from: `demo-data/records.json` in the kit's folder. You can change them or put your own there before you answer; [demo-data/README.md](demo-data/README.md) says how.
 
 **12. Ready to start.** A summary of your answers. The password only shows as "set" or "random". *Start now?* Press Enter for yes. Nothing was changed before this.
 
-**13. Building and starting.** Each step shows how long it took, and during a long step it says every minute that it's still busy. The longest step is "Building the UN's Reference Implementation". Leave the computer alone while it runs.
+**13. Building and starting.** Each step shows its number out of the total, for example `[4/6]`, and a bar that moves with the time so far, then how long it took. If a step takes more than twice its usual time, the bar says so (in a window at least 72 characters wide) and keeps going. In a log file or a pipe you get one line per step instead. The longest step is "Building the UN's Reference Implementation". Leave the computer alone while it runs.
 
 **14. Your DID and records.** The setup makes your DID with your organisation's name, issues one example record and your sample records, and has your server check each one.
 *You see:* a line like `EXAMPLE River Bend Sawmill: Passed (4 of 4)` for each record, and last `All 1 record: Passed` (or `All 4 records: Passed` with 3 samples). The four points are: the signature is real, it isn't cancelled, today is within its dates, and it follows the UN's rules.
@@ -86,7 +90,7 @@ Only your own computer can open these. The kit also uses the ports 8080, 3334 an
 
 ## Part 5: Issue a record, and check it in the playground
 
-**19. Click Issue a record.** Fill in the form, or click **Fill in an example** to try it out. Then click **Issue the record**. A record stays in your library: you can't delete or cancel it on this page yet.
+**19. Click Issue a record.** Fill in the form. To try it out, press Alt+Shift+D (Option+Shift+D on a Mac): that fills the empty boxes with an example, for testing. Then click **Issue the record**. A record stays in your library: you can't delete or cancel it on this page yet.
 *You see:* "The record is signed and in your library". After a few seconds, "The check" says "Passed" with four points, or what's wrong.
 
 **20. Open your record** and scroll to "Check it in your playground". Click **Open in your playground**. It opens in a new tab, and the address of the record is copied for you.

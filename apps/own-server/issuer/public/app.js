@@ -1,4 +1,4 @@
-// Everything works without this file, except filling in the example over what's typed, copying, and the result appearing by itself.
+// Everything works without this file, except the example key, copying, and the result appearing by itself.
 for (const e of document.querySelectorAll('[data-js]')) e.hidden = false;
 
 const local = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -17,20 +17,14 @@ for (const form of document.querySelectorAll('form[data-once]')) {
   addEventListener('pageshow', () => { form.removeAttribute('aria-busy'); button.disabled = false; button.textContent = label; });
 }
 
-// The example
-const fill = document.querySelector('[data-fill]');
-if (fill) {
-  const boxes = [...document.querySelectorAll('[data-example]')], dialog = document.getElementById('replace');
-  const said = document.querySelector('[data-filled]'), undo = document.querySelector('[data-undo]'); let before = null;
-  const put = (which) => {
-    before = boxes.map((b) => b.value);
-    for (const b of boxes) if (which === 'all' || !b.value.trim()) b.value = b.dataset.example;
-    said.textContent = 'The example is filled in. Look it over, then press "Issue the record".'; undo.hidden = false;
-  };
-  fill.addEventListener('click', () => { if (boxes.some((b) => b.value.trim() && b.value !== b.dataset.example)) dialog.showModal(); else put('all'); });
-  for (const b of dialog.querySelectorAll('[data-choice]')) b.addEventListener('click', () => { dialog.close(); if (b.dataset.choice) put(b.dataset.choice); fill.focus(); });
-  undo.addEventListener('click', () => { boxes.forEach((b, i) => { b.value = before[i]; }); undo.hidden = true; said.textContent = 'The example is gone again.'; fill.focus(); });
-}
+// The example: Alt+Shift+D (Option+Shift+D on a Mac) fills the empty boxes. It's for testing, so the page doesn't show it.
+const said = document.querySelector('[data-filled]');
+if (said) addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyD' || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  for (const b of document.querySelectorAll('[data-example]')) if (!b.value.trim()) b.value = b.dataset.example;
+  said.textContent = 'The example is filled in. Look it over, then press "Issue the record".';
+});
 
 // Copying
 for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', () => {

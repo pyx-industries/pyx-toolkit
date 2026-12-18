@@ -27,11 +27,33 @@ compose() { UNTP_COMMIT=$UNTP_COMMIT docker compose --env-file "$PASSWORDS" "$@"
 minutes() { # seconds, in words
 	if [ "$1" -lt 90 ]; then printf '%s seconds' "$1"; else printf '%s minutes' $((($1 + 30) / 60)); fi
 }
-# step "What it does" LOGFILE command... : runs it, writes the details to the log, says every minute that it's still busy
+# Progress: in a terminal each long step gets a bar that moves; in a log file or a pipe, one line per step as before.
+# The bar fills by time against how long the step took in our test runs, and waits at 95% until the step really ends.
+bars=no
+[ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && bars=yes
+step_no=0 steps=3 cols=80
+[ $bars = no ] || cols=$(tput cols 2>/dev/null || echo 80)
+case $cols in '' | *[!0-9]*) cols=80 ;; esac
+usual() { # the step's log name: its usual time in seconds on a laptop
+	case $1 in
+	source.log) echo 30 ;; download.log) echo 240 ;; build-ri.log) echo 540 ;;
+	build-playground.log) echo 180 ;; build-issuer.log) echo 60 ;; start.log) echo 90 ;; *) echo 60 ;;
+	esac
+}
+bar() { # seconds so far, usual seconds: [#######-------------]  3:05
+	local done=$(($1 * 20 / $2)) more
+	[ $done -le 19 ] || done=19
+	more=$((20 - done))
+	printf '\r      [%s%s]  %d:%02d%s\033[K' "$(printf '%*s' $done '' | tr ' ' '#')" "$(printf '%*s' $more '' | tr ' ' '-')" \
+		$(($1 / 60)) $(($1 % 60)) "$([ "$1" -le $(($2 * 2)) ] || [ "$cols" -lt 72 ] || echo '  (longer than usual, still busy)')"
+}
+# step "What it does" LOGFILE command... : runs it, writes the details to the log, shows that it's still busy
 step() {
-	local what=$1 log=logs/$2 from pid result ticks=0
+	local what=$1 log=logs/$2 from pid result ticks=0 usual
 	shift 2
-	printf '  %s' "$what"
+	step_no=$((step_no + 1))
+	usual=$(usual "${log#logs/}")
+	if [ $bars = yes ]; then printf '  [%d/%d] %s\n' $step_no $steps "$what"; bar 0 $usual; else printf '  %s' "$what"; fi
 	from=$(date +%s)
 	"$@" >"$log" 2>&1 &
 	pid=$!
@@ -39,12 +61,17 @@ step() {
 	while kill -0 $pid 2>/dev/null; do
 		sleep 1
 		ticks=$((ticks + 1))
-		[ $((ticks % 60)) -ne 0 ] || printf ' .. still busy, %s min' $((ticks / 60))
+		if [ $bars = yes ]; then bar $(($(date +%s) - from)) $usual
+		elif [ $((ticks % 60)) -eq 0 ]; then printf ' .. still busy, %s min' $((ticks / 60)); fi
 	done
 	wait $pid
 	result=$?
 	trap - INT
-	if [ $result -eq 0 ]; then
+	if [ $bars = yes ]; then
+		if [ $result -eq 0 ]; then
+			printf '\r      [####################]  done in %s\033[K\n' "$(minutes $(($(date +%s) - from)))"
+		else printf '\r      failed\033[K\n\nThe last lines of %s:\n' "$log"; tail -n 15 "$log" | cut -c 1-300; fi
+	elif [ $result -eq 0 ]; then
 		printf ' .. done in %s\n' "$(minutes $(($(date +%s) - from)))"
 	else
 		printf ' .. failed\n\nThe last lines of %s:\n' "$log"
@@ -101,7 +128,7 @@ if [ ! -f "$PASSWORDS" ]; then
 	case $owner_password in
 	*[\$\#\'\"\\\`[:space:][:cntrl:]]*) stop_with 'the owner password has a space, a control key or one of these: $ # quote backslash.' 'Choose one without them: the password file cuts it off there.' ;;
 	esac
-	[ -z "$owner_password" ] || [ ${#owner_password} -ge 12 ] || stop_with 'the owner password is shorter than 12 characters.' 'Choose a longer one.'
+	[ -z "$owner_password" ] || [ ${#owner_password} -ge 8 ] || stop_with 'the owner password is shorter than 8 characters.' 'Choose a longer one.'
 	if docker volume inspect eject-kit_db >/dev/null 2>&1; then
 		stop_with "there is a server from before on this computer, but its password file ($PASSWORDS) is gone." \
 			"Put your copy of $PASSWORDS back in this folder. Without it the keys of your DID can't be opened." \
@@ -166,6 +193,7 @@ build_again() {
 }
 build_help='If it says "killed", "heap" or "137", Docker ran out of memory: close other programs, or give Docker more memory (Settings, Resources).'
 disk_help='If it says "no space left", Docker has reached its own disk limit, also when your computer has room: raise it in Docker Desktop (Settings, Resources).'
+[ $built = yes ] || steps=6
 if [ $built = no ]; then
 	say ''
 	say 'First start: downloading and building. This takes a while, and only happens once.'

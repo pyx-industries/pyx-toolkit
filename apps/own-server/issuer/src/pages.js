@@ -77,14 +77,11 @@ export const issue = ({ who, press, values = {}, errors = {}, failed, organisati
 ${wrong.length ? html`<div class="note bad" role="alert"><strong>${wrong.length === 1 ? 'One box needs' : `${wrong.length} boxes need`} another look. Nothing was issued.</strong><ul>${wrong.map((f) => html`<li><a href="#f-${f.name}">${f.label}</a>: ${errors[f.name]}</li>`)}</ul></div>` : ''}
 <h1>Issue a facility record</h1>
 <p class="lead">You sign this as ${organisation}. Anyone with the link can read the whole record, so leave out what isn't public.</p>
-<div class="example" data-js hidden><button type="button" class="second" data-fill>Fill in an example</button><span role="status" data-filled></span><button type="button" class="plain" data-undo hidden>Undo</button></div>
-<noscript><p><a href="/issue?example=1">Open this form with an example filled in</a></p></noscript>
+<span role="status" data-filled></span>
 <form id="issue" method="post" action="/issue" novalidate data-once="Signing the record">${csrf(who)}<input type="hidden" name="press" value="${press}">
 ${groups.map((g) => html`<fieldset><legend>${g.title}</legend>${g.note ? html`<p class="hint">${g.note}</p>` : ''}<div class="fields">${g.fields.map((f) => input(f, values[f.name], errors[f.name]))}</div></fieldset>`)}
 <p class="quiet">Signed with <span class="code">${d}</span></p>
-<p><button>Issue the record</button></p></form>
-<dialog id="replace" aria-labelledby="replace-title"><h2 id="replace-title">Replace what you typed?</h2><p>Some boxes already have something in them.</p>
-<div class="choices"><button type="button" data-choice="empty">Keep mine, fill in the empty boxes</button><button type="button" class="second" data-choice="all">Replace everything</button><button type="button" class="plain" data-choice="">Cancel</button></div></dialog>`;
+<p><button>Issue the record</button></p></form>`;
 };
 
 // ---- the library
