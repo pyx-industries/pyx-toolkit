@@ -26,6 +26,16 @@ The package has no ready-made routes. Your app adds its own and calls `issueDfr`
 
 See the [example-issuer app](../../apps/example-issuer) for all three routes, working.
 
+## Members and their DIDs
+
+A member's signing keys are in their own tenant on the RI, so these have to stay true in your app and in any change to these packages. The tests here cover all but the second, which is up to your routes.
+
+- **One tenant role for each member, named after their own ID on your login server.** Never name it after a linked login, such as Google or GitHub: members can add and remove those. A member who already has a `tenant:` role keeps it (`ensureTenantRole` in `ri-client`).
+- **Act as the member, with their own access token.** Without one, `buildRiClient` uses your app's own account, and members would share its tenant. Ask them to sign in again instead. Test this in your app.
+- **Once a DID is saved for a member, it stays theirs.** `ensureCommunityDid` returns the saved one, and throws `DidOfAnotherMemberError` when the RI offers one that belongs to someone else. Don't catch that and carry on. `allowSharedDid` is only for development.
+- **A record is saved before it's signed.** When something fails halfway, `issueDfr` finishes that record on the next try instead of signing a second one. Pass a `retryKey` if your input has something new in it each time.
+- **A record is checked each time it's viewed.** `loadAndVerifyDfr` asks the RI, then compares the issuer and the contents with what you saved. Never show a stored result as verified.
+
 ## Display template
 
 Every DFR links to the display template it was issued with, under `<your site>/.well-known/render-templates/`, with a digest of the file. The package includes the templates (`@pyx-industries/dfr-issuer/templates/*`), and your app needs to serve each one unchanged at that address, with `Access-Control-Allow-Origin: *` so other UNTP viewers can load it. For template v1:

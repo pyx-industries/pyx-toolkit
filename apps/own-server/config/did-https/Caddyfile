@@ -1,0 +1,29 @@
+# A did:web address is always opened over https, so DID pages need a certificate,
+# also on one machine. Caddy makes its own certificate authority for that.
+# Only the containers in this kit trust it: nothing is added to your computer.
+{
+	admin off
+	skip_install_trust
+	auto_https disable_redirects
+}
+
+# For the other containers: the signer behind https.
+https://did.localhost:8443 {
+	tls internal
+	reverse_proxy signer:3332
+}
+
+# For your own machine (published as port 8443): only reading DID pages and status lists.
+https://did.localhost:8444 {
+	tls internal
+	@public {
+		method GET HEAD
+		path */did.json /credentials/status/*
+	}
+	handle @public {
+		reverse_proxy signer:3332
+	}
+	handle {
+		respond "Only DID pages and status lists can be read here." 404
+	}
+}
