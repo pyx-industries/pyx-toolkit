@@ -17,6 +17,10 @@ export interface RiConfig {
   oidcClientSecret: string | null;
   /** Zitadel project audience / resource id. */
   oidcAudience: string | null;
+  /** Full client credentials endpoint. Defaults to <issuer>/oauth/v2/token. */
+  oidcTokenEndpoint?: string | null;
+  /** Defaults to the Zitadel scopes. Use [] to omit scope. */
+  oidcScopes?: readonly string[] | null;
 }
 
 export interface BuildRiClientOptions {
@@ -66,7 +70,7 @@ export class UserTokenRequiredError extends Error {
  *     authenticated user's own token; the RI resolves the tenant from the
  *     token's `groups` claim.
  *   - `bearer` without a user token (M2M fallback, public-view flows):
- *     OIDC client_credentials against the RI's Zitadel.
+ *     OIDC client_credentials against the configured provider.
  */
 export function buildRiClient(options: BuildRiClientOptions): RiClient | null {
   const { config } = options;
@@ -101,6 +105,8 @@ export function buildRiClient(options: BuildRiClientOptions): RiClient | null {
 
   const tokenProvider = new ZitadelTokenProvider({
     issuerUrl: config.oidcIssuer,
+    tokenEndpoint: config.oidcTokenEndpoint ?? undefined,
+    scopes: config.oidcScopes ?? undefined,
     clientId: config.oidcClientId,
     clientSecret: config.oidcClientSecret,
     audience: config.oidcAudience ?? '',
