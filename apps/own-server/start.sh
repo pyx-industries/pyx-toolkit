@@ -167,8 +167,9 @@ fetch_source() {
 		git -C "$SOURCE" fetch --depth 1 "$UNTP_REPO" $UNTP_COMMIT &&
 		git -C "$SOURCE" checkout -q -f FETCH_HEAD
 }
-# The UN's own build files, with one line more: on a computer with many cores the build takes about
-# 4 GB of memory, which Docker often doesn't have. This keeps it lower and makes it a little slower.
+# The UN's own build files, with three lines more. NODE_OPTIONS and CIRCLE_NODE_TOTAL: Next.js otherwise starts one
+# worker per core for the pages, and on a computer with many cores the build takes about 4 GB of memory, which Docker
+# often doesn't have. One page worker and a 1536 MB heap for the main build keep it lower and make it a little slower.
 # NEXT_TELEMETRY_DISABLED and CHECKPOINT_DISABLE, from the first step on: Next.js and Prisma don't report the build to their makers.
 # The npm_config_fetch_* line: on slow or patchy Wi-Fi, npm and pnpm wait longer and try each download again.
 build_files() {
