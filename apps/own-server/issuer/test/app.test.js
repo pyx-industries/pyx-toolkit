@@ -339,6 +339,7 @@ test('a page made of "<head" over and over is handled in time, and a fetched tem
   assert.equal(linksOut('<!doctype html><p>x'), '<!doctype html><base target="_blank"><p>x');
   assert.equal(linksOut('<html><HEAD lang="en"><title>t</title>'), '<html><HEAD lang="en"><base target="_blank"><title>t</title>');
   assert.equal(linksOut('<header><head>'), '<header><head><base target="_blank">');
+  assert.equal(linksOut('İİİİ<head><title>'), 'İİİİ<head><base target="_blank"><title>', 'positions in the page itself, not a lower-cased copy');
   s.files.set('nodigest', '<p>{{name}}</p>');
   const r = await upload(b, s.signed(old({ name: 'No digest', renderMethod: [{ type: ['RenderTemplate2024'], url: `${s.url}/files/nodigest`, mediaType: 'text/html' }] })));
   assert.match(r.text, /without a digest, so it can&#39;t be checked and isn&#39;t used\. So it's shown here in plain words\./);
