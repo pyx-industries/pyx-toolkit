@@ -26,7 +26,7 @@ This guide takes you from nothing to your own server, with a signed Digital Faci
 
 **3. Open the Terminal.** On a Mac, press Cmd and the space bar, type `Terminal` and press Enter.
 
-**4. Check that you have Git,** the program that copies the kit and the UN's source code. Type `git --version` and press Enter. If you see 2.24 or a higher number, go on. If a window opens, click Install and wait until it's done. If you skip this, the next step tells you the same: `xcode-select --install`.
+**4. Check that you have Git,** the program that copies the kit and the UN's source code. Type `git --version` and press Enter. If you see 2.24 or a higher number, go on. If it's older, update Git first. If a window opens, click Install and wait until it's done. If you skip this, the next step tells you the same: `xcode-select --install`.
 
 ## Part 2: The one command
 
@@ -65,7 +65,7 @@ Or press Enter alone and the setup makes a random one. Either way it's written o
 
 **12. Ready to start.** A summary of your answers. The password only shows as "set" or "random". *Start now?* Press Enter for yes. Nothing was changed before this.
 
-**13. Building and starting.** Each step shows its number out of the total, for example `[4/6]`, and a bar that moves with the time so far, then how long it took. If a step takes more than twice its usual time, the bar says so and keeps going. In a log file or a pipe you get one line per step instead. The longest step is "Building the UN's Reference Implementation". Leave the computer alone while it runs.
+**13. Building and starting.** Each step shows its number out of the total, for example `[4/6]`, and a bar that moves with the time so far, then how long it took. If a step takes more than twice its usual time, the bar says so (in a window at least 72 characters wide) and keeps going. In a log file or a pipe you get one line per step instead. The longest step is "Building the UN's Reference Implementation". Leave the computer alone while it runs.
 
 **14. Your DID and records.** The setup makes your DID with your organisation's name, issues one example record and your sample records, and has your server check each one.
 *You see:* a line like `EXAMPLE River Bend Sawmill: Passed (4 of 4)` for each record, and last `All 1 record: Passed` (or `All 4 records: Passed` with 3 samples). The four points are: the signature is real, it isn't cancelled, today is within its dates, and it follows the UN's rules.

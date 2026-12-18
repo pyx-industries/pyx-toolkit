@@ -49,6 +49,8 @@ The setup issues at most 6 records from this file: the first one and up to 5 mor
 | `materialRecycled` | no | Recycled share in %, 0 to 100 |
 | `documentName`, `documentLink` | no | A certificate or report already on the web, and its web address starting with https://. Both or neither |
 
+If the setup says it can't read `records.json` and uses the built-in records, make the file and this folder readable for everyone (`chmod a+r records.json` and `chmod a+rx .`): the setup reads it as another user, inside Docker.
+
 The full lists of codes are in `issuer/src/lists.js`, and the rules in `issuer/src/form.js`.
 
 Records you issue are real records on your own server, with your DID. Keep "EXAMPLE" in their names so nobody takes them for real ones. To take them away again, `bash remove-everything.sh` removes the whole server, records included.
