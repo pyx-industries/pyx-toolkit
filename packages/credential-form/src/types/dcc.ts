@@ -48,7 +48,7 @@ export const DCC: CredentialType = {
   title: 'Digital Conformity Credential',
   about: 'Says that a product, place or organisation was checked against a set of rules, such as a certificate or a test report.',
   schema: schema as unknown as JsonSchema,
-  templateFile: 'untp-dcc-v1.html',
+  templateFile: 'untp-dcc-v2.html',
   wording: {
     '': {
       order: [

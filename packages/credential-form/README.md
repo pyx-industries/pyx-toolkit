@@ -196,7 +196,9 @@ The form opens with the five fields UNTP requires: registered name, registration
 
 ## Display templates
 
-A UNTP credential can carry the address and fingerprint of a page that shows it. The six here are Handlebars templates with no scripts and nobody's name or logo on them. Host them yourself and leave a published one as it is, because credentials already issued hold its fingerprint. For a new look, use a new file name.
+A UNTP credential can carry the address and fingerprint of a page that shows it. The ones here are Handlebars templates with no scripts and nobody's name or logo on them. Host them yourself and leave a published one as it is, because credentials already issued hold its fingerprint. For a new look, use a new file name.
+
+Each type's `templateFile` names its newest template. The DCC, DFR, DPP and DTE have a `-v2`, where quantities read in short units ("500 kg", not "500 KGM"); their `-v1` stays exactly as it was. Keep hosting every `-v1` you've published, so credentials issued with it still show and still match their fingerprint.
 
 To put a notice at the top, such as for a training site, run the template through `withNotice` before you host it:
 
@@ -205,7 +207,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { withNotice } from '@pyx-industries/credential-form';
 
-const file = fileURLToPath(import.meta.resolve('@pyx-industries/credential-form/templates/untp-dpp-v1.html'));
+const file = fileURLToPath(import.meta.resolve('@pyx-industries/credential-form/templates/untp-dpp-v2.html'));
 const html = withNotice(readFileSync(file, 'utf8'), 'For training only. Not a real credential.');
 ```
 

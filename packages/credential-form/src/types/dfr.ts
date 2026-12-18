@@ -11,7 +11,7 @@ export const DFR: CredentialType = {
   title: 'Digital Facility Record',
   about: 'Describes a place where things are grown, made or processed.',
   schema: schema as unknown as JsonSchema,
-  templateFile: 'untp-dfr-v1.html',
+  templateFile: 'untp-dfr-v2.html',
   wording: {
     id: { auto: true },
     name: { label: 'Facility name', help: '', example: 'Example Farm' },

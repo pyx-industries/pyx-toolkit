@@ -68,7 +68,7 @@ export const DTE: CredentialType = {
   title: 'Digital Traceability Event',
   about: 'Says what happened to a product along the way: it was made, moved or changed.',
   schema: schema as unknown as JsonSchema,
-  templateFile: 'untp-dte-v1.html',
+  templateFile: 'untp-dte-v2.html',
   wording: {
     '': { label: 'What kind of event was it?', help: '', another: 'Add another event' },
     ...under('MakeEvent', {

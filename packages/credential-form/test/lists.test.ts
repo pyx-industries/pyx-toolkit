@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { COUNTRIES, DPP, METRICS, ROLES, TOPICS } from '../src/types/index.js';
 
-const templates = ['untp-dpp-v1.html', 'untp-dte-v1.html'].map((f) => [f, readFileSync(new URL(`../assets/render-templates/${f}`, import.meta.url), 'utf8')] as const);
+const templates = ['untp-dpp-v1.html', 'untp-dte-v1.html', 'untp-dpp-v2.html', 'untp-dte-v2.html'].map((f) => [f, readFileSync(new URL(`../assets/render-templates/${f}`, import.meta.url), 'utf8')] as const);
 
 describe('the pick lists', () => {
   it('have each label once, since the label is what the form remembers', () => {

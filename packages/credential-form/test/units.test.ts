@@ -45,7 +45,7 @@ describe('readable units', () => {
     expect(render(DTE, made('XYZ', '7')).main).toContain('Raw wool: 7 XYZ');
   });
   // The templates can't import src/units.ts, so each carries the list itself: they must agree.
-  it.each(['untp-dcc-v1.html', 'untp-dfr-v1.html', 'untp-dpp-v1.html', 'untp-dte-v1.html'])('%s has the same list as UNIT_SYMBOLS', (file) => {
+  it.each(['untp-dcc-v2.html', 'untp-dfr-v2.html', 'untp-dpp-v2.html', 'untp-dte-v2.html'])('%s has the same list as UNIT_SYMBOLS', (file) => {
     const html = readFileSync(new URL(`../assets/render-templates/${file}`, import.meta.url), 'utf8');
     const partial = /\{\{#\*inline "unit"\}\}\{\{> named code=unit (.*?)\}\}\{\{\/inline\}\}/.exec(html);
     expect(partial, `${file} has a "unit" partial`).not.toBeNull();
@@ -55,6 +55,6 @@ describe('readable units', () => {
   });
   it('covers every type whose template shows a quantity', () => {
     const withMeasure = Object.values(TYPES).map((t) => t.templateFile).filter((f) => readFileSync(new URL(`../assets/render-templates/${f}`, import.meta.url), 'utf8').includes('inline "measure"'));
-    expect(withMeasure.sort()).toEqual(['untp-dcc-v1.html', 'untp-dfr-v1.html', 'untp-dpp-v1.html', 'untp-dte-v1.html']);
+    expect(withMeasure.sort()).toEqual(['untp-dcc-v2.html', 'untp-dfr-v2.html', 'untp-dpp-v2.html', 'untp-dte-v2.html']);
   });
 });
