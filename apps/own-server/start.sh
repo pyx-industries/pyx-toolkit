@@ -175,7 +175,7 @@ build_files() {
 	local name file
 	for name in reference-implementation untp-playground; do
 		file=$SOURCE/packages/$name/Dockerfile
-		awk '{ print } /^FROM / && !f { print "ENV NEXT_TELEMETRY_DISABLED=1 CHECKPOINT_DISABLE=1"; print "ENV npm_config_fetch_retries=6 npm_config_fetch_retry_mintimeout=20000 npm_config_fetch_retry_maxtimeout=120000 npm_config_fetch_timeout=600000"; f = 1 } /^FROM deps AS builder/ { print "ENV NODE_OPTIONS=--max-old-space-size=2048 CIRCLE_NODE_TOTAL=3"; n++ } END { exit n != 1 }' "$file" >"src/$name.Dockerfile" || return 1
+		awk '{ print } /^FROM / && !f { print "ENV NEXT_TELEMETRY_DISABLED=1 CHECKPOINT_DISABLE=1"; print "ENV npm_config_fetch_retries=6 npm_config_fetch_retry_mintimeout=20000 npm_config_fetch_retry_maxtimeout=120000 npm_config_fetch_timeout=600000"; f = 1 } /^FROM deps AS builder/ { print "ENV NODE_OPTIONS=--max-old-space-size=1536 CIRCLE_NODE_TOTAL=1"; n++ } END { exit n != 1 }' "$file" >"src/$name.Dockerfile" || return 1
 	done
 }
 # build_again LOG SERVICE: build; if it failed on a download (not memory or disk), wait and try again, 3 times in all.
