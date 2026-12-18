@@ -244,3 +244,14 @@ test('Alt+Shift+D fills the empty boxes and keeps what was typed', async () => {
   assert.deepEqual(boxes.map((b) => b.value), ['EXAMPLE River Bend Sawmill', 'My street', 'Victoria', 'AU']);
   assert.equal(said.textContent, 'The example is filled in. Look it over, then press "Issue the record".');
 });
+
+test('every page has the Pyx Community Tools footer, from public/footer.html', async () => {
+  const b = browser(), footer = await readFile(new URL('../public/footer.html', import.meta.url), 'utf8');
+  const has = (t) => t.includes('<footer class="pyx">') && t.includes('src="/pyx-logo.svg"') && t.includes('href="https://forum.community.pyx.io/"') && t.includes('Contact us if you need help');
+  assert.ok(footer.includes('Community Tools'));
+  assert.ok(has((await b.go('/')).text), 'signed out');
+  await b.signIn(); await b.post('/did', '/did', { organisation: 'River & Sons' });
+  for (const p of ['/library', '/issue', '/bring', '/did', '/records/nothing-here']) assert.ok(has((await b.go(p)).text), p);
+  const logo = await b.go('/pyx-logo.svg');
+  assert.equal(logo.status, 200); assert.equal(logo.headers.get('content-type'), 'image/svg+xml');
+});

@@ -43,6 +43,8 @@ In Docker Desktop, give Docker at least 4 GB of memory (Settings, Resources). Th
 
 Only your own computer can open these.
 
+The Pyx Community Tools logo and the links to the Pyx forum and help at the bottom of every page are in `issuer/public/footer.html`: change that file, or delete it for no footer, then run `bash start.sh`.
+
 **Keep a copy of `MY-PASSWORDS.txt` somewhere safe.** The setup makes it in the kit's folder, and nobody else has it. Without it the key of your DID and your records can't be opened again.
 
 ## Stop, start, take it off

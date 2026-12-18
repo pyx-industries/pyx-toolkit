@@ -12,7 +12,7 @@ import * as pages from './pages.js';
 
 const asset = (name, type) => ({ body: readFileSync(new URL(`../public/${name}`, import.meta.url)), type });
 const template = (name) => ({ body: readFileSync(new URL(import.meta.resolve(`@pyx-industries/dfr-issuer/templates/${name}`))), type: 'text/html; charset=utf-8' });
-const ASSETS = { '/style.css': asset('style.css', 'text/css; charset=utf-8'), '/app.js': asset('app.js', 'text/javascript; charset=utf-8'), '/icon.svg': asset('icon.svg', 'image/svg+xml') };
+const ASSETS = { '/style.css': asset('style.css', 'text/css; charset=utf-8'), '/app.js': asset('app.js', 'text/javascript; charset=utf-8'), '/icon.svg': asset('icon.svg', 'image/svg+xml'), '/pyx-logo.svg': asset('pyx-logo.svg', 'image/svg+xml') };
 // Signed into every record: viewers on other sites load this to show the record, so it's open to all.
 const TEMPLATES = { [DFR_V1_TEMPLATE_URL_PATH]: template('dfr-v1.html'), [DFR_V2_TEMPLATE_URL_PATH]: template('dfr-v2.html') };
 const NEXT = /^\/(library|issue|bring|did|records\/[\w-]{1,64})?$/, ID = /^[\w-]{1,64}$/;
