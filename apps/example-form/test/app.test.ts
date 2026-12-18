@@ -1,4 +1,7 @@
 import { createHash, createPublicKey, verify } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { check, emptyValue, readSchema, toCredential } from '@pyx-industries/credential-form';
@@ -76,6 +79,23 @@ it('covers a notice with the fingerprint in the credential', async () => {
   expect(off.html).not.toContain('class="notice"');
   expect(on.html).toContain('For &#60;training&#62; only');
   expect(on.digest).not.toBe(off.digest);
+});
+
+it('keeps serving every template, older versions too, and names the newest in new credentials', async () => {
+  // Credentials made with a -v1 template still point at it, so its page has to stay up, byte for byte.
+  const { resolve } = createRequire(import.meta.url);
+  const folder = dirname(resolve('@pyx-industries/credential-form/templates/untp-dte-v1.html'));
+  const files = readdirSync(folder).filter((f) => f.endsWith('.html'));
+  expect(files).toEqual(expect.arrayContaining(['untp-dcc-v1.html', 'untp-dfr-v1.html', 'untp-dpp-v1.html', 'untp-dte-v1.html', 'untp-dia-v1.html', 'untp-dcr-v1.html', 'untp-dte-v2.html']));
+  for (const file of files) {
+    const page = await app.inject(`/.well-known/render-templates/${file}`);
+    expect(page.statusCode, file).toBe(200);
+    expect(page.rawPayload.equals(readFileSync(`${folder}/${file}`)), file).toBe(true);
+  }
+  const form = readSchema(TYPES.dte.schema, TYPES.dte.wording);
+  const made = await post({ type: 'dte', subject: toCredential(form, fill(form)) });
+  const [template] = (await app.inject(`/api/credentials/${made.json().id}`)).json().credential.renderMethod;
+  expect(template.url).toBe(`${PUBLIC_URL}/.well-known/render-templates/untp-dte-v2.html`);
 });
 
 it('says so when there is no such type or credential', async () => {
