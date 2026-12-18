@@ -171,7 +171,9 @@ test('a record issued here is not called checked until somebody checked it', asy
   const v = s.records.get('rec1').verification; Object.assign(v, { generation: 3, summary: 'verified' }); v.checks.status = 'not_run'; assert.match((await b.go('/records/rec1')).text, /Passed, but one point not checked/);
   Object.assign(v, { summary: 'not_conformant' }); v.checks.proof = 'not_run'; assert.match((await b.go('/records/rec1')).text, /class="verdict">No result</); v.checks.proof = 'pass';
   Object.assign(v, { state: 'failed', summary: 'failed', failure: { message: 'no signer', code: 'X', retryable: true } }); assert.match((await b.go('/records/rec1')).text, /says nothing about the record/);
-  Object.assign(v, { state: 'pending' }); assert.match((await b.go('/records/rec1')).text, /Checking now/); v.requestedAt = new Date(Date.now() - 300_000).toISOString(); assert.match((await b.go('/records/rec1')).text, /No result yet/);
+  Object.assign(v, { state: 'pending' }); assert.match((await b.go('/records/rec1')).text, /Checking now/); v.requestedAt = new Date(Date.now() - 300_000).toISOString(); let t = (await b.go('/records/rec1')).text; assert.match(t, /Still checking/); assert.match(t, /tries again by itself/); assert.match(t, /data-every="10000"/);
+  assert.ok(!t.includes('start.sh')); assert.ok(!t.includes('No result')); assert.ok(!t.includes('What the RI said'));
+  v.requestedAt = new Date(Date.now() - 3_700_000).toISOString(); t = (await b.go('/records/rec1')).text; assert.match(t, /No result yet/); assert.match(t, /in an hour/); assert.match(t, /\.\/start\.sh/); assert.ok(!t.includes('data-poll'));
 });
 
 test('bringing over a file, twice, and one with a changed byte', async () => {

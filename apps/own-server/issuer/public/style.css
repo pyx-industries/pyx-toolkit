@@ -71,7 +71,7 @@ tbody th { font-weight: 600; width: 32%; }
 td .quiet { display: block; }
 
 .result { font-weight: 600; white-space: nowrap; }
-.result.ok { color: var(--ok); } .result.bad { color: var(--bad); } .result.warn { color: var(--warn); white-space: normal; } .result.none, .result.noresult, .result.busy { color: var(--soft); }
+.result.ok { color: var(--ok); } .result.bad { color: var(--bad); } .result.warn { color: var(--warn); white-space: normal; } .result.none, .result.noresult, .result.busy, .result.slow { color: var(--soft); }
 .check { border: 1px solid var(--line); border-left: 6px solid var(--soft); border-radius: 6px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; max-width: 46rem; }
 .check.ok { border-left-color: var(--ok); } .check.bad { border-left-color: var(--bad); } .check.warn { border-left-color: var(--warn); }
 .check > :last-child { margin-bottom: 0; }
