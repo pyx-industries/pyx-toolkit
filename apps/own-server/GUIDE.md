@@ -7,12 +7,16 @@ This guide takes you from nothing to your own server, with a signed Digital Faci
 - A page where you fill in a DFR and issue it, bring over records from Pyx, and see all of them in your library.
 - A playground: a page that checks any record.
 
-**What you need before you start**
-- A Mac or a Linux computer with at least 8 GB of memory and 20 GB of free disk space. We've tested it on a Linux PC and on a MacBook Air with Apple silicon, in Chrome. Windows hasn't been tried.
-- Docker Desktop from docker.com, installed. It's a separate download, and it's free for personal use and small companies. On Linux, Docker Engine with Compose is enough.
-- Chrome or Firefox. Safari may not open the sign-in page.
-- Internet. The first start downloads about 1.8 GB. Patchy Wi-Fi is fine: when a download fails during the build, it waits and tries again by itself, up to 3 times in all. You only see that step take longer.
-- Time: the setup says about 15 minutes. In our tests the first build took 9 to 23 minutes on a PC and 13 minutes on the MacBook Air. A slower connection takes longer. After that, starting takes about a minute.
+**Prerequisites**
+- Git 2.24 or later. Step 4 below checks it.
+- Docker Desktop 4.24 or later from docker.com, installed. It's a separate download, and it's free for personal use and small companies. On Linux, Docker Engine with the Compose plugin 2.22 or later is enough.
+
+**Hardware**
+- 8 GB of RAM is the recommended minimum, and 20 GB of free disk space for the first start.
+
+**Tested on** macOS (a MacBook Air with Apple silicon) and Linux, with Chromium (Chrome) and Firefox. Safari may not open the sign-in page. Windows hasn't been tried yet.
+
+**Time:** the setup says about 15 minutes. The first start downloads about 1.8 GB; when a download fails during the build, it waits and tries again by itself, up to 3 times in all. In our tests the first build took 9 to 23 minutes on a PC and 13 minutes on the MacBook Air. A slower connection takes longer. After that, starting takes about a minute.
 
 ## Part 1: Get ready
 
