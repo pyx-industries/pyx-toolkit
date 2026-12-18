@@ -10,7 +10,7 @@ In Pyx Community (the `pyx-community-ta-dash` app), a member fills in this form 
 
 The browser's check is for the person typing. The rules that hold are on the server, in `@pyx-industries/dfr-issuer`'s credential kinds:
 
-- **DCC:** only as the member's own declaration. `DCC_SELF_DECLARATION` here (and `selfDeclarationProblems`, exported from pyx-toolkit #55 on: see [A DCC as a self-declaration](#a-dcc-as-a-self-declaration)), and the issuer's DCC kind refuses anything else with `CredentialRuleError`.
+- **DCC:** only as the member's own declaration. `DCC_SELF_DECLARATION` here (and `selfDeclarationProblems`: see [A DCC as a self-declaration](#a-dcc-as-a-self-declaration)), and the issuer's DCC kind refuses anything else with `CredentialRuleError`.
 - **DCR:** only the member's own record. Nothing here checks that: `check` passes a schema-valid DCR about any company. The issuer's DCR kind refuses a record whose `credentialSubject.id` isn't the issuer's DID, and the four fields only a register can state.
 - **DIA:** it's in `TYPES`, because the form itself is harmless, but UNTP has a register issue it after checking who controls the DID. The issuer signs one when asked and checks nothing about that, so leave it out of what members can pick. Pyx Community keeps each type off until its `CREDENTIAL_TYPES` setting lists it, and the DIA needs a second setting on top of that.
 
@@ -187,7 +187,7 @@ UNTP lets an organisation issue a conformity credential about itself, a "first-p
 
 It has to be issued to the issuer itself, under the same ID and name. `check` can't see that, because it compares two parts of the credential, so run `selfDeclarationProblems` as well:
 
-**Exported from pyx-toolkit #55 on.** Before #55, `selfDeclarationProblems` is only in [`src/types/dcc.ts`](./src/types/dcc.ts) and the import below fails. Either way, the issuer's DCC kind makes both checks on the server: `issuedToParty` has to carry the issuer's own DID and name.
+The issuer's DCC kind makes both checks again on the server: `issuedToParty` has to carry the issuer's own DID and name.
 
 ```ts
 import { check } from '@pyx-industries/credential-form';
