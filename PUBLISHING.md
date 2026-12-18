@@ -16,7 +16,8 @@ Per [ADR-002](https://github.com/pyx-industries/pyx-community-ta-dash/blob/main/
 ```bash
 # From repo root, with a clean working tree on main:
 
-# 0. See which versions the pending changesets will produce
+# 0. See which versions the pending changesets will produce.
+#    If they are not the ones you want, stop here (see "Which versions to expect").
 npx changeset status --verbose
 
 # 1. Consume the pending changesets and bump versions
@@ -59,7 +60,7 @@ npm view @pyx-industries/ri-mock
 npm view @pyx-industries/dfr-issuer
 ```
 
-Each should show the version step 0 listed, `license: Apache-2.0`, and the `main` / `types` entry points pointing at `dist/`.
+Each should show the version in that package's `package.json` as committed in step 2 (the one step 0 listed), `license: Apache-2.0`, and the `main` / `types` entry points pointing at `dist/`.
 
 ## After first publish — swap `file:` deps in `pyx-community-ta-dash`
 
