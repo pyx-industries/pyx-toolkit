@@ -133,6 +133,10 @@ describe('issueCredential: a DPP through the generic path', () => {
       subject: dppSubject(),
     });
 
+    // Not on a draft schema.
+    expect(result.draft).toBeNull();
+    expect(result.issuedCredential.draftSchema).toBe(false);
+
     // The RI was asked for a DPP 0.7.0, and the payload meets the DPP schema.
     expect(result.libraryRecord.credential.credentialType).toBe('DigitalProductPassport');
     expect(result.payload.type).toEqual(['DigitalProductPassport', 'VerifiableCredential']);
@@ -432,6 +436,10 @@ describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () =
 
       const verified = await loadAndVerifyCredential(prisma, c.kind.key, result.issuedCredential.id, APP_URL, riClient);
       expect(verified?.trust).toEqual({ status: 'verified', label: 'Signature verified' });
+      // A draft schema (the DCR) is marked on the row, in the result and when it's viewed; the 0.7.0 kinds aren't.
+      expect(result.issuedCredential.draftSchema).toBe(c.kind === DCR_KIND);
+      expect(result.draft).toBe(c.kind === DCR_KIND ? DCR_KIND.draft : null);
+      expect(verified?.draft).toBe(c.kind === DCR_KIND ? DCR_KIND.draft : null);
       expect(verified?.kind).toBe(c.kind);
       expect(verified?.renderMethod.digestMultibase).toBe(c.digest);
       // Only found as its own kind.
@@ -542,7 +550,7 @@ describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () =
       credentialName: 'Who we are',
       subject: dcrSubject(),
     });
-    // The 1.0 draft pins @context item by item and calls the issuer a Party; 0.7.0 kinds keep theirs.
+    // The 1.0 draft has its own @context and calls the issuer a Party; 0.7.0 kinds keep theirs.
     expect(payload['@context']).toEqual(['https://www.w3.org/ns/credentials/v2', 'https://vocabulary.uncefact.org/untp/0.8.0/context/']);
     expect(payload.issuer).toEqual({ type: ['Party'], id: 'did:web:example.com:users:alice', name: 'Alice' });
     expect(validateCredential(DCR_KIND, payload)).toEqual({ valid: true, errors: null });

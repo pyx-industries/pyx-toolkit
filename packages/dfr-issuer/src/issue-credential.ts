@@ -76,16 +76,12 @@ export interface IssueCredentialResult {
   credentialId: string;
   /** Library-record snapshot persisted alongside the row. */
   libraryRecord: RiLibraryRecord;
+  /** Set when the kind's schema is a draft (the DCR): says so in words. Null otherwise. */
+  draft: string | null;
 }
 
-type SchemaPart = { default?: unknown; $ref?: string; prefixItems?: Array<{ const?: unknown }>; properties?: Record<string, SchemaPart> };
+type SchemaPart = { default?: unknown; $ref?: string; properties?: Record<string, SchemaPart> };
 type SchemaShape = SchemaPart & { $defs?: Record<string, SchemaPart> };
-
-/** A list the schema pins item by item (`prefixItems` of `const`s), as the UNTP 1.0 drafts do for `@context`. */
-function fixedList(part: SchemaPart | undefined): unknown[] | undefined {
-  const items = part?.prefixItems?.map((item) => item.const);
-  return items?.length && items.every((item) => item !== undefined) ? items : undefined;
-}
 
 /** The issuer's `type` as the schema has it: `CredentialIssuer` in UNTP 0.7.0, `Party` in the 1.0 drafts. */
 function issuerType(schema: SchemaShape): unknown {
@@ -110,7 +106,7 @@ export function buildCredentialPayload(args: {
   const fixed = (key: string) => schema.properties?.[key]?.default;
   return {
     type: fixed('type') ?? [args.kind.credentialType, 'VerifiableCredential'],
-    '@context': fixed('@context') ?? fixedList(schema.properties?.['@context']),
+    '@context': fixed('@context'),
     id: `${base}/credentials/${args.kind.key}/${args.credentialId}`,
     issuer: { type: issuerType(schema), id: args.issuerDid, name: args.issuerName },
     validFrom: (args.issuedAt ?? new Date()).toISOString(),
@@ -168,6 +164,7 @@ export async function issueCredential(deps: IssueCredentialDeps): Promise<IssueC
           credentialType: kind.credentialType,
           untpVersion: kind.version,
           signedId: id,
+          draftSchema: Boolean(kind.draft),
           libraryRecord: { ...unfinished },
           internalName: deps.internalName?.trim() || null,
           credentialName,
@@ -194,5 +191,5 @@ export async function issueCredential(deps: IssueCredentialDeps): Promise<IssueC
     retryKey: deps.retryKey ?? JSON.stringify([kind.key, credentialName, deps.internalName ?? '', deps.subject]),
   });
 
-  return { issuedCredential: row, payload, credentialId, libraryRecord };
+  return { issuedCredential: row, payload, credentialId, libraryRecord, draft: kind.draft ?? null };
 }

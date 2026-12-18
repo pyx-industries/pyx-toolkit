@@ -12,7 +12,8 @@
  * the apps that issue DFRs today.
  *
  * The DPP, DCC, DIA and DTE schemas (UNTP 0.7.0, CC BY 4.0) and their display
- * templates are copies from `packages/credential-form` in pyx-toolkit #13. The
+ * templates are copies from `packages/credential-form` in pyx-toolkit #13 (the
+ * DCC template from #51, where its ID is labelled "ID", not "Certificate ID"). The
  * schemas match the RI's own (tests-untp `untp-utils/artefacts/schema/untp/0.7.0`)
  * except for two `example` strings.
  */
@@ -98,7 +99,7 @@ export const DPP_KIND: CredentialKind = {
 export const DCC_V1_TEMPLATE_URL_PATH = '/.well-known/render-templates/untp-dcc-v1.html';
 
 /** SHA-256 multihash of untp-dcc-v1.html in base58btc. A test fails, with the new value, if the file changes. */
-export const DCC_V1_TEMPLATE_DIGEST = 'zQmdYFKFgBqymgQQ9RYjKpJEZkJEavztwDTH3GVppLPLnuP';
+export const DCC_V1_TEMPLATE_DIGEST = 'zQmTtMYXgwMjXw2pGZcPn22jHoXSysayqsxDLDYWoWoqvWP';
 
 /**
  * A member can only declare conformity themselves. UNTP allows a DCC as a
