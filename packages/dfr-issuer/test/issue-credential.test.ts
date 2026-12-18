@@ -1,0 +1,275 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import Handlebars from 'handlebars';
+import { buildMockRi } from '@pyx-industries/ri-mock';
+import type { FastifyInstance } from 'fastify';
+import type { PrismaClient, UserDid, IssuedCredential, UserProfile } from '@prisma/client';
+import { createRiClient } from '@pyx-industries/ri-client';
+import {
+  issueCredential,
+  CredentialSchemaError,
+  UseIssueDfrError,
+} from '../src/issue-credential.js';
+import { loadAndVerifyCredential } from '../src/verify-credential.js';
+import {
+  DFR_KIND,
+  DPP_KIND,
+  DPP_V1_TEMPLATE_DIGEST,
+  credentialKind,
+  renderMethodFor,
+  validateCredential,
+  type CredentialKind,
+} from '../src/credential-kinds.js';
+import { buildDfrRenderMethod } from '../src/render-template.js';
+
+/** Postgres keeps JSON with its keys in another order, so saved JSON comes back like that here too. */
+const asStored = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value), (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v,
+  );
+
+function makePrismaStub() {
+  const userDids: UserDid[] = [];
+  const rows: IssuedCredential[] = [];
+  const userDid = {
+    findFirst: async (args: { where: { userId: string; kind: string; isActive: boolean } }) =>
+      userDids.find((r) => r.userId === args.where.userId && r.kind === args.where.kind && r.isActive === args.where.isActive) ?? null,
+    create: async (args: { data: Omit<UserDid, 'id' | 'createdAt' | 'rotatedAt'> }) => {
+      const row = { id: `userdid-${userDids.length + 1}`, createdAt: new Date(), rotatedAt: null, ...args.data } as UserDid;
+      userDids.push(row);
+      return row;
+    },
+  };
+  const issuedCredential = {
+    create: async (args: { data: Omit<IssuedCredential, 'id' | 'createdAt' | 'revokedAt' | 'credentialId'> }) => {
+      const row = {
+        id: `cred-${rows.length + 1}`,
+        createdAt: new Date(),
+        revokedAt: null,
+        credentialId: null,
+        ...args.data,
+        libraryRecord: asStored(args.data.libraryRecord),
+      } as IssuedCredential;
+      rows.push(row);
+      return row;
+    },
+    update: async (args: { where: { id: string }; data: Partial<IssuedCredential> }) =>
+      Object.assign(rows.find((r) => r.id === args.where.id)!, args.data),
+    delete: async (args: { where: { id: string } }) => rows.splice(rows.findIndex((r) => r.id === args.where.id), 1)[0],
+    findMany: async (args: { where: { userDidId: string; kind: string } }) =>
+      rows.filter((r) => r.userDidId === args.where.userDidId && r.kind === args.where.kind && !r.credentialId && r.signedId),
+    findUnique: async (args: { where: { id?: string; signedId?: string }; include?: { userDid?: boolean } }) => {
+      const [[column, value]] = Object.entries(args.where) as [['id' | 'signedId', string]];
+      const row = rows.find((r) => r[column] === value);
+      if (!row) return null;
+      return args.include?.userDid ? { ...row, userDid: userDids.find((d) => d.id === row.userDidId) } : row;
+    },
+  };
+  // No issuedDfr: the generic path must never touch the DFR table.
+  return { prisma: { userDid, issuedCredential } as unknown as PrismaClient, rows };
+}
+
+const user = { id: 'cu-alice', username: 'alice', displayName: 'Alice' } as UserProfile;
+const config = { didHost: 'community.pyx.io', aliasSlugPrefix: null };
+const APP_URL = 'http://localhost:3000';
+const cpc = (code: string, name: string) => ({
+  code,
+  name,
+  schemeId: 'https://unstats.un.org/unsd/classifications/Econ/cpc/',
+  schemeName: 'UN Central Product Classification (CPC)',
+});
+
+/** The smallest subject the UNTP 0.7.0 DPP schema accepts, plus a description. */
+const dppSubject = () => ({
+  type: ['Product'],
+  id: 'https://example.com/products/yarn-2',
+  name: 'Merino wool yarn',
+  description: 'Two-ply yarn for knitting.',
+  idScheme: { type: ['IdentifierScheme'], id: 'https://example.com/products', name: 'Example Wool Mill codes' },
+  idGranularity: 'model',
+  productCategory: [cpc('26310', 'Yarn of wool')],
+  producedAtFacility: { type: ['Facility'], id: 'https://example.com/facilities/1', name: 'Example Wool Mill' },
+  countryOfProduction: { countryCode: 'AU' },
+});
+
+describe('issueCredential: a DPP through the generic path', () => {
+  let mock: FastifyInstance;
+  let baseUrl: string;
+
+  beforeEach(async () => {
+    mock = buildMockRi();
+    baseUrl = await mock.listen({ port: 0, host: '127.0.0.1' });
+  });
+  afterEach(async () => {
+    await mock.close();
+  });
+
+  const client = () => createRiClient({ baseUrl, auth: { mode: 'header', tenantId: user.id } });
+
+  it('issues a DPP, signed as a DPP, and verifies it', async () => {
+    const { prisma, rows } = makePrismaStub();
+    const riClient = client();
+    const result = await issueCredential({
+      prisma,
+      riClient,
+      user,
+      appPublicUrl: APP_URL,
+      config,
+      kind: DPP_KIND,
+      credentialName: '  Yarn passport  ',
+      internalName: 'batch notes',
+      subject: dppSubject(),
+    });
+
+    // The RI was asked for a DPP 0.7.0, and the payload meets the DPP schema.
+    expect(result.libraryRecord.credential.credentialType).toBe('DigitalProductPassport');
+    expect(result.payload.type).toEqual(['DigitalProductPassport', 'VerifiableCredential']);
+    expect(validateCredential(DPP_KIND, result.payload)).toEqual({ valid: true, errors: null });
+    expect(result.payload.id).toMatch(/^http:\/\/localhost:3000\/credentials\/dpp\/[0-9a-f-]{36}$/);
+    expect(result.payload.renderMethod).toEqual([renderMethodFor(DPP_KIND, APP_URL)]);
+    expect((result.payload.issuer as { id: string }).id).toBe('did:web:community.pyx.io:users:alice');
+
+    // One finished row, of kind dpp.
+    expect(rows).toHaveLength(1);
+    expect(result.issuedCredential).toMatchObject({
+      kind: 'dpp',
+      credentialType: 'DigitalProductPassport',
+      untpVersion: '0.7.0',
+      credentialName: 'Yarn passport',
+      internalName: 'batch notes',
+      subjectName: 'Merino wool yarn',
+      credentialId: result.credentialId,
+    });
+
+    const verified = await loadAndVerifyCredential(prisma, 'dpp', result.issuedCredential.id, APP_URL, riClient);
+    expect(verified?.trust).toEqual({ status: 'verified', label: 'Signature verified' });
+    expect(verified?.kind).toBe(DPP_KIND);
+    expect((verified?.claims?.credentialSubject as { name: string }).name).toBe('Merino wool yarn');
+    expect(verified?.renderMethod.digestMultibase).toBe(DPP_V1_TEMPLATE_DIGEST);
+
+    // Found by the address signed into it too, and only as a DPP.
+    const signedId = String(result.payload.id).split('/').pop()!;
+    expect((await loadAndVerifyCredential(prisma, 'dpp', signedId, APP_URL, riClient))?.id).toBe(result.issuedCredential.id);
+    expect(await loadAndVerifyCredential(prisma, 'dcc', result.issuedCredential.id, APP_URL, riClient)).toBeNull();
+  });
+
+  it('vouches only for a signed credential of the right kind', async () => {
+    const { prisma } = makePrismaStub();
+    const riClient = client();
+    const { issuedCredential } = await issueCredential({
+      prisma, riClient, user, appPublicUrl: APP_URL, config,
+      kind: DPP_KIND, credentialName: 'Yarn passport', subject: dppSubject(),
+    });
+    const realFetch = globalThis.fetch;
+    const stored = (claims: unknown) => {
+      const part = Buffer.from(JSON.stringify(claims)).toString('base64url');
+      return new Response(JSON.stringify({ id: `data:application/vc+jwt,e30.${part}.sig` }));
+    };
+    try {
+      // The stored credential says it is a DFR: not valid as a DPP, whatever the RI says.
+      globalThis.fetch = vi.fn(async () => stored({ type: ['DigitalFacilityRecord', 'VerifiableCredential'] }));
+      const other = await loadAndVerifyCredential(prisma, 'dpp', issuedCredential.id, APP_URL, riClient);
+      expect(other?.trust).toEqual({ status: 'unverified', label: 'Not valid', reason: "This isn't a Digital Product Passport." });
+
+      // The stored credential can't be read: no badge.
+      globalThis.fetch = vi.fn(async () => new Response('gone', { status: 404 }));
+      const unread = await loadAndVerifyCredential(prisma, 'dpp', issuedCredential.id, APP_URL, riClient);
+      expect(unread?.trust).toMatchObject({ status: 'unverified', label: 'Not checked' });
+      expect(unread?.claims).toBeNull();
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('signs the type it is given, not a fixed one', async () => {
+    // A made-up kind with an open schema: if the type were assumed anywhere,
+    // the RI record, the payload type or the address would show it.
+    const other: CredentialKind = {
+      ...DPP_KIND,
+      key: 'xyz',
+      credentialType: 'SomeOtherCredential',
+      version: '9.9.9',
+      schema: {},
+    };
+    const { prisma } = makePrismaStub();
+    const riClient = client();
+    const spy = vi.spyOn(riClient, 'issueCredential');
+    const result = await issueCredential({
+      prisma, riClient, user, appPublicUrl: APP_URL, config,
+      kind: other, credentialName: 'Other', subject: { name: 'thing' },
+    });
+    expect(spy.mock.calls[0]![0]).toMatchObject({ credentialType: 'SomeOtherCredential', version: '9.9.9' });
+    expect(result.libraryRecord.credential.credentialType).toBe('SomeOtherCredential');
+    expect(result.payload.type).toEqual(['SomeOtherCredential', 'VerifiableCredential']);
+    expect(result.payload.id).toMatch(/\/credentials\/xyz\//);
+    expect(result.issuedCredential.kind).toBe('xyz');
+  });
+
+  it('refuses a DPP the schema turns down, before signing or storing', async () => {
+    const { prisma, rows } = makePrismaStub();
+    const riClient = client();
+    const spy = vi.spyOn(riClient, 'issueCredential');
+    const { productCategory: _left, ...subject } = dppSubject();
+    const err = await issueCredential({
+      prisma, riClient, user, appPublicUrl: APP_URL, config,
+      kind: DPP_KIND, credentialName: 'Yarn passport', subject,
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CredentialSchemaError);
+    expect((err as Error).message).toContain('productCategory');
+    expect(spy).not.toHaveBeenCalled();
+    expect(rows).toHaveLength(0);
+  });
+
+  it('leaves DFRs to issueDfr', async () => {
+    const { prisma } = makePrismaStub();
+    await expect(
+      issueCredential({
+        prisma, riClient: client(), user, appPublicUrl: APP_URL, config,
+        kind: DFR_KIND, credentialName: 'x', subject: {},
+      }),
+    ).rejects.toBeInstanceOf(UseIssueDfrError);
+  });
+
+  it('finishes the same credential on a retry instead of signing another', async () => {
+    const { prisma, rows } = makePrismaStub();
+    const riClient = client();
+    const lib = vi.spyOn(riClient, 'getLibraryRecord').mockRejectedValueOnce(new Error('network'));
+    const deps = {
+      prisma, riClient, user, appPublicUrl: APP_URL, config,
+      kind: DPP_KIND, credentialName: 'Yarn passport', subject: dppSubject(),
+    };
+    await expect(issueCredential(deps)).rejects.toThrow('network');
+    const second = await issueCredential(deps);
+    expect(lib).toHaveBeenCalledTimes(2);
+    expect(rows).toHaveLength(1);
+    expect(second.issuedCredential.credentialId).toBe(second.credentialId);
+  });
+});
+
+describe('credential kinds', () => {
+  it('knows dfr and dpp, and nothing by accident', () => {
+    expect(credentialKind('dpp')).toBe(DPP_KIND);
+    expect(credentialKind('dfr')).toBe(DFR_KIND);
+    expect(credentialKind('toString')).toBeNull();
+    expect(credentialKind('dcc')).toBeNull();
+  });
+
+  it('gives the DFR the render method it has today', () => {
+    expect(renderMethodFor(DFR_KIND, 'https://example.com/')).toEqual(buildDfrRenderMethod('https://example.com'));
+  });
+
+  it('pins the DPP template digest and fills it from the signed credential', () => {
+    const file = fileURLToPath(new URL('../assets/render-templates/untp-dpp-v1.html', import.meta.url));
+    const bytes = readFileSync(file);
+    const hash = Buffer.concat([Buffer.from([0x12, 0x20]), createHash('sha256').update(bytes).digest()]);
+    const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    let out = '';
+    for (let n = BigInt(`0x${hash.toString('hex')}`); n > 0n; n /= 58n) out = alphabet[Number(n % 58n)] + out;
+    expect(`z${out}`).toBe(DPP_V1_TEMPLATE_DIGEST);
+
+    const html = Handlebars.compile(bytes.toString('utf8'))({ name: 'Yarn passport', credentialSubject: dppSubject() });
+    expect(html).toContain('Merino wool yarn');
+  });
+});
