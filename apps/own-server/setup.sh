@@ -1,0 +1,331 @@
+#!/usr/bin/env bash
+# Sets up your own server step by step: asks a few questions, then runs bash start.sh.
+# Safe to run again: the second time it skips the questions and keeps your passwords, your DID and your records.
+# Written for bash 3.2, the version that comes with a Mac.
+#
+# Without questions (for tests):
+#   bash setup.sh --yes --org NAME --username NAME --demo-data N --community-test no
+#   The owner password comes from PYX_OWNER_PASSWORD, or a random one is made.
+set -u
+cd "$(dirname "$0")" || exit 1
+
+PASSWORDS=MY-PASSWORDS.txt
+ANSWERS=.setup-answers
+PORTS='4200 3003 8080 3334 4000 8443'
+NEED_MEMORY_MB=3500
+NEED_DISK_MB=20000
+UNTP_COMMIT=$(sed -n 's/^UNTP_COMMIT=\([0-9a-f]*\).*/\1/p' start.sh)
+
+yes_mode=no org='' username='' demo='' community='' password=''
+usage() {
+	echo 'Use: bash setup.sh [--yes] [--org NAME] [--username NAME] [--demo-data 0-5] [--community-test yes|no]'
+	exit 2
+}
+while [ $# -gt 0 ]; do
+	case $1 in
+	--yes | -y) yes_mode=yes ;;
+	--org) [ $# -ge 2 ] || usage; org=$2; shift ;;
+	--username) [ $# -ge 2 ] || usage; username=$2; shift ;;
+	--demo-data) [ $# -ge 2 ] || usage; demo=$2; shift ;;
+	--community-test) [ $# -ge 2 ] || usage; community=$2; shift ;;
+	-h | --help) usage ;;
+	*) echo "Unknown option: $1"; usage ;;
+	esac
+	shift
+done
+
+say() { printf '%s\n' "$*"; }
+screen() { printf '\n== %s\n\n' "$*"; }
+stop_with() { # what happened, then what to do, one line each
+	printf '\nIt stopped: %s\n' "$1"
+	shift
+	while [ $# -gt 0 ]; do printf '  %s\n' "$1"; shift; done
+	printf '\nNothing is lost. Run bash setup.sh again when this is fixed.\n'
+	exit 1
+}
+# ask "Question" default : the answer, or the default when Enter alone (or --yes)
+ask() {
+	local reply
+	if [ $yes_mode = yes ]; then reply=$2; else
+		printf '%s [%s]: ' "$1" "$2"
+		read -r reply || { echo; stop_with 'no answer came in.' 'Run it in a terminal, or use --yes.'; }
+		[ -n "$reply" ] || reply=$2
+	fi
+	answer=$reply
+}
+# yes_no "Question" yes|no : sets answer to yes or no
+yes_no() {
+	while :; do
+		ask "$1 (yes/no)" "$2"
+		case $answer in
+		y | Y | yes | Yes | YES) answer=yes; return 0 ;;
+		n | N | no | No | NO) answer=no; return 0 ;;
+		esac
+		[ $yes_mode = no ] || stop_with "\"$answer\" is not yes or no." 'Use yes or no.'
+		say '  Please type yes or no.'
+	done
+}
+# The answers file: plain NAME=value lines, read back without running anything in it.
+answer_of() { sed -n "s/^$1=//p" "$ANSWERS" 2>/dev/null | head -n 1; }
+save_answer() { # name, value: replaces an earlier line with that name
+	local old
+	old=$(grep -v "^$1=" "$ANSWERS" 2>/dev/null)
+	{
+		[ -z "$old" ] || printf '%s\n' "$old"
+		printf '%s=%s\n' "$1" "$2"
+	} >"$ANSWERS.new" && mv "$ANSWERS.new" "$ANSWERS"
+}
+valid_org() {
+	[ -n "$1" ] || { say '  The name is empty.'; return 1; }
+	[ ${#1} -le 100 ] || { say "  That's ${#1} characters. At most 100, please."; return 1; }
+}
+valid_username() {
+	case $1 in
+	'' | *[!a-z0-9.-]*) say '  Use small letters, digits, dot and dash, nothing else.'; return 1 ;;
+	esac
+}
+valid_password() { # empty is fine: a random one is made
+	[ -n "$1" ] || return 0
+	case $1 in
+	*[\$\#\'\"\\\`[:space:][:cntrl:]]*)
+		say '  It has a space, a control key (like an arrow) or one of these: $ # quote backslash. The password file would cut it off there,'
+		say '  and you could not sign in. Choose one without them.'
+		return 1 ;;
+	esac
+	[ ${#1} -ge 12 ] || { say '  It needs at least 12 characters.'; return 1; }
+}
+valid_demo() {
+	case $1 in
+	[0-5]) return 0 ;;
+	esac
+	say '  A number from 1 to 5, please.'
+	return 1
+}
+
+again=no
+[ -f "$PASSWORDS" ] && again=yes
+
+# ---- 1. Welcome
+screen 'Your own server: setup'
+if [ $again = yes ]; then
+	say "This server was set up before ($PASSWORDS is here). The questions are skipped:"
+	say 'it starts again with the same passwords, DID and records.'
+else
+	cat <<'END'
+This sets up your own server on this computer: an issuer page, the UN's Reference Implementation,
+a login and a signer, in Docker. Everything stays on this computer: the addresses work only here,
+and nothing contacts Pyx.
+
+The first time takes about 15 minutes and needs about 20 GB of free disk space.
+You'll answer a few questions first. Nothing is changed until you say start.
+END
+	say ''
+	yes_no 'Go on?' yes
+	[ "$answer" = yes ] || { say 'Nothing was changed.'; exit 0; }
+fi
+
+# ---- 2. Checks: the same as bash start.sh does, before any question
+screen 'Checking this computer'
+command -v docker >/dev/null 2>&1 || stop_with 'Docker is not installed.' \
+	'Install Docker Desktop from https://www.docker.com/products/docker-desktop/ and open it once.'
+say '  OK  Docker is installed'
+docker info >/dev/null 2>&1 || stop_with 'Docker is installed, but it does not answer.' \
+	'Open Docker Desktop and wait until it says that the engine is running.'
+say '  OK  Docker answers'
+docker compose version >/dev/null 2>&1 || stop_with 'this Docker has no "docker compose".' \
+	'Update Docker Desktop to a recent version.'
+say '  OK  docker compose'
+for tool in git curl openssl; do
+	command -v $tool >/dev/null 2>&1 || stop_with "$tool is not installed." 'On a Mac, this command installs it: xcode-select --install'
+	say "  OK  $tool"
+done
+memory=$(($(docker info --format '{{.MemTotal}}') / 1048576))
+[ "$memory" -ge $NEED_MEMORY_MB ] || stop_with "Docker may use $memory MB of memory, and this needs at least $NEED_MEMORY_MB MB." \
+	'Docker Desktop: Settings, Resources, set Memory to 4 GB or more, then Apply & restart.'
+say "  OK  Docker may use $memory MB of memory"
+if ! docker image inspect "eject-kit-ri:$UNTP_COMMIT" "eject-kit-playground:$UNTP_COMMIT" >/dev/null 2>&1; then
+	free=$(df -Pk . | awk 'NR==2 {print int($4 / 1024)}')
+	[ "$free" -ge $NEED_DISK_MB ] || stop_with "there is $free MB of free disk space, and the first start needs about $NEED_DISK_MB MB." \
+		'Make some room. Afterwards it uses less than that.'
+	say "  OK  $free MB of free disk space"
+fi
+if [ -z "$(docker ps -q --filter label=com.docker.compose.project=eject-kit)" ]; then
+	for port in $PORTS; do
+		while (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; do
+			user=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | awk 'NR==2 {print $1}')
+			[ $yes_mode = no ] || stop_with "port $port is already in use${user:+ by $user}." "Close that program and try again. This kit needs the ports $PORTS."
+			printf '  Port %s is in use%s. Close it and press Enter. ' "$port" "${user:+ by $user}"
+			read -r _ || stop_with "port $port is already in use." 'Close that program and try again.'
+		done
+	done
+	say "  OK  the ports $PORTS are free"
+else
+	say '  OK  your server is running already, so its ports are ours'
+fi
+
+if [ $again = yes ]; then
+	[ -n "$org" ] || org=$(answer_of ORG)
+	[ -n "$demo" ] || demo=$(answer_of DEMO_DATA)
+	username=$(sed -n 's/^OWNER_USERNAME=//p' "$PASSWORDS") # what the login really got
+	if [ -z "$org" ]; then # set up with bash start.sh alone before: the DID still needs a name, if it isn't made yet
+		ask 'Organisation name, for your DID if it is not made yet' 'My Organisation'
+		org=$answer
+		valid_org "$org" || org='My Organisation'
+		save_answer ORG "$org"
+	fi
+	[ -n "$username" ] || username=owner
+	[ -n "$demo" ] || demo=0
+else
+	# ---- 3. Organisation
+	screen 'Your organisation'
+	say 'The name your records and your DID carry, for example "River Bend Timber Pty Ltd".'
+	while :; do
+		ask 'Organisation name' "${org:-My Organisation}"
+		org=$answer
+		valid_org "$org" && break
+		[ $yes_mode = no ] || stop_with 'the organisation name is not usable.' 'Give --org a name of 1 to 100 characters.'
+		org=''
+	done
+
+	# ---- 4. Owner account
+	screen 'Your sign-in'
+	say 'You sign in at http://localhost:4200 with this username and password.'
+	while :; do
+		ask 'Username' "${username:-owner}"
+		username=$(printf '%s' "$answer" | tr 'A-Z' 'a-z') # the login keeps usernames in small letters anyway
+		valid_username "$username" && break
+		[ $yes_mode = no ] || stop_with "the username \"$username\" is not usable." 'Use small letters, digits, dot and dash.'
+		username=''
+	done
+	if [ $yes_mode = yes ]; then
+		password=${PYX_OWNER_PASSWORD:-}
+		valid_password "$password" || stop_with 'PYX_OWNER_PASSWORD is not usable.' 'See the line above.'
+	else
+		say ''
+		say 'Password: at least 12 characters, without spaces, $, #, quotes or backslashes.'
+		say 'It is not shown while you type. Press Enter alone for a random one.'
+		while :; do
+			printf '  Password: '
+			read -r -s password || stop_with 'no answer came in.' 'Run it in a terminal.'
+			echo
+			valid_password "$password" || continue
+			[ -n "$password" ] || break
+			printf '  The same again: '
+			read -r -s second || stop_with 'no answer came in.' 'Run it in a terminal.'
+			echo
+			[ "$password" = "$second" ] && break
+			say '  The two were not the same. Once more, please.'
+		done
+		second=''
+	fi
+	if [ -n "$password" ]; then say "  Set. It goes only into $PASSWORDS."; else say "  A random one will be made and written into $PASSWORDS."; fi
+
+	# ---- 5. Community test copy
+	screen 'Community test copy'
+	say 'Only for the exit test: lets your server also check records from the Pyx community test copy.'
+	say 'It adds one small part (see extras/community-test.yml). Most people say no.'
+	case $community in yes | no) answer=$community ;; *) yes_no 'Use it?' no ;; esac
+	community=$answer
+
+	# ---- 6. Demo data
+	screen 'Demo data'
+	say 'Fill the server with a few sample records, so the library is not empty? They are marked EXAMPLE.'
+	case $demo in
+	'') yes_no 'Add sample records?' no
+		if [ "$answer" = yes ]; then
+			while :; do
+				ask 'How many, 1 to 5' 3
+				valid_demo "$answer" && [ "$answer" != 0 ] && break
+				[ $yes_mode = no ] || stop_with 'the number of sample records is not usable.' 'From 1 to 5.'
+			done
+			demo=$answer
+		else demo=0; fi ;;
+	*) valid_demo "$demo" || stop_with "--demo-data $demo is not usable." 'Use a number from 0 to 5.' ;;
+	esac
+
+	# ---- 7. Confirm
+	screen 'Ready to start'
+	say "  Organisation      $org"
+	say "  Username          $username"
+	if [ -n "$password" ]; then say '  Password          set'; else say '  Password          random, in MY-PASSWORDS.txt'; fi
+	say "  Community copy    $community"
+	if [ "$demo" = 0 ]; then say '  Sample records    no'; else say "  Sample records    $demo"; fi
+	say ''
+	yes_no 'Start now? It takes about 15 minutes.' yes
+	[ "$answer" = yes ] || { say 'Nothing was changed. Run bash setup.sh again whenever you like.'; exit 0; }
+
+	# What Docker held before the first build: remove-everything.sh only offers to clear all of Docker's
+	# build cache and images if there were none before this kit.
+	if [ -z "$(answer_of BASELINE_IMAGES)" ]; then
+		df_lines=$(docker system df --format '{{.Type}}={{.TotalCount}}={{.Size}}')
+		save_answer BASELINE_IMAGES "$(printf '%s\n' "$df_lines" | awk -F= '$1 == "Images" {print $2}')"
+		save_answer BASELINE_BUILD_CACHE "$(printf '%s\n' "$df_lines" | awk -F= '$1 == "Build Cache" {print $3}')"
+		save_answer BASELINE_DATE "$(date '+%Y-%m-%d %H:%M')"
+	fi
+	save_answer ORG "$org"
+	save_answer USERNAME "$username"
+	save_answer DEMO_DATA "$demo"
+	save_answer COMMUNITY_TEST "$community"
+	if [ "$community" = yes ]; then
+		cp extras/community-test.yml compose.override.yml || stop_with 'it could not copy extras/community-test.yml.' 'Check that this folder is yours.'
+	elif [ -f compose.override.yml ] && cmp -s extras/community-test.yml compose.override.yml; then
+		rm -f compose.override.yml
+	fi
+fi
+
+# ---- 8. Build and start: start.sh does the work, with its own progress lines
+screen 'Building and starting'
+PYX_OWNER_USERNAME=$username PYX_OWNER_PASSWORD=$password bash start.sh
+result=$?
+password=''
+if [ $result -ne 0 ]; then
+	printf '\nRun bash setup.sh again: nothing is lost.\n'
+	exit $result
+fi
+
+# ---- 9. DID, sample records and their check (issuer/src/setup-run.js)
+screen 'Your DID and records'
+if [ -f issuer/src/setup-run.js ]; then
+	# The issuer's database takes one writer: stop the issuer, run the step in its image, always start it again.
+	kit() { UNTP_COMMIT=$UNTP_COMMIT docker compose --env-file "$PASSWORDS" -p eject-kit "$@"; }
+	mkdir -p logs
+	kit stop issuer >/dev/null 2>&1
+	kit run --rm --no-deps -T issuer node src/setup-run.js --org "$org" --demo "$demo" 2>>logs/setup-run.log
+	rc=$?
+	kit start issuer >/dev/null 2>&1
+	i=0 healthy=no
+	while [ $i -lt 30 ]; do
+		case "$(kit ps issuer --format '{{.Status}}' 2>/dev/null)" in *"(healthy)"*) healthy=yes; break ;; esac
+		sleep 1; i=$((i + 1))
+	done
+	[ $healthy = yes ] ||
+		stop_with 'the issuer page did not come back after this step.' 'Run bash start.sh: it starts what is not running.'
+	[ $rc -eq 0 ] ||
+		stop_with 'making the DID or a record, or its check, did not work.' 'The lines above say which.' 'Your server is running: you can also do it on the issuer page.'
+else
+	say '  Skipped: this kit version makes the DID on the issuer page. Sign in there and follow it.'
+fi
+
+# ---- 10. Finish
+screen 'Done'
+cat <<END
+  Issue a record, see your library   http://localhost:4200
+  Sign in with                       $username, and the OWNER_PASSWORD in $PASSWORDS
+  Check a record yourself            http://localhost:4000
+  The Reference Implementation       http://localhost:3003
+
+  Stop it, everything is kept        bash stop.sh
+  Start it again                     bash start.sh
+  Take it all off this computer      bash remove-everything.sh
+
+Keep a copy of $PASSWORDS somewhere safe: without it your DID's keys can't be opened.
+END
+if [ $yes_mode = no ]; then
+	opener=''
+	if command -v open >/dev/null 2>&1 && [ "$(uname)" = Darwin ]; then opener=open; elif command -v xdg-open >/dev/null 2>&1; then opener=xdg-open; fi
+	if [ -n "$opener" ]; then
+		say ''
+		yes_no 'Open http://localhost:4200 in your browser now?' yes
+		[ "$answer" = no ] || $opener http://localhost:4200 >/dev/null 2>&1 || true
+	fi
+fi

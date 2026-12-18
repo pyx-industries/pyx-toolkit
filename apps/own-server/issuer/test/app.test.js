@@ -1,0 +1,223 @@
+import { after, before, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { openStore } from '../src/store.js';
+import { readConfig } from '../src/config.js';
+import { createLogin } from '../src/login.js';
+import { createRi } from '../src/ri.js';
+import { createApp } from '../src/server.js';
+import { example } from '../src/form.js';
+import { isPublicAddress } from '../src/fetch-guard.js';
+import { standIn } from './stand-in.js';
+
+let s, store, server, base, port, logs;
+before(() => { assert.ok(process.versions.node.startsWith('24'), 'these tests need Node 24'); });
+async function start(env = {}) {
+  s = await standIn(); logs = [];
+  const free = http.createServer(); await new Promise((r) => free.listen(0, '127.0.0.1', r)); port = free.address().port; await new Promise((r) => free.close(r));
+  base = `http://localhost:${port}`;
+  const config = readConfig({ PORT: String(port), APP_PUBLIC_URL: base, APP_INTERNAL_URL: `http://127.0.0.1:${port}`, STORAGE_PUBLIC_URL: s.url, RI_BASE_URL: s.url, RI_PUBLIC_URL: s.url, PLAYGROUND_URL: 'http://localhost:4000', OIDC_ISSUER: `${s.url}/realm`, OIDC_CLIENT_ID: 'dfr-issuer', OIDC_CLIENT_SECRET: 'login-secret', RI_CLIENT_ID: 'ri-service-account', RI_CLIENT_SECRET: 'ri-secret', SESSION_SECRET: 'x'.repeat(40), OWNER_GROUP: 'owners', DID_HOST: 'did.localhost:8443', ...env });
+  store = openStore(':memory:'); const login = createLogin(config, store);
+  server = createApp(config, { store, login, ri: createRi(config, login), log: (l) => logs.push(l) });
+  await new Promise((r) => server.listen(port, r));
+}
+const stop = () => { server?.closeAllConnections(); server?.close(); s?.close(); server = s = null; };
+beforeEach(async () => { stop(); await start(); });
+after(stop);
+
+// A small browser: keeps cookies and follows redirects by hand.
+function browser() {
+  const jar = new Map();
+  const b = {
+    jar,
+    async go(path, { method = 'GET', body, headers = {}, follow = true } = {}) {
+      let url = new URL(path, base), r;
+      for (let i = 0; i < 10; i++) {
+        const mine = url.origin === base;
+        r = await fetch(url, { method, body, redirect: 'manual', headers: { ...(mine ? { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') } : {}), ...(method === 'POST' ? { origin: base } : {}), ...headers } });
+        if (mine) for (const c of r.headers.getSetCookie()) { const [k, v] = c.split(';')[0].split('='); if (v) jar.set(k, v); else jar.delete(k); }
+        if (!follow || ![302, 303].includes(r.status)) break;
+        url = new URL(r.headers.get('location'), url); method = 'GET'; body = undefined; headers = {};
+      }
+      return { status: r.status, at: url.pathname + url.search, headers: r.headers, text: await r.text() };
+    },
+    async post(page, path, values, options = {}) {
+      const form = await b.go(page), hidden = Object.fromEntries([...form.text.matchAll(/<input type="hidden" name="(\w+)" value="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+      return b.go(path, { method: 'POST', body: new URLSearchParams({ ...hidden, ...values }), ...options });
+    },
+    signIn: () => b.go('/sign-in?next=/'),
+  };
+  return b;
+}
+async function ready() { const b = browser(); await b.signIn(); await b.post('/did', '/did', { organisation: 'River & Sons' }); return b; }
+const upload = async (b, bytes, name = 'record.json') => {
+  const csrf = /name="csrf" value="([^"]+)"/.exec((await b.go('/bring')).text)[1], f = new FormData();
+  f.set('csrf', csrf); f.set('link', ''); f.set('file', new Blob([bytes]), name);
+  return b.go('/bring', { method: 'POST', body: f });
+};
+const old = (more = {}) => ({ type: ['DigitalFacilityRecord', 'VerifiableCredential'], id: 'https://pyx.example/credentials/dfr/1', name: 'Old record', issuer: { id: 'did:web:pyx.example:users:robin', name: 'Robin at Pyx' }, validFrom: '2026-01-02T00:00:00Z', credentialStatus: [{ statusListCredential: 'https://pyx.example/status/1' }], credentialSubject: { name: 'Old mill', id: 'https://pyx.example/f/1' }, ...more });
+const natives = () => [...s.records.values()].filter((r) => r.origin === 'native').length;
+
+test('not signed in: no page and no form works', async () => {
+  const b = browser();
+  for (const p of ['/library', '/issue', '/bring', '/did', '/records/rec1', '/records/rec1/download', '/records/rec1/result']) assert.equal((await b.go(p)).status, 401, p);
+  for (const p of ['/issue', '/did', '/bring', '/records/rec1/check']) assert.equal((await b.go(p, { method: 'POST', body: new URLSearchParams(example) })).status, 401, p);
+  assert.deepEqual(s.calls, []);
+});
+
+test('the wrong group can sign in but do nothing, and can sign out', async () => {
+  s.groups = ['/visitors', '/other/owners'];
+  const b = browser(), r = await b.signIn();
+  assert.equal(r.status, 403); assert.match(r.text, /isn't in the group "owners"/);
+  for (const p of ['/library', '/issue', '/bring', '/did']) assert.equal((await b.go(p)).status, 403, p);
+  const csrf = /name="csrf" value="([^"]+)"/.exec(r.text)[1];
+  assert.equal((await b.go('/issue', { method: 'POST', body: new URLSearchParams({ csrf, ...example }) })).status, 403);
+  assert.deepEqual(s.calls, []);
+  assert.equal((await b.go('/sign-out', { method: 'POST', body: new URLSearchParams({ csrf }) })).at, '/signed-out'); assert.equal(s.ended, 1);
+});
+
+test('signing in: state, nonce and the browser it started in are checked', async () => {
+  const b = browser(), a = await b.go('/sign-in', { follow: false }), back = await fetch(a.headers.get('location'), { redirect: 'manual' }), to = new URL(back.headers.get('location'));
+  const asked = new URL(a.headers.get('location')).searchParams; assert.equal(asked.get('code_challenge_method'), 'S256'); assert.ok(asked.get('nonce'));
+  assert.equal((await browser().go(to.href)).status, 502, 'another browser');
+  const other = new URL(to); other.searchParams.set('state', 'wrong'); assert.equal((await b.go(other.href)).status, 502, 'wrong state'); assert.ok(!b.jar.has('dfr_issuer'));
+  assert.equal((await b.go(to.href)).status, 502, 'a sign-in works only once');
+  s.nonce = 'wrong'; assert.match((await b.signIn()).text, /belong to this sign-in/); assert.ok(!b.jar.has('dfr_issuer'));
+  assert.equal((await b.go('/sign-in?next=//evil.example', { follow: false })).status, 303); s.nonce = null;
+  assert.equal((await b.go('/sign-in?next=//evil.example')).at, '/did');
+});
+
+test('the session cookie, the headers, the form key and the origin', async () => {
+  const b = await ready(), page = await b.go('/issue');
+  for (const [k, v] of [['x-frame-options', 'DENY'], ['x-content-type-options', 'nosniff'], ['cache-control', 'no-store']]) assert.equal(page.headers.get(k), v);
+  assert.match(page.headers.get('content-security-policy'), /default-src 'none'.*frame-ancestors 'none'/);
+  const a = await b.go('/sign-in', { follow: false }); assert.match(a.headers.get('set-cookie'), /HttpOnly; SameSite=Lax/);
+  assert.equal((await b.go('/issue', { method: 'POST', body: new URLSearchParams(example) })).status, 403, 'no form key');
+  assert.equal((await b.post('/issue', '/issue', example, { headers: { origin: 'https://evil.example' } })).status, 403, 'another origin');
+  assert.equal((await b.post('/issue', '/issue', example, { headers: { origin: 'null' } })).status, 403);
+  assert.equal(natives(), 0);
+});
+
+test('signing out ends both sessions', async () => {
+  const b = await ready(), cookie = b.jar.get('dfr_issuer');
+  assert.equal((await b.post('/library', '/sign-out', {})).at, '/signed-out'); assert.equal(s.ended, 1);
+  b.jar.set('dfr_issuer', cookie); assert.equal((await b.go('/library')).status, 401);
+});
+
+test('first a DID, then a record, then the library', async () => {
+  const b = browser(); const start = await b.signIn(); assert.equal(start.at, '/did'); assert.ok(!start.text.includes('You need a DID before'));
+  const sent = await b.go('/issue'); assert.equal(sent.at, '/did?first'); assert.match(sent.text, /You need a DID before you can issue a record/);
+  assert.equal((await b.post('/did', '/did', { organisation: ' ' })).status, 422);
+  const made = await b.post('/did', '/did', { organisation: 'Müller <b>& Sons</b>' });
+  assert.match(made.text, /did:web:did\.localhost%3A8443:muller-b-sons-b/); assert.match(made.text, /Müller &#60;b&#62;&#38; Sons/); assert.ok(!made.text.includes('<b>'));
+  assert.match(made.text, /This is a new DID, on your own server\. You can only keep using your old one from Pyx if Pyx helps with that\./);
+  assert.match((await b.go('/library')).text, /no records on this server yet/);
+  const r = await b.post('/issue', '/issue', example); assert.match(r.at, /^\/records\/rec1\?done=issued$/);
+  assert.match(r.text, /class="verdict">Passed</); assert.match(r.text, /Pine logs: 95% of the total weight/);
+  assert.match(r.text, /This link is for people\. The playground needs the other address/); assert.match(r.text, /<dt>Facility<\/dt>/);
+  const l = await b.go('/library'); assert.match(l.text, /EXAMPLE facility record/); assert.match(l.text, /last added first/); assert.match(l.text, /Issued here/);
+  assert.match((await b.go('/library?q=sawmill')).text, /1 of 1/); assert.match((await b.go('/library?q=nothing<')).text, /0 of 1 record with "nothing&#60;"/);
+  const f = await b.go('/records/rec1/download'); assert.match(f.headers.get('content-disposition'), /attachment/); assert.match(f.text, /EnvelopedVerifiableCredential/);
+  const share = /value="(http:\/\/localhost:\d+\/credentials\/dfr\/[^"]+)"/.exec(r.text)[1], open = await browser().go(share);
+  assert.equal(open.status, 200); assert.match(open.text, /River Bend Sawmill/); assert.ok(!open.text.includes('csrf'));
+});
+
+test("a name that's taken at the signer, and a DID that's there already", async () => {
+  s.taken = 'river'; const b = browser(); await b.signIn();
+  assert.match((await b.post('/did', '/did', { organisation: 'River' })).text, /8443:river-[0-9a-f]{6}</);
+  stop(); await start(); s.dids.push({ id: 'd', did: 'did:web:did.localhost%3A8443:before', type: 'MANAGED', method: 'DID_WEB', keyId: 'k', isDefault: false, status: 'ACTIVE', createdAt: new Date().toISOString() });
+  const c = browser(); assert.match((await c.signIn()).text, /already has a DID/);
+  assert.match((await c.post('/did', '/did', { organisation: 'River' })).text, /8443:before/); assert.equal(s.dids.length, 1);
+});
+
+test('pressing Issue twice makes one record', async () => {
+  const b = await ready(), form = await b.go('/issue'), hidden = Object.fromEntries([...form.text.matchAll(/<input type="hidden" name="(\w+)" value="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+  const send = (more = {}) => b.go('/issue', { method: 'POST', body: new URLSearchParams({ ...hidden, ...example, ...more }) }); s.slow = 200;
+  const two = await Promise.all([send(), send()]); assert.equal(two[0].at, two[1].at); assert.equal(natives(), 1);
+  assert.equal((await send()).at, two[0].at); assert.equal(natives(), 1);
+  await send({ credentialName: 'Something else' }); assert.equal(natives(), 2, 'going back and changing it is a new record');
+});
+
+test('signed, but the answer got lost: the next press gives that same record', async () => {
+  const b = await ready(), form = await b.go('/issue'), hidden = Object.fromEntries([...form.text.matchAll(/<input type="hidden" name="(\w+)" value="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+  const send = () => b.go('/issue', { method: 'POST', body: new URLSearchParams({ ...hidden, ...example }) });
+  s.loseAnswer = true; const a = await send(); assert.equal(a.status, 502); assert.match(a.text, /What you typed is still here/); assert.match(a.text, /value="12 Example Road"/);
+  assert.equal((await send()).status, 200); assert.equal(natives(), 1);
+});
+
+test('wrong input: says which box, keeps what was typed, issues nothing', async () => {
+  const b = await ready();
+  const r = await b.post('/issue', '/issue', { ...example, facilityName: '', latitude: '200', country: 'XX', materialShare: 'a lot', documentLink: 'javascript:alert(1)', street: '"><script>' });
+  assert.equal(r.status, 422); assert.match(r.text, /5 boxes need/); assert.match(r.text, /#f-facilityName/); assert.match(r.text, /between -90 and 90/); assert.ok(!r.text.includes('"><script>')); assert.equal(natives(), 0);
+  assert.equal((await b.post('/issue', '/issue', { ...example, latitude: '', documentName: '' })).status, 422);
+  const few = Object.fromEntries(Object.entries(example).filter(([k]) => !/^(material|document|latitude|longitude|description)/.test(k))); assert.equal((await b.post('/issue', '/issue', few)).status, 200); assert.equal(natives(), 1);
+  for (const [typed, want] of [['95%', /Pine logs: 95% of/], ['95 %', /Pine logs: 95% of/], ['12,5%', /Pine logs: 12\.5% of/]]) assert.match((await b.post('/issue', '/issue', { ...example, credentialName: `Share ${typed}`, materialShare: typed, materialRecycled: '5%' })).text, want);
+  for (const x of [{ materialShare: '%' }, { materialShare: '101%' }, { materialShare: '95%%' }, { latitude: '37%' }]) assert.equal((await b.post('/issue', '/issue', { ...example, ...x })).status, 422, JSON.stringify(x));
+  assert.equal(natives(), 4);
+});
+
+test("the RI doesn't answer: every page says so and nothing is called passed", async () => {
+  const b = await ready(); await b.post('/issue', '/issue', example); const form = await b.go('/issue'); assert.equal(form.status, 200); s.down = true;
+  for (const p of ['/library', '/records/rec1']) { const r = await b.go(p); assert.equal(r.status, 502, p); assert.match(r.text, /Your RI doesn&#39;t answer/); assert.ok(!r.text.includes('Passed')); }
+  const r = await b.post('/issue', '/issue', { ...example, credentialName: 'Another' }); assert.equal(r.status, 502); assert.match(r.text, /value="Another"/);
+  assert.equal((await upload(b, s.signed(old()))).status, 422); assert.equal((await b.go('/healthz')).status, 200);
+});
+
+test('a record issued here is not called checked until somebody checked it', async () => {
+  const b = await ready(); await b.post('/issue', '/issue', example); s.records.get('rec1').verification.generation = 1;
+  assert.match((await b.go('/library')).text, /Not checked yet/); const r = await b.go('/records/rec1'); assert.match(r.text, /Not checked yet/); assert.ok(!r.text.includes('>Passed<'));
+  const v = s.records.get('rec1').verification; Object.assign(v, { generation: 3, summary: 'verified' }); v.checks.status = 'not_run'; assert.match((await b.go('/records/rec1')).text, /Passed, but one point not checked/);
+  Object.assign(v, { summary: 'not_conformant' }); v.checks.proof = 'not_run'; assert.match((await b.go('/records/rec1')).text, /class="verdict">No result</); v.checks.proof = 'pass';
+  Object.assign(v, { state: 'failed', summary: 'failed', failure: { message: 'no signer', code: 'X', retryable: true } }); assert.match((await b.go('/records/rec1')).text, /says nothing about the record/);
+  Object.assign(v, { state: 'pending' }); assert.match((await b.go('/records/rec1')).text, /Checking now/); v.requestedAt = new Date(Date.now() - 300_000).toISOString(); assert.match((await b.go('/records/rec1')).text, /No result yet/);
+});
+
+test('bringing over a file, twice, and one with a changed byte', async () => {
+  const b = await ready(), bytes = s.signed(old()), one = await upload(b, bytes);
+  assert.equal(one.at, '/records/rec1?done=new'); assert.match(one.text, /class="verdict">Passed</); assert.match(one.text, /Brought over/);
+  assert.match(one.text, /https:\/\/pyx\.example\/users\/robin\/did\.json/); assert.match(one.text, /https:\/\/pyx\.example\/status\/1/);
+  const two = await upload(b, bytes); assert.equal(two.at, '/records/rec1?done=already'); assert.equal(s.records.size, 1);
+  const d = JSON.parse(bytes), i = d.id.length - 20; d.id = d.id.slice(0, i) + (d.id[i] === 'A' ? 'B' : 'A') + d.id.slice(i + 1);
+  const bad = await upload(b, JSON.stringify(d)); assert.equal(bad.at, '/records/rec2?done=new'); assert.match(bad.text, /class="verdict">Failed</); assert.match(bad.text, /signature couldn&#39;t be confirmed/); assert.match((await b.go('/library')).text, /class="result bad">Failed/);
+});
+
+test('a product passport you bring over is called a product', async () => {
+  const b = await ready(), r = await upload(b, s.signed(old({ type: ['DigitalProductPassport', 'VerifiableCredential'] })));
+  assert.match(r.text, /<dt>Product<\/dt>/); assert.match(r.text, /The product&#39;s own ID/); assert.ok(!r.text.includes('<dt>Facility')); assert.ok(!r.text.includes('This link is for people'));
+});
+
+test('bringing over your own record: the same one is there already, a changed one is checked', async () => {
+  const b = await ready(); await b.post('/issue', '/issue', example); const own = (await b.go('/records/rec1/download')).text;
+  assert.equal((await upload(b, own)).at, '/records/rec1?done=own'); const d = JSON.parse(own); d.id = d.id.slice(0, -6) + (d.id.at(-6) === 'A' ? 'B' : 'A') + d.id.slice(-5);
+  assert.match((await upload(b, JSON.stringify(d))).text, /class="verdict">Failed</);
+});
+
+test('bringing over by link: the own storage works, addresses inside the network do not', async () => {
+  const b = await ready(); s.files.set('x', s.signed(old())); assert.equal((await b.post('/bring', '/bring', { link: `${s.url}/files/x`, file: '' })).at, '/records/rec1?done=new');
+  let asked = 0; const inside = http.createServer((q, a) => { asked++; a.end(s.signed(old())); }); await new Promise((r) => inside.listen(0, '127.0.0.1', r)); const p = inside.address().port;
+  for (const link of [`http://127.0.0.1:${p}/`, `http://localhost:${p}/`, `http://[::1]:${p}/`, `http://[::ffff:127.0.0.1]:${p}/`, `http://2130706433:${p}/`, `http://0x7f.1:${p}/`, 'http://169.254.169.254/latest', 'http://10.0.0.1/', 'file:///etc/hostname', 'ftp://example.com/', 'nonsense', `http://me:pw@127.0.0.1:${p}/`, `${base}/library`]) {
+    const r = await b.post('/bring', '/bring', { link, file: '' }); assert.equal(r.status, 422, link); assert.equal(r.at, '/bring', link);
+  }
+  assert.equal(asked, 0); inside.close(); assert.equal(s.records.size, 1);
+  for (const a of ['8.8.8.8', '2606:4700::1111']) assert.ok(isPublicAddress(a), a); for (const a of ['0.0.0.0', '100.64.1.1', 'fd00::1', 'fe80::1', '::', '64:ff9b::a00:1', '2002:a00:1::', 'x']) assert.ok(!isPublicAddress(a), a);
+});
+
+test("files that aren't records", async () => {
+  const b = await ready();
+  for (const [bytes, says] of [['<!doctype html><p>', /a web page, not the record/], ['hello', /a JSON file/], ['{"a":1}', /a signed record/], ['null', /a signed record/], ['{"cipherText":"x"}', /locked with a key/], [s.signed(old({ type: ['Other'] })), /record types/], ['{"id":"data:application/vc+jwt,a.b.c"}', /damaged/], ['x'.repeat(1_100_000), /too large/]]) { const r = await upload(b, bytes); assert.ok([413, 422].includes(r.status)); assert.match(r.text, says); }
+  assert.match((await upload(b, '')).text, /Choose a file, or paste a link/); assert.equal(s.records.size, 0);
+});
+
+test('other names for this server, and the files for the RI', async () => {
+  const b = await ready(), raw = (path, host) => new Promise((ok) => http.get({ port, host: '127.0.0.1', path, headers: { host } }, (r) => { r.resume(); ok(r); }));
+  assert.equal((await raw('/library', 'evil.example')).headers.location, `${base}/library`);
+  await upload(b, s.signed(old())); const id = store.broughtByRecord('rec1').id;
+  assert.equal((await raw(`/brought/${id}`, `127.0.0.1:${port}`)).statusCode, 200); assert.equal((await raw('/library', `127.0.0.1:${port}`)).statusCode, 404); assert.equal((await b.go(`/brought/${id}`)).status, 404);
+  const t = await b.go('/.well-known/render-templates/dfr-v2.html'); assert.equal(t.headers.get('access-control-allow-origin'), '*');
+});
+
+test('no secrets in pages or logs', async () => {
+  const b = await ready(); s.down = true; const r = await b.post('/issue', '/issue', example); s.down = false;
+  const all = r.text + logs.join('\n') + (await b.go('/did')).text; for (const x of ['ri-secret', 'login-secret', 'x'.repeat(40), 'eyJ']) assert.ok(!all.includes(x), x);
+  assert.throws(() => readConfig({}), /APP_PUBLIC_URL/);
+});

@@ -1,0 +1,20 @@
+{
+  "name": "dfr-issuer-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Issue Digital Facility Records from your own server, and see your library.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@pyx-industries/dfr-issuer": "file:packages/pyx-industries-dfr-issuer-0.1.0.tgz",
+    "@pyx-industries/ri-client": "file:packages/pyx-industries-ri-client-0.1.0.tgz",
+    "jose": "^5.9.6"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

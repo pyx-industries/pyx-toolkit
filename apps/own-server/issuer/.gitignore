@@ -1,0 +1,6 @@
+node_modules
+data
+*.db
+*.db-*
+# the kit's own src folder is left out of git, this one isn't
+!/src

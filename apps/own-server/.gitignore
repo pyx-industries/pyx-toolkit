@@ -1,0 +1,7 @@
+# Your passwords, the UN's source code and the logs stay on this machine.
+MY-PASSWORDS.txt
+MY-PASSWORDS*
+src/
+logs/
+.setup-answers
+compose.override.yml
