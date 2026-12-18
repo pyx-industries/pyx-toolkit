@@ -67,7 +67,17 @@ const verified = await loadAndVerifyCredential(prisma, 'dpp', issuedCredential.i
 
 The payload is checked against the kind's schema before anything is signed (`CredentialSchemaError`). Rows go in `IssuedCredential` (see the Prisma fragment); DFRs stay in `IssuedDfr` with `issueDfr`, and asking `issueCredential` for one throws `UseIssueDfrError`. Host `assets/render-templates/untp-dpp-v1.html` at `DPP_V1_TEMPLATE_URL_PATH`, with `Access-Control-Allow-Origin: *`.
 
-Kinds so far: `dfr`, `dpp`. The DPP schema and template come from `@pyx-industries/credential-form` (pyx-toolkit #13), which also has the form that builds the subject.
+Kinds so far, all UNTP 0.7.0:
+
+| Key | Type | Template, served at `/.well-known/render-templates/` | Notes |
+|---|---|---|---|
+| `dfr` | DigitalFacilityRecord | `dfr-v2.html` | `issueDfr`, own table |
+| `dpp` | DigitalProductPassport | `untp-dpp-v1.html` | |
+| `dcc` | DigitalConformityCredential | `untp-dcc-v1.html` | Self-declarations only: `attestationType: declaration` and `assessorLevel: self`, or `CredentialRuleError` |
+| `dia` | DigitalIdentityAnchor | `untp-dia-v1.html` | UNTP has a register issue these, after checking the subject controls the DID. Whether your app issues them, and who does that check, is yours to decide |
+| `dte` | DigitalTraceabilityEvent | `untp-dte-v1.html` | The subject is a list of events. UNTP 1.0 replaces this format with GS1 EPCIS 2.0 |
+
+A kind can carry `rules` of its own on top of the schema (checked before signing, `CredentialRuleError`) and a `subjectName` for the stored row. The schemas and templates are copies from `@pyx-industries/credential-form` (pyx-toolkit #13), which also has the form that builds each subject. The Digital Corporate Record (UNTP 1.0) isn't here yet: its schema is still a draft.
 
 ## Env vars
 

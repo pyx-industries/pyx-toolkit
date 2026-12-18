@@ -11,14 +11,22 @@
  * (`issueDfr`, `loadAndVerifyDfr`) and its own table, so nothing changes for
  * the apps that issue DFRs today.
  *
- * The DPP schema (UNTP 0.7.0, CC BY 4.0) and its display template come from
- * `packages/credential-form` in pyx-toolkit #13.
+ * The DPP, DCC, DIA and DTE schemas (UNTP 0.7.0, CC BY 4.0) and their display
+ * templates are copies from `packages/credential-form` in pyx-toolkit #13. The
+ * schemas match the RI's own (tests-untp `untp-utils/artefacts/schema/untp/0.7.0`)
+ * except for two `example` strings.
  */
 
 import { validateAgainst, type SchemaValidationResult } from './schema-validate.js';
 import { DFR_V2_TEMPLATE_DIGEST, DFR_V2_TEMPLATE_URL_PATH } from './render-template.js';
 import dfrSchema from './schema/untp-dfr-0.7.0.json' with { type: 'json' };
 import dppSchema from './schema/untp-dpp-0.7.0.json' with { type: 'json' };
+import dccSchema from './schema/untp-dcc-0.7.0.json' with { type: 'json' };
+import diaSchema from './schema/untp-dia-0.7.0.json' with { type: 'json' };
+import dteSchema from './schema/untp-dte-0.7.0.json' with { type: 'json' };
+
+/** A credential's subject: one object, or (for a DTE) a list of events. */
+export type CredentialSubject = Record<string, unknown> | Array<Record<string, unknown>>;
 
 /** A UNTP 0.7.0 RenderTemplate2024 entry, as it goes into `renderMethod[]`. */
 export interface RenderMethod {
@@ -46,6 +54,13 @@ export interface CredentialKind {
   templateDigest: string;
   /** The template's name in `renderMethod`. */
   templateName: string;
+  /** What the stored row calls the subject. Default: its `name` (the first one's, for a list). */
+  subjectName?: (subject: CredentialSubject) => string | null;
+  /**
+   * Rules of our own on top of the schema, checked before anything is signed.
+   * Each problem comes back as a sentence; none means the payload may be signed.
+   */
+  rules?: (payload: Record<string, unknown>) => string[];
 }
 
 export const DFR_KIND: CredentialKind = {
@@ -76,10 +91,101 @@ export const DPP_KIND: CredentialKind = {
   templateName: 'Pyx DPP v1',
 };
 
+/** Where the app serves the DCC display template (`assets/render-templates/untp-dcc-v1.html`). */
+export const DCC_V1_TEMPLATE_URL_PATH = '/.well-known/render-templates/untp-dcc-v1.html';
+
+/** SHA-256 multihash of untp-dcc-v1.html in base58btc. A test fails, with the new value, if the file changes. */
+export const DCC_V1_TEMPLATE_DIGEST = 'zQmdYFKFgBqymgQQ9RYjKpJEZkJEavztwDTH3GVppLPLnuP';
+
+/**
+ * A member can only declare conformity themselves. UNTP allows a DCC as a
+ * first-party declaration (`attestationType: declaration`, `assessorLevel:
+ * self`), and that's the only kind a member's own DID can honestly sign: a
+ * certificate or a test report has to come from the body that did the
+ * assessing, under that body's DID.
+ */
+export function dccSelfDeclarationRules(payload: Record<string, unknown>): string[] {
+  const subject = (payload.credentialSubject ?? {}) as Record<string, unknown>;
+  const problems: string[] = [];
+  if (subject.attestationType !== 'declaration') {
+    problems.push(`/credentialSubject/attestationType must be "declaration": a member can only declare conformity themselves`);
+  }
+  if (subject.assessorLevel !== 'self') {
+    problems.push(`/credentialSubject/assessorLevel must be "self": the member is the one making the claim`);
+  }
+  return problems;
+}
+
+export const DCC_KIND: CredentialKind = {
+  key: 'dcc',
+  credentialType: 'DigitalConformityCredential',
+  version: '0.7.0',
+  title: 'Digital Conformity Credential',
+  schema: dccSchema,
+  templatePath: DCC_V1_TEMPLATE_URL_PATH,
+  templateDigest: DCC_V1_TEMPLATE_DIGEST,
+  templateName: 'Pyx DCC v1',
+  rules: dccSelfDeclarationRules,
+};
+
+/** Where the app serves the DIA display template (`assets/render-templates/untp-dia-v1.html`). */
+export const DIA_V1_TEMPLATE_URL_PATH = '/.well-known/render-templates/untp-dia-v1.html';
+
+/** SHA-256 multihash of untp-dia-v1.html in base58btc. A test fails, with the new value, if the file changes. */
+export const DIA_V1_TEMPLATE_DIGEST = 'zQmY4RmoCak6zNUP2bL1rFYrCmYz4KFFNAQjXghXbr3oM8q';
+
+/**
+ * A Digital Identity Anchor: a register vouches that a DID belongs to the
+ * entity it registered. UNTP has the register issue it ("MUST verify DID
+ * ownership"). The package can sign one; whether Pyx issues them at all, and
+ * who checks DID control first, is for the app to decide. Nothing turns it on
+ * by itself.
+ */
+export const DIA_KIND: CredentialKind = {
+  key: 'dia',
+  credentialType: 'DigitalIdentityAnchor',
+  version: '0.7.0',
+  title: 'Digital Identity Anchor',
+  schema: diaSchema,
+  templatePath: DIA_V1_TEMPLATE_URL_PATH,
+  templateDigest: DIA_V1_TEMPLATE_DIGEST,
+  templateName: 'Pyx DIA v1',
+  subjectName: (subject) => {
+    const name = Array.isArray(subject) ? undefined : subject.registeredName;
+    return typeof name === 'string' ? name.trim() || null : null;
+  },
+};
+
+/** Where the app serves the DTE display template (`assets/render-templates/untp-dte-v1.html`). */
+export const DTE_V1_TEMPLATE_URL_PATH = '/.well-known/render-templates/untp-dte-v1.html';
+
+/** SHA-256 multihash of untp-dte-v1.html in base58btc. A test fails, with the new value, if the file changes. */
+export const DTE_V1_TEMPLATE_DIGEST = 'zQmQZBND3amjafshp87BF228sqSMcYxMyRAR8S9sqmhKk72';
+
+/**
+ * A Digital Traceability Event, UNTP 0.7.0: the subject is a list of make,
+ * move or modify events. UNTP 1.0 replaces this format with GS1 EPCIS 2.0
+ * events, so this kind will need a rewrite, not just a new schema, when 1.0 is
+ * tagged.
+ */
+export const DTE_KIND: CredentialKind = {
+  key: 'dte',
+  credentialType: 'DigitalTraceabilityEvent',
+  version: '0.7.0',
+  title: 'Digital Traceability Event',
+  schema: dteSchema,
+  templatePath: DTE_V1_TEMPLATE_URL_PATH,
+  templateDigest: DTE_V1_TEMPLATE_DIGEST,
+  templateName: 'Pyx DTE v1',
+};
+
 /** Every kind this package knows, by key. */
 export const CREDENTIAL_KINDS: Readonly<Record<string, CredentialKind>> = Object.freeze({
   dfr: DFR_KIND,
   dpp: DPP_KIND,
+  dcc: DCC_KIND,
+  dia: DIA_KIND,
+  dte: DTE_KIND,
 });
 
 /** The kind for a key such as `dpp`, or null when there's none. */

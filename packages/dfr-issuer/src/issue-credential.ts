@@ -1,5 +1,5 @@
 /**
- * Issue a credential of any kind but the DFR (DPP first).
+ * Issue a credential of any kind but the DFR: DPP, DCC (self-declarations only), DIA, DTE.
  *
  * The same flow as `issueDfr`: mint the member's DID if they have none,
  * build the payload, write an unfinished `issued_credential` row, have the RI
@@ -19,7 +19,13 @@ import type { Prisma } from '@prisma/client';
 import type { RiClient, RiLibraryRecord } from '@pyx-industries/ri-client';
 import type { ErrorObject } from 'ajv/dist/2020.js';
 import { ensureCommunityDid, type DfrIssuerConfig } from './user-did.js';
-import { DFR_KIND, renderMethodFor, validateCredential, type CredentialKind } from './credential-kinds.js';
+import {
+  DFR_KIND,
+  renderMethodFor,
+  validateCredential,
+  type CredentialKind,
+  type CredentialSubject,
+} from './credential-kinds.js';
 import { signAndStore, type StoredRows } from './sign-and-store.js';
 import { CredentialNameRequiredError } from './issue-dfr.js';
 
@@ -27,6 +33,13 @@ import { CredentialNameRequiredError } from './issue-dfr.js';
 export class UseIssueDfrError extends Error {
   constructor() {
     super('DFRs are issued with issueDfr, into their own table');
+  }
+}
+
+/** The payload meets the schema but breaks one of the kind's own rules (`kind.rules`). Nothing was signed or stored. */
+export class CredentialRuleError extends Error {
+  constructor(readonly kind: CredentialKind, readonly problems: string[]) {
+    super(`not a ${kind.credentialType} we can issue: ${problems.join('; ')}`);
   }
 }
 
@@ -49,8 +62,8 @@ export interface IssueCredentialDeps {
   credentialName: string;
   /** The member's own reference. Not signed. */
   internalName?: string;
-  /** `credentialSubject`, shaped by the kind's schema. */
-  subject: Record<string, unknown>;
+  /** `credentialSubject`, shaped by the kind's schema: an object, or a list of events for a DTE. */
+  subject: CredentialSubject;
   /** See `IssueDfrDeps.retryKey`. Defaults to the kind, names and subject. */
   retryKey?: string;
 }
@@ -74,7 +87,7 @@ export function buildCredentialPayload(args: {
   issuerName: string;
   appPublicUrl: string;
   credentialName: string;
-  subject: Record<string, unknown>;
+  subject: CredentialSubject;
   issuedAt?: Date;
 }): Record<string, unknown> {
   const base = args.appPublicUrl.replace(/\/$/, '');
@@ -90,6 +103,12 @@ export function buildCredentialPayload(args: {
     credentialSubject: args.subject,
     renderMethod: [renderMethodFor(args.kind, args.appPublicUrl)],
   };
+}
+
+/** The subject's `name`, or the first one's for a list. */
+function defaultSubjectName(subject: CredentialSubject): string | null {
+  const name = (Array.isArray(subject) ? subject[0] : subject)?.name;
+  return typeof name === 'string' ? name.trim() || null : null;
 }
 
 export async function issueCredential(deps: IssueCredentialDeps): Promise<IssueCredentialResult> {
@@ -117,8 +136,10 @@ export async function issueCredential(deps: IssueCredentialDeps): Promise<IssueC
   });
   const checked = validateCredential(kind, newPayload);
   if (!checked.valid) throw new CredentialSchemaError(kind, checked.errors ?? []);
+  const problems = kind.rules?.(newPayload) ?? [];
+  if (problems.length) throw new CredentialRuleError(kind, problems);
 
-  const subjectName = typeof deps.subject.name === 'string' ? deps.subject.name.trim() || null : null;
+  const subjectName = (kind.subjectName ?? defaultSubjectName)(deps.subject);
   const rows: StoredRows<IssuedCredential> = {
     findUnfinished: (userDidId) =>
       prisma.issuedCredential.findMany({

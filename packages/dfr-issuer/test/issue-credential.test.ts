@@ -10,6 +10,7 @@ import { createRiClient } from '@pyx-industries/ri-client';
 import {
   issueCredential,
   CredentialSchemaError,
+  CredentialRuleError,
   UseIssueDfrError,
 } from '../src/issue-credential.js';
 import { loadAndVerifyCredential } from '../src/verify-credential.js';
@@ -17,6 +18,12 @@ import {
   DFR_KIND,
   DPP_KIND,
   DPP_V1_TEMPLATE_DIGEST,
+  DCC_KIND,
+  DCC_V1_TEMPLATE_DIGEST,
+  DIA_KIND,
+  DIA_V1_TEMPLATE_DIGEST,
+  DTE_KIND,
+  DTE_V1_TEMPLATE_DIGEST,
   credentialKind,
   renderMethodFor,
   validateCredential,
@@ -248,12 +255,212 @@ describe('issueCredential: a DPP through the generic path', () => {
   });
 });
 
+/** SHA-256 multihash of a template in base58btc, the way the RI's viewer compares it. */
+function templateDigest(name: string): { bytes: Buffer; digest: string } {
+  const bytes = readFileSync(fileURLToPath(new URL(`../assets/render-templates/${name}`, import.meta.url)));
+  const hash = Buffer.concat([Buffer.from([0x12, 0x20]), createHash('sha256').update(bytes).digest()]);
+  const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  let out = '';
+  for (let n = BigInt(`0x${hash.toString('hex')}`); n > 0n; n /= 58n) out = alphabet[Number(n % 58n)] + out;
+  return { bytes, digest: `z${out}` };
+}
+
+/** A first-party DCC: the member declares their own conformity. */
+const dccSubject = () => ({
+  type: ['ConformityAttestation'],
+  id: 'https://example.com/attestations/wool-1',
+  name: 'Recycled wool declaration',
+  description: 'We declare that the yarn holds at least half recycled wool.',
+  attestationType: 'declaration',
+  assessorLevel: 'self',
+  assessmentLevel: 'no-endorsement',
+  issuedToParty: { type: ['Party'], id: 'https://example.com/parties/mill', name: 'Example Wool Mill' },
+  referenceScheme: { type: ['ConformityScheme'], id: 'https://example.com/schemes/wool', name: 'Example Wool Scheme' },
+  conformityAssessment: [
+    {
+      type: ['ConformityAssessment'],
+      id: 'https://example.com/assessments/wool-1',
+      name: 'Recycled content check',
+      assessmentDate: '2026-12-01',
+      assessmentCriteria: [{ type: ['Criterion'], id: 'https://example.com/criteria/recycled', name: 'Recycled content' }],
+      assessedPerformance: [],
+      conformityTopic: [
+        {
+          type: ['ConformityTopic'],
+          id: 'https://vocabulary.uncefact.org/untp/conformityTopic/environment.circularity',
+          name: 'Circularity',
+        },
+      ],
+      conformance: true,
+    },
+  ],
+});
+
+/** A DIA: a register says this DID belongs to the business it registered. */
+const diaSubject = () => ({
+  type: ['RegisteredIdentity'],
+  id: 'did:web:community.pyx.io:users:alice',
+  registeredName: '  Example Wool Mill Pty Ltd ',
+  registeredId: '12345678901',
+  registeredDate: '2020-05-01',
+  idScheme: { type: ['IdentifierScheme'], id: 'https://example.com/register', name: 'Example business register' },
+  registerType: 'business',
+});
+
+/** A DTE: one make event, spinning wool into yarn. The subject is a list. */
+const dteSubject = () => [
+  {
+    type: ['MakeEvent', 'LifecycleEvent'],
+    id: 'https://example.com/events/spin-1',
+    name: 'Spinning batch 1',
+    eventDate: '2026-12-01T09:00:00Z',
+    activityType: { code: 'commissioning', name: 'Commissioning', schemeId: 'https://ref.gs1.org/cbv/BizStep', schemeName: 'GS1 CBV Business Step' },
+    inputProduct: [{ product: { type: ['Product'], id: 'https://example.com/products/fleece-1', name: 'Merino fleece', idGranularity: 'batch' } }],
+    outputProduct: [{ product: { type: ['Product'], id: 'https://example.com/products/yarn-2', name: 'Merino wool yarn', idGranularity: 'batch' } }],
+    madeAtFacility: { type: ['Facility'], id: 'https://example.com/facilities/1', name: 'Example Wool Mill' },
+  },
+];
+
+describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
+  let mock: FastifyInstance;
+  let baseUrl: string;
+
+  beforeEach(async () => {
+    mock = buildMockRi();
+    baseUrl = await mock.listen({ port: 0, host: '127.0.0.1' });
+  });
+  afterEach(async () => {
+    await mock.close();
+  });
+
+  const client = () => createRiClient({ baseUrl, auth: { mode: 'header', tenantId: user.id } });
+
+  const cases: Array<{
+    kind: CredentialKind;
+    subject: () => Record<string, unknown> | Array<Record<string, unknown>>;
+    digest: string;
+    template: string;
+    subjectName: string;
+    shows: string;
+  }> = [
+    {
+      kind: DCC_KIND,
+      subject: dccSubject,
+      digest: DCC_V1_TEMPLATE_DIGEST,
+      template: 'untp-dcc-v1.html',
+      subjectName: 'Recycled wool declaration',
+      shows: 'Example Wool Scheme',
+    },
+    {
+      kind: DIA_KIND,
+      subject: diaSubject,
+      digest: DIA_V1_TEMPLATE_DIGEST,
+      template: 'untp-dia-v1.html',
+      subjectName: 'Example Wool Mill Pty Ltd',
+      shows: '12345678901',
+    },
+    {
+      kind: DTE_KIND,
+      subject: dteSubject,
+      digest: DTE_V1_TEMPLATE_DIGEST,
+      template: 'untp-dte-v1.html',
+      subjectName: 'Spinning batch 1',
+      shows: 'Example Wool Mill',
+    },
+  ];
+
+  for (const c of cases) {
+    it(`issues a ${c.kind.key.toUpperCase()}, signed as one, that meets the schema and verifies`, async () => {
+      const { prisma, rows } = makePrismaStub();
+      const riClient = client();
+      const sign = vi.spyOn(riClient, 'issueCredential');
+      const result = await issueCredential({
+        prisma, riClient, user, appPublicUrl: APP_URL, config,
+        kind: c.kind, credentialName: `My ${c.kind.title}`, subject: c.subject(),
+      });
+
+      expect(sign.mock.calls[0]![0]).toMatchObject({ credentialType: c.kind.credentialType, version: '0.7.0' });
+      expect(result.libraryRecord.credential.credentialType).toBe(c.kind.credentialType);
+      expect(result.payload.type).toEqual([c.kind.credentialType, 'VerifiableCredential']);
+      expect(validateCredential(c.kind, result.payload)).toEqual({ valid: true, errors: null });
+      expect(result.payload.id).toMatch(new RegExp(`^http://localhost:3000/credentials/${c.kind.key}/[0-9a-f-]{36}$`));
+      expect(result.payload.renderMethod).toEqual([renderMethodFor(c.kind, APP_URL)]);
+      expect(rows).toHaveLength(1);
+      expect(result.issuedCredential).toMatchObject({
+        kind: c.kind.key,
+        credentialType: c.kind.credentialType,
+        untpVersion: '0.7.0',
+        subjectName: c.subjectName,
+        credentialId: result.credentialId,
+      });
+
+      const verified = await loadAndVerifyCredential(prisma, c.kind.key, result.issuedCredential.id, APP_URL, riClient);
+      expect(verified?.trust).toEqual({ status: 'verified', label: 'Signature verified' });
+      expect(verified?.kind).toBe(c.kind);
+      expect(verified?.renderMethod.digestMultibase).toBe(c.digest);
+      // Only found as its own kind.
+      expect(await loadAndVerifyCredential(prisma, 'dpp', result.issuedCredential.id, APP_URL, riClient)).toBeNull();
+    });
+
+    it(`refuses a ${c.kind.key.toUpperCase()} the schema turns down, before signing or storing`, async () => {
+      const { prisma, rows } = makePrismaStub();
+      const riClient = client();
+      const sign = vi.spyOn(riClient, 'issueCredential');
+      const subject = c.subject();
+      delete (Array.isArray(subject) ? subject[0]! : subject).id;
+      const err = await issueCredential({
+        prisma, riClient, user, appPublicUrl: APP_URL, config,
+        kind: c.kind, credentialName: 'Broken', subject,
+      }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(CredentialSchemaError);
+      expect((err as Error).message).toContain(`not a valid ${c.kind.credentialType} 0.7.0`);
+      expect((err as Error).message).toContain("must have required property 'id'");
+      expect(sign).not.toHaveBeenCalled();
+      expect(rows).toHaveLength(0);
+    });
+
+    it(`pins the ${c.kind.key.toUpperCase()} template digest and fills it from the signed credential`, () => {
+      const { bytes, digest } = templateDigest(c.template);
+      expect(digest).toBe(c.digest);
+      const html = Handlebars.compile(bytes.toString('utf8'))({
+        name: `My ${c.kind.title}`,
+        issuer: { name: 'Alice' },
+        validFrom: '2026-12-18T10:00:00.000Z',
+        credentialSubject: c.subject(),
+      });
+      expect(html).toContain(c.shows);
+    });
+  }
+
+  it('signs a DCC only as the member\'s own declaration', async () => {
+    const { prisma, rows } = makePrismaStub();
+    const riClient = client();
+    const sign = vi.spyOn(riClient, 'issueCredential');
+    // Schema-valid, but a certificate from an independent assessor: not for a member's own DID.
+    const err = await issueCredential({
+      prisma, riClient, user, appPublicUrl: APP_URL, config,
+      kind: DCC_KIND,
+      credentialName: 'Wool certificate',
+      subject: { ...dccSubject(), attestationType: 'certification', assessorLevel: '3rdParty' },
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CredentialRuleError);
+    expect((err as CredentialRuleError).problems).toHaveLength(2);
+    expect((err as Error).message).toContain('attestationType must be "declaration"');
+    expect((err as Error).message).toContain('assessorLevel must be "self"');
+    expect(sign).not.toHaveBeenCalled();
+    expect(rows).toHaveLength(0);
+  });
+});
+
 describe('credential kinds', () => {
-  it('knows dfr and dpp, and nothing by accident', () => {
+  it('knows dfr, dpp, dcc, dia and dte, and nothing by accident', () => {
     expect(credentialKind('dpp')).toBe(DPP_KIND);
     expect(credentialKind('dfr')).toBe(DFR_KIND);
+    expect(credentialKind('dcc')).toBe(DCC_KIND);
+    expect(credentialKind('dia')).toBe(DIA_KIND);
     expect(credentialKind('toString')).toBeNull();
-    expect(credentialKind('dcc')).toBeNull();
+    expect(credentialKind('dte')).toBe(DTE_KIND);
+    expect(credentialKind('dcr')).toBeNull();
   });
 
   it('gives the DFR the render method it has today', () => {
