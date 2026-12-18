@@ -150,6 +150,7 @@ It lists what it will remove: the parts that run, your data (signed records, you
 What stays afterwards:
 - **The kit's folder,** with `MY-PASSWORDS.txt`. Put it in the Trash if you don't need it any more.
 - **Docker's build cache,** several GB. If Docker had no images and no build cache before you set up this kit, it offers to clear those too, with its own `yes`. Answer no if you built or downloaded anything else in Docker since then. Otherwise it leaves them and tells you, because it can't tell this kit's share apart. You can clear them yourself later with `docker builder prune --all`, then `docker image prune --all`.
+- **Docker itself,** and anything else the setup installed for you on Linux (with Docker's package source and your place in the `docker` group). Other programs may use Docker, so it stays. WHAT-THE-SCRIPT-DOES.md, "How to undo it", has the commands to remove it.
 
 ## What this can't do yet
 

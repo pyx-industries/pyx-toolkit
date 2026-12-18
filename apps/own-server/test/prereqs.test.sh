@@ -101,6 +101,15 @@ p=$(lib fedora "$all" 'prereq_plan dnf docker compose')
 contains "dnf plan uses Fedora's Docker" "$p" 'dnf install -y moby-engine docker-compose'
 p=$(lib arch "$all" 'prereq_plan pacman openssl docker compose')
 contains 'pacman plan' "$p" 'pacman -Sy --needed --noconfirm openssl docker docker-compose'
+# Docker there already, only Compose old or missing: just the plugin, the system's Docker packages left alone.
+p=$(lib ubuntu "$all" 'prereq_plan apt compose')
+contains 'apt plan for Compose alone adds the plugin only' "$p" 'apt-get install -y docker-compose-plugin'
+lacks 'apt plan for Compose alone keeps the system Docker engine' "$p" 'docker-ce'
+lacks 'apt plan for Compose alone leaves the Docker service alone' "$p" 'systemctl'
+p=$(lib fedora "$all" 'prereq_plan dnf compose')
+check 'dnf plan for Compose alone' "$p" 'dnf install -y docker-compose'
+p=$(lib arch "$all" 'prereq_plan pacman compose')
+check 'pacman plan for Compose alone' "$p" 'pacman -Sy --needed --noconfirm docker-compose'
 check 'no plan for an unknown Linux' "$(lib alpine "$all" 'prereq_plan unknown git')" ''
 
 # --- running a plan: a dry run shows and runs nothing
@@ -128,6 +137,15 @@ out=$(cd "$kit" && PATH=$nogit PYX_OS_RELEASE=$work/ubuntu PYX_DRY_RUN=1 bash se
 rc=$?
 check 'setup --install-prereqs yes in a dry run ends cleanly' "$rc" 0
 contains 'and shows the numbered commands' "$out" '[2] DEBIAN_FRONTEND=noninteractive apt-get install -y git'
+# A dry run on a computer that has everything stops before any question and never starts the server.
+printf '#!/bin/sh\necho STARTED >>"%s/start-calls"\n' "$work" >"$work/start-standin.sh"
+rm -f "$work/start-calls"
+out=$(cd "$kit" && PATH=$all PYX_OS_RELEASE=$work/ubuntu PYX_DRY_RUN=1 PYX_START_SH=$work/start-standin.sh bash setup.sh --yes 2>&1)
+rc=$?
+check 'a dry run with nothing missing ends cleanly' "$rc" 0
+contains 'and says nothing was changed' "$out" 'nothing is missing, and nothing was changed'
+if [ ! -f "$work/start-calls" ]; then ok 'and never starts the server'; else bad 'and never starts the server'; fi
+if [ ! -f "$kit/.setup-answers" ]; then ok 'and writes no answers'; else bad 'and writes no answers'; fi
 out=$(cd "$kit" && PATH=$nogit PYX_OS_RELEASE=$work/alpine bash setup.sh --yes --install-prereqs yes 2>&1)
 rc=$?
 check 'on an unknown Linux it stops' "$rc" 1

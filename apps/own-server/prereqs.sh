@@ -62,12 +62,13 @@ prereq_missing() {
 # The commands that install what's missing, one a line, each to be run as root. Nothing for a family it doesn't know.
 # prereq_plan FAMILY NAME...
 prereq_plan() {
-	local family=$1 tools='' docker=no t repo
+	local family=$1 tools='' docker=no engine=no t repo
 	shift
 	for t in "$@"; do
 		case $t in
 		git | curl | openssl) tools="$tools $t" ;;
-		docker | compose) docker=yes ;;
+		docker) docker=yes engine=yes ;;
+		compose) docker=yes ;;
 		esac
 	done
 	case $family in
@@ -85,21 +86,29 @@ prereq_plan() {
 			echo 'chmod a+r /etc/apt/keyrings/docker.asc'
 			echo "echo \"deb [arch=\$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$repo \$(. /etc/os-release && echo \"\${UBUNTU_CODENAME:-\$VERSION_CODENAME}\") stable\" > /etc/apt/sources.list.d/docker.list"
 			echo 'apt-get update'
-			echo 'DEBIAN_FRONTEND=noninteractive apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin'
+			if [ $engine = yes ]; then
+				echo 'DEBIAN_FRONTEND=noninteractive apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin'
+			else
+				# Docker is there already, only Compose is missing or old: add just the plugin, so the
+				# system's own Docker packages (docker.io, containerd, runc) are left as they are.
+				echo 'DEBIAN_FRONTEND=noninteractive apt-get install -y docker-compose-plugin'
+			fi
 		elif [ -n "$tools" ]; then
 			echo 'apt-get update'
 			echo "DEBIAN_FRONTEND=noninteractive apt-get install -y$tools"
 		fi ;;
 	dnf)
 		# Fedora's own packages: moby-engine is Docker's engine, docker-compose is Compose 2.
-		[ $docker = no ] || tools="$tools moby-engine docker-compose"
+		[ $engine = no ] || tools="$tools moby-engine"
+		[ $docker = no ] || tools="$tools docker-compose"
 		[ -z "$tools" ] || echo "dnf install -y$tools" ;;
 	pacman)
-		[ $docker = no ] || tools="$tools docker docker-compose"
+		[ $engine = no ] || tools="$tools docker"
+		[ $docker = no ] || tools="$tools docker-compose"
 		[ -z "$tools" ] || echo "pacman -Sy --needed --noconfirm$tools" ;;
 	*) return 0 ;;
 	esac
-	if [ $docker = yes ]; then
+	if [ $engine = yes ]; then
 		# Start Docker now and at every boot. Skipped where there's no systemd (a container, WSL without it).
 		echo 'if [ -d /run/systemd/system ]; then systemctl enable --now docker; fi'
 		# So docker runs without sudo. It counts from the next sign-in.

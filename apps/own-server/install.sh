@@ -34,7 +34,7 @@ pyx_install() {
   # Linux without git: offer to install it with the system's package manager, after showing the command.
   if [ $linux = yes ] && [ "$missing" = " git" ]; then
     case " $(sed -n 's/^ID=//p;s/^ID_LIKE=//p' /etc/os-release 2>/dev/null | tr -d '"' | tr '\n' ' ') " in
-      *" debian "* | *" ubuntu "*) cmd="apt-get update && apt-get install -y git" ;;
+      *" debian "* | *" ubuntu "*) cmd="apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git" ;;
       *" fedora "*) cmd="dnf install -y git" ;;
       *" arch "*) cmd="pacman -Sy --needed --noconfirm git" ;;
     esac

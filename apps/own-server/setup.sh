@@ -7,7 +7,8 @@
 #   bash setup.sh --yes --org NAME --username NAME --demo-data N --community-test no [--install-prereqs yes]
 #   The owner password comes from PYX_OWNER_PASSWORD, or a random one is made.
 #   --install-prereqs yes lets it install what's missing on Linux (git, curl, openssl, Docker, Compose) with sudo;
-#   without it, --yes stops and lists what it would install. PYX_DRY_RUN=1 only shows those commands.
+#   without it, --yes stops and lists what it would install. PYX_DRY_RUN=1 only shows those commands, and stops before the setup questions
+#   even when nothing is missing.
 set -u
 cd "$(dirname "$0")" || exit 1
 
@@ -190,6 +191,11 @@ if [ -n "$missing" ]; then
 	missing=${missing% }
 	[ -z "$missing" ] || stop_with "$missing still missing after installing." 'The output above says why.'
 	say '  OK  installed what was missing'
+fi
+if [ "${PYX_DRY_RUN:-0}" = 1 ]; then
+	say ''
+	say 'PYX_DRY_RUN=1: nothing is missing, and nothing was changed. Stopping here.'
+	exit 0
 fi
 say '  OK  Docker is installed'
 case $(prereq_docker_problem) in
