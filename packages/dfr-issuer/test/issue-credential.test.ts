@@ -518,10 +518,33 @@ describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () =
       [
         {
           conformityAssessment: [
-            { ...assessment, assessedOrganisation: { type: ['Party'], id: 'did:web:competitor.example.com', name: 'Competitor Pty Ltd' } },
+            { ...assessment, assessedOrganisation: { type: ['Party'], id: 'did:web:competitor.example.com', name: 'Alice' } },
           ],
         },
         'conformityAssessment/0/assessedOrganisation/id',
+      ],
+      [
+        {
+          conformityAssessment: [
+            { ...assessment, assessedOrganisation: { type: ['Party'], id: 'did:web:community.pyx.io:users:alice', name: 'Competitor Pty Ltd' } },
+          ],
+        },
+        'conformityAssessment/0/assessedOrganisation/name',
+      ],
+      [
+        {
+          conformityAssessment: [
+            {
+              ...assessment,
+              assessedOrganisation: { type: ['Party'], id: 'did:web:community.pyx.io:users:alice', name: 'Alice', registeredId: '49004028077' },
+            },
+          ],
+        },
+        'conformityAssessment/0/assessedOrganisation/registeredId',
+      ],
+      [
+        { issuedToParty: { ...dccSubject().issuedToParty, description: 'Trading as Example Mining Group Limited, ABN 49 004 028 077' } },
+        'issuedToParty/description',
       ],
       [
         {
@@ -573,6 +596,7 @@ describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () =
     expect(err).toBeInstanceOf(CredentialRuleError);
     expect((err as CredentialRuleError).problems).toEqual([
       "/credentialSubject/conformityAssessment/0/assessedOrganisation/id must be the issuer's own DID: a member can only declare their own organisation's conformity",
+      "/credentialSubject/conformityAssessment/0/assessedOrganisation/name must be the issuer's own name: a member can only declare their own organisation's conformity",
     ]);
     expect(sign).not.toHaveBeenCalled();
     expect(rows).toHaveLength(0);

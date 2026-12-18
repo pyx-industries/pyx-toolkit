@@ -110,10 +110,11 @@ export const DCC_V1_TEMPLATE_DIGEST = 'zQmTtMYXgwMjXw2pGZcPn22jHoXSysayqsxDLDYWo
  * claim anyone's backing: `assessmentLevel` is `no-endorsement`, and it has no
  * `authorisation`, `conformityCertificate`, `trustmark` or assessor's
  * confirmation (`idVerifiedByCAB`). It's issued to the member themselves:
- * `issuedToParty` has the issuer's DID and the issuer's name, and no
- * registration number or scheme of its own, since nothing here can check one.
- * An organisation it assesses (`assessedOrganisation`) has to be the member
- * too, so a member can't declare that someone else does or doesn't conform.
+ * `issuedToParty` has the issuer's DID and the issuer's name and nothing else
+ * (no registration number, scheme or description), since nothing here can
+ * check those. An organisation it assesses (`assessedOrganisation`) has to be
+ * the member in the same way, so a member can't declare that someone else
+ * does or doesn't conform.
  * The issuer's DID and name are the ones the server put into the payload
  * (`issueCredential` builds `issuer` from the member), never ones the caller
  * sent. These are at least the limits of the self-declaration form in
@@ -156,26 +157,47 @@ export function dccSelfDeclarationRules(payload: Record<string, unknown>): strin
     }
   });
   const issuer = (payload.issuer ?? {}) as { id?: unknown; name?: unknown };
-  const to = (subject.issuedToParty ?? {}) as Record<string, unknown>;
-  if (issuer.id === undefined || to.id !== issuer.id) {
-    problems.push(`/credentialSubject/issuedToParty/id must be the issuer's own DID: a member can only declare for themselves`);
-  }
-  if (issuer.name === undefined || to.name !== issuer.name) {
-    problems.push(`/credentialSubject/issuedToParty/name must be the issuer's own name: a member can only declare for themselves`);
-  }
-  for (const key of ['registeredId', 'idScheme'] as const) {
-    if (to[key] !== undefined) {
-      problems.push(`/credentialSubject/issuedToParty/${key} must be left out: nothing here can check a registration, so it can't be claimed`);
-    }
-  }
+  problems.push(
+    ...memberPartyProblems('/credentialSubject/issuedToParty', subject.issuedToParty ?? {}, issuer, 'a member can only declare for themselves'),
+  );
   assessments.forEach((assessment, i) => {
-    const org = (assessment as Record<string, unknown> | null)?.assessedOrganisation as { id?: unknown } | undefined;
-    if (org !== undefined && (issuer.id === undefined || org?.id !== issuer.id)) {
-      problems.push(
-        `/credentialSubject/conformityAssessment/${i}/assessedOrganisation/id must be the issuer's own DID: a member can only declare their own organisation's conformity`,
-      );
-    }
+    const org = (assessment as Record<string, unknown> | null)?.assessedOrganisation;
+    if (org === undefined) return;
+    problems.push(
+      ...memberPartyProblems(
+        `/credentialSubject/conformityAssessment/${i}/assessedOrganisation`,
+        org,
+        issuer,
+        "a member can only declare their own organisation's conformity",
+      ),
+    );
   });
+  return problems;
+}
+
+/**
+ * Problems with a party in a member's DCC that has to be the member: it is the
+ * issuer by DID and by name, and says nothing else about itself (no
+ * registration number, scheme, description or other fields), because nothing
+ * here can check those and they'd show on the credential as the member's.
+ */
+function memberPartyProblems(
+  at: string,
+  party: unknown,
+  issuer: { id?: unknown; name?: unknown },
+  why: string,
+): string[] {
+  const p = (party ?? {}) as Record<string, unknown>;
+  const problems: string[] = [];
+  if (issuer.id === undefined || p.id !== issuer.id) problems.push(`${at}/id must be the issuer's own DID: ${why}`);
+  if (issuer.name === undefined || p.name !== issuer.name) problems.push(`${at}/name must be the issuer's own name: ${why}`);
+  if (typeof party === 'object' && party !== null && !Array.isArray(party)) {
+    for (const key of Object.keys(p)) {
+      if (!['type', 'id', 'name'].includes(key)) {
+        problems.push(`${at}/${key} must be left out: nothing here can check it, and it would show as the member's own`);
+      }
+    }
+  }
   return problems;
 }
 
