@@ -24,6 +24,6 @@ describe('the DIA on the shared form', () => {
     expect(missing).toEqual([]);
     expect(render(DIA, credentialFor(DIA, filled)).main).toContain('Example Farm Co');
   });
-  // A DIA is short: every field it has, filled in, is 15 values.
+  // A DIA is short: every field it has, filled in, comes to 14 values.
   checkType(DIA, /^$/, 12);
 });

@@ -173,9 +173,9 @@ The reader understands what the UNTP schemas here use: objects, lists, text, num
 
 ## A DCC as a self-declaration
 
-UNTP lets an organisation issue a conformity credential about itself, a "first-party declaration". `DCC_SELF_DECLARATION` is the DCC set up for that and nothing else. The form doesn't ask what kind of credential it is, who assessed it or who backs the assessor. It fills in `attestationType: declaration`, `assessorLevel: self` and `assessmentLevel: no-endorsement`, and `check` refuses any other value there, so a self-claim can't be passed off as a certificate or a third party's report. (`self` is the 0.7.0 code for what the UNTP 1.0 pages call `first-party`.)
+UNTP lets an organisation issue a conformity credential about itself, a "first-party declaration". `DCC_SELF_DECLARATION` is the DCC set up for that and nothing else. The form doesn't ask what kind of credential it is, who assessed it or who backs the assessor. It fills in `attestationType: declaration`, `assessorLevel: self` and `assessmentLevel: no-endorsement`, and `check` refuses any other value there. It also has no place for what only an outside party can stand behind: who authorised the assessor (`authorisation`), a printable certificate, a trust mark, or the assessor confirming which product or facility it was (`idVerifiedByCAB`). The form doesn't offer them and `check` refuses them, so a self-claim can't be passed off as a certificate or a third party's report. (`self` is the 0.7.0 code for what the UNTP 1.0 pages call `first-party`.)
 
-It has to be issued to the issuer itself. `check` can't see that, because it compares two parts of the credential, so run `selfDeclarationProblems` as well:
+It has to be issued to the issuer itself, under the same ID and name. `check` can't see that, because it compares two parts of the credential, so run `selfDeclarationProblems` as well:
 
 ```ts
 import { check } from '@pyx-industries/credential-form';

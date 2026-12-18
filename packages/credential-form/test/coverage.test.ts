@@ -1,7 +1,7 @@
 /** What every type has to have: each field UNTP requires is asked for or filled in, and a display template. */
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildCredential, readSchema, type Field } from '../src/index.js';
+import { buildCredential, check, readSchema, type Field } from '../src/index.js';
 import { DCC_SELF_DECLARATION, DRAFT_TYPES, TYPES, type CredentialType } from '../src/types/index.js';
 import { everyField } from './helpers.js';
 
@@ -28,7 +28,9 @@ describe.each([...Object.entries(TYPES), ...Object.entries(DRAFT_TYPES), ['dcc s
   });
   it('fills in every top-level part UNTP requires', () => {
     const credential = buildCredential({ schema: type.schema, id: 'urn:uuid:x', name: 'Test', issuer: { id: 'did:web:example.com', name: 'Example' }, subject: {} });
-    for (const part of type.schema.required ?? []) expect(credential, part).toHaveProperty([part]);
+    for (const part of type.schema.required ?? []) expect(credential[part], part).toBeDefined();
+    // and what it fills in is what the schema allows: only the subject, which is empty here, is wrong
+    expect(Object.keys(check(type.schema, credential)).filter((at) => !at.startsWith('credentialSubject'))).toEqual([]);
   });
   it('has a display template', () => expect(existsSync(new URL(`../assets/render-templates/${type.templateFile}`, import.meta.url))).toBe(true));
 });
