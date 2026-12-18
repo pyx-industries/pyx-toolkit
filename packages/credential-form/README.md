@@ -10,9 +10,9 @@ In Pyx Community (the `pyx-community-ta-dash` app), a member fills in this form 
 
 The browser's check is for the person typing. The rules that hold are on the server, in `@pyx-industries/dfr-issuer`'s credential kinds:
 
-- **DCC:** only as the member's own declaration. `DCC_SELF_DECLARATION` and `selfDeclarationProblems` here, and the issuer's DCC kind refuses anything else with `CredentialRuleError`.
+- **DCC:** only as the member's own declaration. `DCC_SELF_DECLARATION` here (and `selfDeclarationProblems`, once it's exported: see [A DCC as a self-declaration](#a-dcc-as-a-self-declaration)), and the issuer's DCC kind refuses anything else with `CredentialRuleError`.
 - **DCR:** only the member's own record. Nothing here checks that: `check` passes a schema-valid DCR about any company. The issuer's DCR kind refuses a record whose `credentialSubject.id` isn't the issuer's DID, and the four fields only a register can state.
-- **DIA:** it's in `TYPES`, because the form itself is harmless, but UNTP has a register issue it after checking who controls the DID. The issuer signs one when asked and checks nothing about that, so leave it out of what members can pick. In ta-dash's draft for the other types (#74), a type is off until the `CREDENTIAL_TYPES` setting lists it.
+- **DIA:** it's in `TYPES`, because the form itself is harmless, but UNTP has a register issue it after checking who controls the DID. The issuer signs one when asked and checks nothing about that, so leave it out of what members can pick. Pyx Community keeps each type off until its `CREDENTIAL_TYPES` setting lists it, and the DIA needs a second setting on top of that.
 
 ## See it running
 
@@ -186,6 +186,8 @@ The reader understands what the UNTP schemas here use: objects, lists, text, num
 UNTP lets an organisation issue a conformity credential about itself, a "first-party declaration". `DCC_SELF_DECLARATION` is the DCC set up for that and nothing else. The form doesn't ask what kind of credential it is, who assessed it or who backs the assessor. It fills in `attestationType: declaration`, `assessorLevel: self` and `assessmentLevel: no-endorsement`, and `check` refuses any other value there. It also has no place for what only an outside party can stand behind: who authorised the assessor (`authorisation`), a printable certificate, a trust mark, or the assessor confirming which product or facility it was (`idVerifiedByCAB`). The form doesn't offer them and `check` refuses them, so a self-claim can't be passed off as a certificate or a third party's report. To make that hold, the subject and the assessed product and facility don't take fields of your own either, as they would on a plain DCC. (`self` is the 0.7.0 code for what the UNTP 1.0 pages call `first-party`.)
 
 It has to be issued to the issuer itself, under the same ID and name. `check` can't see that, because it compares two parts of the credential, so run `selfDeclarationProblems` as well:
+
+**Not exported yet.** `selfDeclarationProblems` is in [`src/types/dcc.ts`](./src/types/dcc.ts), but `@pyx-industries/credential-form/types` doesn't export it at this version, so the import below fails until it does. In the meantime the issuer's DCC kind makes the ID check on the server (`issuedToParty.id` has to be the issuer's DID); the name check has no stand-in.
 
 ```ts
 import { check } from '@pyx-industries/credential-form';
