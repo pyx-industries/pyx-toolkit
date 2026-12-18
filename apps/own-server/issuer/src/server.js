@@ -227,7 +227,7 @@ export function createApp(config, { store, login, ri, log = console.log }) {
       const one = /^\/records\/([^/]+)(\/(result|check|download))?$/.exec(path);
       if (one && ID.test(one[1])) {
         const [, id, , what] = one;
-        if (get && !what) { const body = await recordPage(who, id, url.searchParams.get('done')); return page('Record', body, { refresh: String(body).includes('data-poll=') }); }
+        if (get && !what) { const body = await recordPage(who, id, url.searchParams.get('done')); return page('Record', body, { refresh: String(body).includes('data-every=') ? 10 : String(body).includes('data-poll=') ? 3 : 0 }); }
         if (get && what === 'result') { const r = await ri.record(id); return send(200, String(pages.result({ id, outcome: outcome(r) }))); }
         if (!get && what === 'check') { await ri.startCheck(id); return go(`/records/${id}`); }
         if (get && what === 'download') {

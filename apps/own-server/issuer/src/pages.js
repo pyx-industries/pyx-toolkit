@@ -16,7 +16,7 @@ const isLink = (t) => /^https?:\/\//.test(t);
 export function layout({ title, who, here, body, refresh }) {
   const tab = (path, name) => html`<a href="${path}"${here === path ? html` aria-current="page"` : ''}>${name}</a>`;
   return `<!doctype html>\n${html`<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} - Your own issuer</title>
-<link rel="stylesheet" href="/style.css"><link rel="icon" href="/icon.svg" type="image/svg+xml"><script src="/app.js" defer></script>${refresh ? html`<noscript><meta http-equiv="refresh" content="3"></noscript>` : ''}</head>
+<link rel="stylesheet" href="/style.css"><link rel="icon" href="/icon.svg" type="image/svg+xml"><script src="/app.js" defer></script>${refresh ? html`<noscript><meta http-equiv="refresh" content="${refresh}"></noscript>` : ''}</head>
 <body><a class="skip" href="#main">Skip to the page</a>
 <header><div class="wide"><span class="brand">Your own issuer</span>
 ${who?.allowed ? html`<nav aria-label="Pages">${tab('/library', 'Library')}${tab('/issue', 'Issue a record')}${tab('/bring', 'Bring over a record')}${tab('/did', 'Your DID')}</nav>` : ''}
@@ -102,7 +102,7 @@ const EXPLAIN = {
   noresult: "The check couldn't be finished, so this says nothing about the record, good or bad. Try again.",
   none: 'This record is signed, but nobody has checked it since. Press "Check again" to do it now.',
   busy: 'Your own RI is checking this record. That takes a few seconds, and this page shows the result by itself.',
-  slow: 'Your own RI is still checking this record. Usually a page the check needs, such as the DID page, is answering slowly, and the RI tries again by itself, sometimes for several minutes. This page shows the result by itself.',
+  slow: 'Your own RI is still checking this record. Usually a page the check needs, such as the DID page, is answering slowly, and the RI tries again by itself, sometimes for half an hour or more. This page shows the result by itself.',
 };
 const checked = (o) => html`<div class="check ${o.kind}"><p class="verdict">${o.label}</p><p>${EXPLAIN[o.kind]}</p>${o.why ? html`<p class="quiet">What the RI said: ${o.why}</p>` : ''}${o.note ? html`<p class="quiet">${o.note}</p>` : ''}
 ${o.checks.length ? html`<ul class="points">${o.checks.map((c) => html`<li><span class="result ${KIND[c.result]}">${WORDS[c.result]}</span> ${c.what}</li>`)}</ul>` : ''}${o.at ? html`<p class="quiet">Checked by your RI on ${moment(o.at)}</p>` : ''}</div>`;
