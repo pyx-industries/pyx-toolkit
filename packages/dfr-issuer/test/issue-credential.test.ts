@@ -553,6 +553,62 @@ describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () =
     expect((dpp.issuer as { type: unknown }).type).toEqual(['CredentialIssuer']);
   });
 
+  it('signs a DCR only about the member, with nothing only a register can say', async () => {
+    const someoneElse = {
+      type: ['Party'],
+      id: 'https://register.example.com/ABN/View?abn=49004028077',
+      name: 'Example Mining Group Limited',
+      registeredId: '49004028077',
+      idScheme: { type: ['IdentifierScheme'], id: 'https://register.example.com', name: 'Example business register' },
+      registrationCountry: { countryCode: 'AU', countryName: 'Australia' },
+    };
+    const party = { type: ['Party'], id: 'did:web:example.com:parent', name: 'Parent Co' };
+    // One thing wrong at a time, each refused for that reason alone.
+    const oneWrong: Array<[Record<string, unknown>, string]> = [
+      [someoneElse, '/credentialSubject/id'],
+      [{ ...dcrSubject(), recognitionScope: [{ type: ['RecognitionScope'], id: 'https://register.example.com/types/listed', name: 'Listed company' }] }, 'recognitionScope'],
+      [{ ...dcrSubject(), immediateParent: party }, 'immediateParent'],
+      [{ ...dcrSubject(), ultimateParent: party }, 'ultimateParent'],
+      [{ ...dcrSubject(), subsidiaryRecords: [party] }, 'subsidiaryRecords'],
+    ];
+    for (const [subject, field] of oneWrong) {
+      // Each example meets the draft schema, so it's the rule that refuses it.
+      const built = buildCredentialPayload({
+        kind: DCR_KIND, credentialId: '00000000-0000-4000-8000-000000000000',
+        issuerDid: 'did:web:community.pyx.io:users:alice', issuerName: 'Alice', appPublicUrl: APP_URL,
+        credentialName: 'Who we are', subject,
+      });
+      expect(validateCredential(DCR_KIND, built), field).toEqual({ valid: true, errors: null });
+      const { prisma, rows } = makePrismaStub();
+      const riClient = client();
+      const sign = vi.spyOn(riClient, 'issueCredential');
+      const err = await issueCredential({
+        prisma, riClient, user, appPublicUrl: APP_URL, config,
+        kind: DCR_KIND, credentialName: 'Who we are', subject,
+      }).catch((e: unknown) => e);
+      expect(err, field).toBeInstanceOf(CredentialRuleError);
+      expect((err as CredentialRuleError).problems, field).toHaveLength(1);
+      expect((err as CredentialRuleError).problems[0], field).toContain(field);
+      expect(sign, field).not.toHaveBeenCalled();
+      expect(rows, field).toHaveLength(0);
+    }
+  });
+
+  it('checks a DCR against the DID the server signs with, not one the caller names', () => {
+    // The rule reads `issuer` from the payload issueCredential built; a subject naming some DID
+    // passes only when that DID is the issuer's.
+    const payload = (issuerId: string) => ({ issuer: { id: issuerId }, credentialSubject: dcrSubject() });
+    expect(DCR_KIND.rules!(payload('did:web:community.pyx.io:users:alice'))).toEqual([]);
+    expect(DCR_KIND.rules!(payload('did:web:community.pyx.io:users:bob'))).toHaveLength(1);
+    expect(DCR_KIND.rules!({ credentialSubject: dcrSubject() })).toHaveLength(1);
+  });
+
+  it('pins the DCR draft schema file', () => {
+    // artefacts/schema/v0.8.0/dcr/DigitalCorporateRecord.json, the same bytes as credential-form's copy in #51.
+    const file = readFileSync(fileURLToPath(new URL('../src/schema/untp-dcr-0.8.0-draft.json', import.meta.url)));
+    expect(createHash('sha256').update(file).digest('hex')).toBe('976bc9cf0f9f9e76934d9039800bf457ee69613141b4e24c95685ceada886b36');
+  });
+
   it('refuses a DTE with no events, which the schema would allow', async () => {
     const { prisma, rows } = makePrismaStub();
     const riClient = client();

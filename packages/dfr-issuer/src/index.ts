@@ -78,6 +78,7 @@ export {
   DCR_KIND,
   DCR_V1_TEMPLATE_URL_PATH,
   DCR_V1_TEMPLATE_DIGEST,
+  dcrOwnRecordRules,
   credentialKind,
   renderMethodFor,
   validateCredential,

@@ -238,6 +238,31 @@ export const DCR_V1_TEMPLATE_DIGEST = 'zQmWmkhfYRdtFCwu9zL4hiwnwVXLrv58tHvepECqE
  * and calls "a working draft pending working group review". A DCR signed now
  * may not match the 1.0 that gets released.
  */
+/**
+ * A member's DCR can only be about the member themselves. A DCR is normally a
+ * register's statement about an organisation, so signed under a member's DID
+ * it must not say anything a register would: the subject is the member
+ * (`credentialSubject.id` is the issuer's DID), and there's no
+ * `recognitionScope`, `immediateParent`, `ultimateParent` or
+ * `subsidiaryRecords`. The issuer's DID is the one the server put into the
+ * payload (`issueCredential` builds `issuer` from the member's own DID), never
+ * one the caller sent.
+ */
+export function dcrOwnRecordRules(payload: Record<string, unknown>): string[] {
+  const subject = (payload.credentialSubject ?? {}) as Record<string, unknown>;
+  const problems: string[] = [];
+  const issuerId = (payload.issuer as { id?: unknown } | undefined)?.id;
+  if (issuerId === undefined || subject.id !== issuerId) {
+    problems.push(`/credentialSubject/id must be the issuer's own DID: a member can only describe themselves`);
+  }
+  for (const key of ['recognitionScope', 'immediateParent', 'ultimateParent', 'subsidiaryRecords']) {
+    if (subject[key] !== undefined) {
+      problems.push(`/credentialSubject/${key} must be left out: only a register can state that`);
+    }
+  }
+  return problems;
+}
+
 export const DCR_KIND: CredentialKind = {
   key: 'dcr',
   credentialType: 'DigitalCorporateRecord',
@@ -248,6 +273,7 @@ export const DCR_KIND: CredentialKind = {
   templatePath: DCR_V1_TEMPLATE_URL_PATH,
   templateDigest: DCR_V1_TEMPLATE_DIGEST,
   templateName: 'Pyx DCR v1 (draft)',
+  rules: dcrOwnRecordRules,
 };
 
 /** Every kind this package knows, by key. */
