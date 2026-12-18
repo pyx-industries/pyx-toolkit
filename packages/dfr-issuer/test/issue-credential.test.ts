@@ -20,19 +20,25 @@ import {
   DFR_KIND,
   DPP_KIND,
   DPP_V1_TEMPLATE_DIGEST,
+  DPP_V1_TEMPLATE_URL_PATH,
+  DPP_V2_TEMPLATE_DIGEST,
   DCC_KIND,
   DCC_V1_TEMPLATE_DIGEST,
+  DCC_V2_TEMPLATE_DIGEST,
   DIA_KIND,
   DIA_V1_TEMPLATE_DIGEST,
   DTE_KIND,
   DTE_V1_TEMPLATE_DIGEST,
+  DTE_V2_TEMPLATE_DIGEST,
   DCR_KIND,
   DCR_V1_TEMPLATE_DIGEST,
   credentialKind,
+  kindTemplates,
   renderMethodFor,
   validateCredential,
   type CredentialKind,
 } from '../src/credential-kinds.js';
+import { buildDfrPayload } from '../src/build-dfr-payload.js';
 import { buildDfrRenderMethod } from '../src/render-template.js';
 
 /** Postgres keeps JSON with its keys in another order, so saved JSON comes back like that here too. */
@@ -162,7 +168,7 @@ describe('issueCredential: a DPP through the generic path', () => {
     expect(verified?.trust).toEqual({ status: 'verified', label: 'Signature verified' });
     expect(verified?.kind).toBe(DPP_KIND);
     expect((verified?.claims?.credentialSubject as { name: string }).name).toBe('Merino wool yarn');
-    expect(verified?.renderMethod.digestMultibase).toBe(DPP_V1_TEMPLATE_DIGEST);
+    expect(verified?.renderMethod.digestMultibase).toBe(DPP_V2_TEMPLATE_DIGEST);
 
     // Found by the address signed into it too, and only as a DPP.
     const signedId = String(result.payload.id).split('/').pop()!;
@@ -387,8 +393,8 @@ describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () =
     {
       kind: DCC_KIND,
       subject: dccSubject,
-      digest: DCC_V1_TEMPLATE_DIGEST,
-      template: 'untp-dcc-v1.html',
+      digest: DCC_V2_TEMPLATE_DIGEST,
+      template: 'untp-dcc-v2.html',
       subjectName: 'Recycled wool declaration',
       shows: 'Example Wool Scheme',
     },
@@ -403,8 +409,8 @@ describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () =
     {
       kind: DTE_KIND,
       subject: dteSubject,
-      digest: DTE_V1_TEMPLATE_DIGEST,
-      template: 'untp-dte-v1.html',
+      digest: DTE_V2_TEMPLATE_DIGEST,
+      template: 'untp-dte-v2.html',
       subjectName: 'Spinning batch 1',
       shows: 'Example Wool Mill',
     },
@@ -963,5 +969,122 @@ describe("a member's DCC carries only what its schema lists, all the way down", 
     });
     expect(validateCredential(DCC_KIND, payload)).toEqual({ valid: true, errors: null });
     expect(DCC_KIND.rules!(payload)).toEqual([]);
+  });
+});
+
+/**
+ * The v2 templates (pyx-toolkit #56, 5cefbe4): quantities in short units. New
+ * DPPs, DCCs and DTEs sign with v2; credentials already issued name v1 and keep
+ * working; the DFR signs exactly as before.
+ */
+describe('templates: v2 for new DPPs, DCCs and DTEs, v1 still good, the DFR unchanged', () => {
+  const sha256 = (name: string) => createHash('sha256').update(templateDigest(name).bytes).digest('hex');
+  /** As in @pyx-industries/credential-form at pyx-toolkit #56 (5cefbe4), `assets/render-templates/`. */
+  const V2_FROM_56 = {
+    dpp: '42584f2fc64a45c63baac797172e1f391a338a347315fd0e3ba179dd2d50fcde',
+    dcc: '2038d13f160a145bf9b8aff04e67b813bf0d8f94e6e645572e61dac2fd5a8c67',
+    dte: '051c0772b1bba1a617e381ca4058a05557469aff424fcd042ba0ebed09a08795',
+  };
+  const V1 = { dpp: DPP_V1_TEMPLATE_DIGEST, dcc: DCC_V1_TEMPLATE_DIGEST, dte: DTE_V1_TEMPLATE_DIGEST };
+
+  it.each([DPP_KIND, DCC_KIND, DTE_KIND])('a new $key names its v2 template, with the fingerprint of the file from #56', (kind) => {
+    const key = kind.key as keyof typeof V2_FROM_56;
+    const file = `untp-${key}-v2.html`;
+    expect(sha256(file)).toBe(V2_FROM_56[key]);
+    expect(renderMethodFor(kind, 'https://app.example.com/')).toEqual({
+      type: ['RenderTemplate2024'],
+      name: `Pyx ${key.toUpperCase()} v2`,
+      url: `https://app.example.com/.well-known/render-templates/${file}`,
+      digestMultibase: templateDigest(file).digest,
+      mediaType: 'text/html',
+    });
+  });
+
+  it.each([DPP_KIND, DCC_KIND, DTE_KIND])('the $key still lists its v1 template, unchanged, for credentials already issued', (kind) => {
+    const key = kind.key as keyof typeof V1;
+    const [current, ...earlier] = kindTemplates(kind);
+    expect(current!.path).toBe(`/.well-known/render-templates/untp-${key}-v2.html`);
+    expect(earlier).toEqual([{ path: `/.well-known/render-templates/untp-${key}-v1.html`, digest: V1[key], name: `Pyx ${key.toUpperCase()} v1` }]);
+    expect(templateDigest(`untp-${key}-v1.html`).digest).toBe(V1[key]);
+  });
+
+  it('keeps the DIA and DCR on v1, with nothing earlier', () => {
+    for (const kind of [DIA_KIND, DCR_KIND]) expect(kindTemplates(kind)).toHaveLength(1);
+    expect(DIA_KIND.templateDigest).toBe(DIA_V1_TEMPLATE_DIGEST);
+    expect(DCR_KIND.templateDigest).toBe(DCR_V1_TEMPLATE_DIGEST);
+  });
+
+  it('shows "500 kg" with v2 and "500 KGM" with v1, from the same signed DTE', () => {
+    const subject = dteSubject();
+    (subject[0] as { outputProduct?: unknown }).outputProduct = [
+      { product: { type: ['Product'], id: 'https://example.com/products/yarn', name: 'Yarn', idGranularity: 'batch' }, quantity: { value: 500, unit: 'KGM' } },
+    ];
+    const fill = (file: string) => Handlebars.compile(templateDigest(file).bytes.toString('utf8'))({ name: 'Spun', credentialSubject: subject });
+    expect(fill('untp-dte-v2.html')).toMatch(/500 kg\b/);
+    expect(fill('untp-dte-v1.html')).toMatch(/500 KGM/);
+  });
+
+  describe('a credential issued with v1 before this change', () => {
+    let mock: FastifyInstance;
+    let baseUrl: string;
+    beforeEach(async () => {
+      mock = buildMockRi();
+      baseUrl = await mock.listen({ port: 0, host: '127.0.0.1' });
+    });
+    afterEach(async () => {
+      await mock.close();
+    });
+
+    it('still verifies, and keeps naming its v1 template, which still renders it', async () => {
+      const { prisma } = makePrismaStub();
+      const riClient = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: user.id } });
+      // The DPP as #52 issued it: the same kind, signing with v1.
+      const before: CredentialKind = { ...DPP_KIND, templatePath: DPP_V1_TEMPLATE_URL_PATH, templateDigest: DPP_V1_TEMPLATE_DIGEST, templateName: 'Pyx DPP v1' };
+      const { issuedCredential } = await issueCredential({
+        prisma, riClient, user, appPublicUrl: APP_URL, config, kind: before, credentialName: 'Old passport', subject: dppSubject(),
+      });
+
+      const verified = await loadAndVerifyCredential(prisma, 'dpp', issuedCredential.id, APP_URL, riClient);
+      expect(verified?.kind).toBe(DPP_KIND);
+      expect(verified?.trust).toEqual({ status: 'verified', label: 'Signature verified' });
+      expect(verified?.renderMethod).toMatchObject({ url: `${APP_URL}${DPP_V1_TEMPLATE_URL_PATH}`, digestMultibase: DPP_V1_TEMPLATE_DIGEST });
+      // That v1 file is still here, byte for byte, and still draws the credential.
+      const { bytes, digest } = templateDigest('untp-dpp-v1.html');
+      expect(digest).toBe(verified?.renderMethod.digestMultibase);
+      expect(Handlebars.compile(bytes.toString('utf8'))(verified!.claims)).toContain('Merino wool yarn');
+    });
+  });
+
+  it('signs a DFR exactly as #52 (96a050f) does', () => {
+    // Recorded from #52's own build at 96a050f, before this change.
+    const sha = (value: unknown) => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
+    const payload = buildDfrPayload({
+      issuerDid: 'did:web:app.example.com:users:member1',
+      issuerName: 'Example Wool Mill Pty Ltd',
+      appPublicUrl: 'https://app.example.com',
+      issuedAt: new Date('2026-12-18T00:00:00.000Z'),
+      credentialId: '00000000-0000-4000-8000-000000000001',
+      input: {
+        credentialName: 'Example mill record',
+        facility: {
+          id: 'https://app.example.com/facilities/1',
+          name: 'Example Wool Mill',
+          countryOfOperationCode: 'AU',
+          functions: [{ code: 'C13', name: 'Manufacture of textiles', schemeId: 'https://unstats.un.org/isic', schemeName: 'ISIC' }],
+          address: { streetAddress: '1 Example Road', postalCode: '4000', addressLocality: 'Brisbane', addressRegion: 'QLD', addressCountryCode: 'AU' },
+        },
+        materials: [],
+        externalCredentials: [],
+      } as never,
+    });
+    expect(sha(payload)).toBe('3abfa8997f5572b18978332b75c22dfb9ea4d01fa0a3dcd753ea59b1867cd6b6');
+    expect(JSON.stringify({ ...DFR_KIND, schema: sha(DFR_KIND.schema) })).toBe(
+      '{"key":"dfr","credentialType":"DigitalFacilityRecord","version":"0.7.0","title":"Digital Facility Record","schema":"50757febd63ef00acf5f0ea85b9e8b861da9be1b4ca2ecded9093185adc5028d","templatePath":"/.well-known/render-templates/dfr-v2.html","templateDigest":"zQmTXERWMejJBywpTgnPPqm37HSfdF3Ks5QNj4rk7EfHhVC","templateName":"Pyx DFR v2"}',
+    );
+    expect(JSON.stringify(renderMethodFor(DFR_KIND, 'https://app.example.com'))).toBe(
+      '{"type":["RenderTemplate2024"],"name":"Pyx DFR v2","url":"https://app.example.com/.well-known/render-templates/dfr-v2.html","digestMultibase":"zQmTXERWMejJBywpTgnPPqm37HSfdF3Ks5QNj4rk7EfHhVC","mediaType":"text/html"}',
+    );
+    expect(sha256('dfr-v1.html')).toBe('6c9b88e9c8e4ca191030f2b283a0fd40d18bbbd0d3c5a35f40e347e6d142bc43');
+    expect(sha256('dfr-v2.html')).toBe('4d005cefee10881e3a78c68441aa6eb7ef278f0f3225f8399dcdc58cdb7c8803');
   });
 });

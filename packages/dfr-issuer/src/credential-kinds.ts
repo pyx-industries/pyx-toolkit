@@ -39,6 +39,16 @@ export interface RenderMethod {
   mediaType: 'text/html';
 }
 
+/** A display template a kind signs with, or signed with before. */
+export interface KindTemplate {
+  /** Where it's served, relative to the app's public address. */
+  path: string;
+  /** SHA-256 multihash of the file, base58btc (`z...`). */
+  digest: string;
+  /** Its name in `renderMethod`. */
+  name: string;
+}
+
 export interface CredentialKind {
   /** Short name, as used in addresses: `dfr`, `dpp`. */
   key: string;
@@ -58,6 +68,12 @@ export interface CredentialKind {
   templateDigest: string;
   /** The template's name in `renderMethod`. */
   templateName: string;
+  /**
+   * Templates this kind signed with before, oldest first. Credentials already
+   * issued name one of them and carry its fingerprint, so an app keeps hosting
+   * every one, byte for byte, next to the current template.
+   */
+  earlierTemplates?: readonly KindTemplate[];
   /** What the stored row calls the subject. Default: its `name` (the first one's, for a list). */
   subjectName?: (subject: CredentialSubject) => string | null;
   /**
@@ -84,15 +100,25 @@ export const DPP_V1_TEMPLATE_URL_PATH = '/.well-known/render-templates/untp-dpp-
 /** SHA-256 multihash of untp-dpp-v1.html in base58btc. A test fails, with the new value, if the file changes. */
 export const DPP_V1_TEMPLATE_DIGEST = 'zQmSuMjUZF1Y2smWC7fYFtMH8YRqPqGHiSaBcJ8tEK7zztm';
 
+/**
+ * Where the app serves the DPP display template v2 (`assets/render-templates/untp-dpp-v2.html`,
+ * from `@pyx-industries/credential-form`): as v1, with quantities in short units ("500 kg", not "500 KGM").
+ */
+export const DPP_V2_TEMPLATE_URL_PATH = '/.well-known/render-templates/untp-dpp-v2.html';
+
+/** SHA-256 multihash of untp-dpp-v2.html in base58btc. A test fails, with the new value, if the file changes. */
+export const DPP_V2_TEMPLATE_DIGEST = 'zQmSodieJhAxBkGARfDC2AUVPkmYYPriJWgUxTjCFQcX51F';
+
 export const DPP_KIND: CredentialKind = {
   key: 'dpp',
   credentialType: 'DigitalProductPassport',
   version: '0.7.0',
   title: 'Digital Product Passport',
   schema: dppSchema,
-  templatePath: DPP_V1_TEMPLATE_URL_PATH,
-  templateDigest: DPP_V1_TEMPLATE_DIGEST,
-  templateName: 'Pyx DPP v1',
+  templatePath: DPP_V2_TEMPLATE_URL_PATH,
+  templateDigest: DPP_V2_TEMPLATE_DIGEST,
+  templateName: 'Pyx DPP v2',
+  earlierTemplates: [{ path: DPP_V1_TEMPLATE_URL_PATH, digest: DPP_V1_TEMPLATE_DIGEST, name: 'Pyx DPP v1' }],
 };
 
 /** Where the app serves the DCC display template (`assets/render-templates/untp-dcc-v1.html`). */
@@ -100,6 +126,15 @@ export const DCC_V1_TEMPLATE_URL_PATH = '/.well-known/render-templates/untp-dcc-
 
 /** SHA-256 multihash of untp-dcc-v1.html in base58btc. A test fails, with the new value, if the file changes. */
 export const DCC_V1_TEMPLATE_DIGEST = 'zQmTtMYXgwMjXw2pGZcPn22jHoXSysayqsxDLDYWoWoqvWP';
+
+/**
+ * Where the app serves the DCC display template v2 (`assets/render-templates/untp-dcc-v2.html`,
+ * from `@pyx-industries/credential-form`): as v1, with quantities in short units ("500 kg", not "500 KGM").
+ */
+export const DCC_V2_TEMPLATE_URL_PATH = '/.well-known/render-templates/untp-dcc-v2.html';
+
+/** SHA-256 multihash of untp-dcc-v2.html in base58btc. A test fails, with the new value, if the file changes. */
+export const DCC_V2_TEMPLATE_DIGEST = 'zQmQWS1GY8Rnb2mcyf4SoARRyiUgZkzTtvDytJdcaoz3UAr';
 
 /**
  * A member can only declare conformity themselves. UNTP allows a DCC as a
@@ -294,9 +329,10 @@ export const DCC_KIND: CredentialKind = {
   version: '0.7.0',
   title: 'Digital Conformity Credential',
   schema: dccSchema,
-  templatePath: DCC_V1_TEMPLATE_URL_PATH,
-  templateDigest: DCC_V1_TEMPLATE_DIGEST,
-  templateName: 'Pyx DCC v1',
+  templatePath: DCC_V2_TEMPLATE_URL_PATH,
+  templateDigest: DCC_V2_TEMPLATE_DIGEST,
+  templateName: 'Pyx DCC v2',
+  earlierTemplates: [{ path: DCC_V1_TEMPLATE_URL_PATH, digest: DCC_V1_TEMPLATE_DIGEST, name: 'Pyx DCC v1' }],
   rules: dccSelfDeclarationRules,
 };
 
@@ -336,6 +372,15 @@ export const DTE_V1_TEMPLATE_URL_PATH = '/.well-known/render-templates/untp-dte-
 export const DTE_V1_TEMPLATE_DIGEST = 'zQmQZBND3amjafshp87BF228sqSMcYxMyRAR8S9sqmhKk72';
 
 /**
+ * Where the app serves the DTE display template v2 (`assets/render-templates/untp-dte-v2.html`,
+ * from `@pyx-industries/credential-form`): as v1, with quantities in short units ("500 kg", not "500 KGM").
+ */
+export const DTE_V2_TEMPLATE_URL_PATH = '/.well-known/render-templates/untp-dte-v2.html';
+
+/** SHA-256 multihash of untp-dte-v2.html in base58btc. A test fails, with the new value, if the file changes. */
+export const DTE_V2_TEMPLATE_DIGEST = 'zQmNgbY74Aqx6mArS4XjwGBSicJFxEqTUSaXtnNrqzyf7hW';
+
+/**
  * A Digital Traceability Event, UNTP 0.7.0: the subject is a list of make,
  * move or modify events. UNTP 1.0 replaces this format with GS1 EPCIS 2.0
  * events, so this kind will need a rewrite, not just a new schema, when 1.0 is
@@ -347,9 +392,10 @@ export const DTE_KIND: CredentialKind = {
   version: '0.7.0',
   title: 'Digital Traceability Event',
   schema: dteSchema,
-  templatePath: DTE_V1_TEMPLATE_URL_PATH,
-  templateDigest: DTE_V1_TEMPLATE_DIGEST,
-  templateName: 'Pyx DTE v1',
+  templatePath: DTE_V2_TEMPLATE_URL_PATH,
+  templateDigest: DTE_V2_TEMPLATE_DIGEST,
+  templateName: 'Pyx DTE v2',
+  earlierTemplates: [{ path: DTE_V1_TEMPLATE_URL_PATH, digest: DTE_V1_TEMPLATE_DIGEST, name: 'Pyx DTE v1' }],
   rules: (payload) =>
     Array.isArray(payload.credentialSubject) && payload.credentialSubject.length > 0
       ? []
@@ -434,6 +480,14 @@ export function renderMethodFor(kind: CredentialKind, appPublicUrl: string): Ren
     digestMultibase: kind.templateDigest,
     mediaType: 'text/html',
   };
+}
+
+/**
+ * Every template a kind's credentials can name: the current one first, then
+ * the earlier ones. An app serves each of these, byte for byte, at its path.
+ */
+export function kindTemplates(kind: CredentialKind): KindTemplate[] {
+  return [{ path: kind.templatePath, digest: kind.templateDigest, name: kind.templateName }, ...(kind.earlierTemplates ?? [])];
 }
 
 /** Checks a payload against this kind's schema. Non-throwing. */

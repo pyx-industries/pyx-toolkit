@@ -65,9 +65,13 @@ export {
   DPP_KIND,
   DPP_V1_TEMPLATE_URL_PATH,
   DPP_V1_TEMPLATE_DIGEST,
+  DPP_V2_TEMPLATE_URL_PATH,
+  DPP_V2_TEMPLATE_DIGEST,
   DCC_KIND,
   DCC_V1_TEMPLATE_URL_PATH,
   DCC_V1_TEMPLATE_DIGEST,
+  DCC_V2_TEMPLATE_URL_PATH,
+  DCC_V2_TEMPLATE_DIGEST,
   dccSelfDeclarationRules,
   DIA_KIND,
   DIA_V1_TEMPLATE_URL_PATH,
@@ -75,15 +79,18 @@ export {
   DTE_KIND,
   DTE_V1_TEMPLATE_URL_PATH,
   DTE_V1_TEMPLATE_DIGEST,
+  DTE_V2_TEMPLATE_URL_PATH,
+  DTE_V2_TEMPLATE_DIGEST,
   DCR_KIND,
   DCR_V1_TEMPLATE_URL_PATH,
   DCR_V1_TEMPLATE_DIGEST,
   dcrOwnRecordRules,
   credentialKind,
   renderMethodFor,
+  kindTemplates,
   validateCredential,
 } from './credential-kinds.js';
-export type { CredentialKind, CredentialSubject, RenderMethod } from './credential-kinds.js';
+export type { CredentialKind, CredentialSubject, KindTemplate, RenderMethod } from './credential-kinds.js';
 export {
   issueCredential,
   buildCredentialPayload,
