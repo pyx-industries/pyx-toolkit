@@ -21,6 +21,8 @@ test('compose adds migrations once and refuses conflicting history', (t) => {
     add(join(dir, 'migrations'), name, pkg);
     writeFileSync(join(dir, pkg + '.prisma'), '// fixture');
   }
+  // A folder without migration.sql is not a migration and is left out.
+  mkdirSync(join(cwd, 'node_modules/@pyx-industries/core/prisma/migrations/stray'));
 
   assert.equal(run().status, 0);
   assert.ok(!existsSync(migrations));
@@ -36,6 +38,7 @@ test('compose adds migrations once and refuses conflicting history', (t) => {
   });
   const before = files();
   assert.deepEqual(before.map(([sql]) => sql), ['core', 'app', 'a-feature']);
+  assert.ok(!existsSync(join(migrations, 'stray')));
   assert.equal(run('--with-migrations').status, 0);
   assert.deepEqual(files(), before);
   assert.equal(statSync(fragment).mtimeMs, modified);

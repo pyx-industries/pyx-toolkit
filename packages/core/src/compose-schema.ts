@@ -61,8 +61,8 @@ function copyMigrations(opts: ComposeOptions, packages: string[]): void {
     const dir = join(opts.nodeModulesDir, pkg, 'prisma/migrations');
     if (!existsSync(dir)) continue;
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
       const src = join(dir, entry.name, 'migration.sql');
+      if (!entry.isDirectory() || !existsSync(src)) continue;
       const dst = join(target, entry.name, 'migration.sql');
       const existing = pending.get(entry.name) ?? (existsSync(dst) ? dst : undefined);
       if (existing) {
@@ -114,11 +114,10 @@ function composeSchema(opts: ComposeOptions): { composed: number; skipped: numbe
       const src = join(prismaDir, file);
       // Prefix with package origin to avoid name collisions across fragments.
       const dst = join(opts.outDir, `_from_pyx_${pkgName}_${file}`);
-      if (!existsSync(dst) || !readFileSync(dst).equals(readFileSync(src))) {
-        copyFileSync(src, dst);
-      }
+      const unchanged = existsSync(dst) && readFileSync(dst).equals(readFileSync(src));
+      if (!unchanged) copyFileSync(src, dst);
       composed += 1;
-      console.log(`composed: @pyx-industries/${pkgName} → ${dst}`);
+      console.log(`${unchanged ? 'unchanged' : 'composed'}: @pyx-industries/${pkgName} → ${dst}`);
     }
   }
 
