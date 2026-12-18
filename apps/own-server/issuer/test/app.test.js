@@ -319,5 +319,12 @@ test("a template that loops for ever, or tries to move the frame, doesn't get it
   s.files.set('moving', moving);
   await upload(b, s.signed(old({ name: 'Moving', ...v2(`${s.url}/files/moving`, digests(Buffer.from(moving))[0]) })));
   const v = await b.go('/records/rec2/view');
-  assert.ok(!v.text.includes('http-equiv') && !v.text.includes('evil.example')); assert.match(v.text, /^<!doctype html><html><head><base target="_blank"><\/head>/);
+  assert.match(v.text, /^<!doctype html><html><head><base target="_blank"><x-meta http-equiv="refresh"[^>]*><x-base href/);
+  // tags that only form after a naive clean-up, or hide a > in a quoted value
+  const tricks = '<!doctype html><title>t</title><me<meta http-equiv=x>ta http-equiv="refresh" content="0;url=https://e.invalid"><meta content="0;url=https://e.invalid/a>b" http-equiv="refresh"><bas<base>e href="https://e.invalid/"><META\nhttp-equiv=refresh content=0><meta charset="utf-8"><p>{{name}}</p>';
+  s.files.set('tricks', tricks);
+  await upload(b, s.signed(old({ name: 'Tricks', ...v2(`${s.url}/files/tricks`, digests(Buffer.from(tricks))[0]) })));
+  const t = (await b.go('/records/rec3/view')).text;
+  assert.ok(!/<(meta|base)[\s/>]/i.test(t.replace('<base target="_blank">', '').replace('<meta charset="utf-8">', '')), t);
+  assert.match(t, /^<!doctype html><base target="_blank">/); assert.match(t, /<meta charset="utf-8">/);
 });

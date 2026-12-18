@@ -32,8 +32,11 @@ export function renderMethodOf(claims) {
 // out. Every other template, v2 included, is plain Handlebars over the signed record itself, as any UNTP viewer does.
 const isPyxV1 = (body) => digests(Buffer.from(body)).includes(DFR_V1_TEMPLATE_DIGEST);
 // What a template may do to the frame it's shown in: no moving it elsewhere, and links open in a tab of their own.
-const tame = (body) => body.replace(/<meta\b[^>]*http-equiv[^>]*>/gi, '').replace(/<base\b[^>]*>/gi, '');
-const linksOut = (page) => (/<head\b[^>]*>/i.test(page) ? page.replace(/<head\b[^>]*>/i, '$&<base target="_blank">') : `<base target="_blank">${page}`);
+// Every <meta and <base becomes an element that does nothing, except a plain charset or viewport tag. Nothing is
+// taken out, so no new tag can form from what's left around it.
+const SAFE_META = /^<meta\s+(charset="[\w-]+"|name="viewport"\s+content="[^"<>]*")\s*\/?>/i;
+const tame = (page) => page.replace(/<(?=(meta|base)[\s/>])/gi, (lt, name, at) => (SAFE_META.test(page.slice(at, at + 300)) ? lt : '<x-'));
+const linksOut = (page) => { const at = [/<head\b[^>]*>/i, /^\s*<!doctype[^>]*>/i].find((r) => r.test(page)); return at ? page.replace(at, '$&<base target="_blank">') : `<base target="_blank">${page}`; };
 const FILL_MS = 2_000, FILL_MAX = 2_000_000, KEEP_MS = 10 * 60_000, FAILED_MS = 60_000;
 
 export function createRenderer({ own, storageUrl, folder = new URL('../templates/', import.meta.url) }) {
