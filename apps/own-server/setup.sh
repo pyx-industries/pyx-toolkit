@@ -14,6 +14,7 @@ ANSWERS=.setup-answers
 PORTS='4200 3003 8080 3334 4000 8443'
 NEED_MEMORY_MB=3500
 NEED_DISK_MB=20000
+DEMO_HELP=https://github.com/pyx-industries/pyx-toolkit/blob/main/apps/own-server/demo-data/README.md
 UNTP_COMMIT=$(sed -n 's/^UNTP_COMMIT=\([0-9a-f]*\).*/\1/p' start.sh)
 
 yes_mode=no org='' username='' demo='' community='' password=''
@@ -242,6 +243,10 @@ else
 	# ---- 6. Demo data
 	screen 'Demo data'
 	say 'Fill the server with a few sample records, so the library is not empty? They are marked EXAMPLE.'
+	say 'The demo data lives in this file. Change it or add your own records there before you start:'
+	say "  $PWD/demo-data/records.json"
+	say 'How to edit it: demo-data/README.md in the same folder, or'
+	say "  $DEMO_HELP"
 	case $demo in
 	'') yes_no 'Add sample records?' no
 		if [ "$answer" = yes ]; then
@@ -302,7 +307,7 @@ if [ -f issuer/src/setup-run.js ]; then
 	kit() { UNTP_COMMIT=$UNTP_COMMIT docker compose --env-file "$PASSWORDS" -p eject-kit "$@"; }
 	mkdir -p logs
 	kit stop issuer >/dev/null 2>&1
-	kit run --rm --no-deps -T issuer node src/setup-run.js --org "$org" --demo "$demo" 2>>logs/setup-run.log
+	kit run --rm --no-deps -T -v "$PWD/demo-data:/app/demo-data:ro" issuer node src/setup-run.js --org "$org" --demo "$demo" 2>>logs/setup-run.log
 	rc=$?
 	kit start issuer >/dev/null 2>&1
 	i=0 healthy=no

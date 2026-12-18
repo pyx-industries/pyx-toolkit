@@ -1,0 +1,142 @@
+{
+  "records": [
+    {
+      "key": "setup-example",
+      "values": {
+        "credentialName": "EXAMPLE facility record: River Bend Sawmill",
+        "facilityName": "EXAMPLE River Bend Sawmill",
+        "description": "A made-up sawmill that cuts plantation pine into building timber. It doesn't exist: this is an example.",
+        "activity": "C",
+        "street": "12 Example Road",
+        "locality": "Sampletown",
+        "region": "Victoria",
+        "postcode": "3000",
+        "country": "AU",
+        "latitude": "-37.05",
+        "longitude": "145.25",
+        "material": "Pine logs",
+        "materialType": "03",
+        "materialCountry": "AU",
+        "materialShare": "95",
+        "materialRecycled": "0",
+        "documentName": "Example forest certificate",
+        "documentLink": "https://example.com/forest-certificate"
+      }
+    },
+    {
+      "key": "setup-demo-1",
+      "values": {
+        "credentialName": "EXAMPLE facility record: River Bend Sawmill 2",
+        "facilityName": "EXAMPLE River Bend Sawmill 2",
+        "description": "A made-up sawmill that cuts plantation pine into building timber. It doesn't exist: this is an example.",
+        "activity": "C",
+        "street": "12 Example Road",
+        "locality": "Sampletown",
+        "region": "Victoria",
+        "postcode": "3000",
+        "country": "AU",
+        "latitude": "-37.05",
+        "longitude": "145.25",
+        "material": "Pine logs",
+        "materialType": "03",
+        "materialCountry": "AU",
+        "materialShare": "95",
+        "materialRecycled": "0",
+        "documentName": "Example forest certificate",
+        "documentLink": "https://example.com/forest-certificate"
+      }
+    },
+    {
+      "key": "setup-demo-2",
+      "values": {
+        "credentialName": "EXAMPLE facility record: River Bend Sawmill 3",
+        "facilityName": "EXAMPLE River Bend Sawmill 3",
+        "description": "A made-up sawmill that cuts plantation pine into building timber. It doesn't exist: this is an example.",
+        "activity": "C",
+        "street": "12 Example Road",
+        "locality": "Sampletown",
+        "region": "Victoria",
+        "postcode": "3000",
+        "country": "AU",
+        "latitude": "-37.05",
+        "longitude": "145.25",
+        "material": "Pine logs",
+        "materialType": "03",
+        "materialCountry": "AU",
+        "materialShare": "95",
+        "materialRecycled": "0",
+        "documentName": "Example forest certificate",
+        "documentLink": "https://example.com/forest-certificate"
+      }
+    },
+    {
+      "key": "setup-demo-3",
+      "values": {
+        "credentialName": "EXAMPLE facility record: River Bend Sawmill 4",
+        "facilityName": "EXAMPLE River Bend Sawmill 4",
+        "description": "A made-up sawmill that cuts plantation pine into building timber. It doesn't exist: this is an example.",
+        "activity": "C",
+        "street": "12 Example Road",
+        "locality": "Sampletown",
+        "region": "Victoria",
+        "postcode": "3000",
+        "country": "AU",
+        "latitude": "-37.05",
+        "longitude": "145.25",
+        "material": "Pine logs",
+        "materialType": "03",
+        "materialCountry": "AU",
+        "materialShare": "95",
+        "materialRecycled": "0",
+        "documentName": "Example forest certificate",
+        "documentLink": "https://example.com/forest-certificate"
+      }
+    },
+    {
+      "key": "setup-demo-4",
+      "values": {
+        "credentialName": "EXAMPLE facility record: River Bend Sawmill 5",
+        "facilityName": "EXAMPLE River Bend Sawmill 5",
+        "description": "A made-up sawmill that cuts plantation pine into building timber. It doesn't exist: this is an example.",
+        "activity": "C",
+        "street": "12 Example Road",
+        "locality": "Sampletown",
+        "region": "Victoria",
+        "postcode": "3000",
+        "country": "AU",
+        "latitude": "-37.05",
+        "longitude": "145.25",
+        "material": "Pine logs",
+        "materialType": "03",
+        "materialCountry": "AU",
+        "materialShare": "95",
+        "materialRecycled": "0",
+        "documentName": "Example forest certificate",
+        "documentLink": "https://example.com/forest-certificate"
+      }
+    },
+    {
+      "key": "setup-demo-5",
+      "values": {
+        "credentialName": "EXAMPLE facility record: River Bend Sawmill 6",
+        "facilityName": "EXAMPLE River Bend Sawmill 6",
+        "description": "A made-up sawmill that cuts plantation pine into building timber. It doesn't exist: this is an example.",
+        "activity": "C",
+        "street": "12 Example Road",
+        "locality": "Sampletown",
+        "region": "Victoria",
+        "postcode": "3000",
+        "country": "AU",
+        "latitude": "-37.05",
+        "longitude": "145.25",
+        "material": "Pine logs",
+        "materialType": "03",
+        "materialCountry": "AU",
+        "materialShare": "95",
+        "materialRecycled": "0",
+        "documentName": "Example forest certificate",
+        "documentLink": "https://example.com/forest-certificate"
+      }
+    }
+  ]
+}

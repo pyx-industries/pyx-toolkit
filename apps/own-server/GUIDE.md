@@ -57,7 +57,7 @@ Or press Enter alone and the setup makes a random one. Either way it's written o
 
 **10. Community test copy.** *Use it?* Press Enter for no. Say yes only if the Pyx team asked you to try a record from the Pyx community test copy (see Part 6).
 
-**11. Demo data.** *Add sample records?* Yes fills your library with 1 to 5 sample records (3 if you press Enter), so it isn't empty when you show it. They're named "EXAMPLE River Bend Sawmill 2" and so on. No is fine too.
+**11. Demo data.** *Add sample records?* Yes fills your library with 1 to 5 sample records (3 if you press Enter), so it isn't empty when you show it. They're named "EXAMPLE River Bend Sawmill 2" and so on. No is fine too. The screen shows where they come from: `demo-data/records.json` in the kit's folder. You can change them or put your own there before you answer; [demo-data/README.md](demo-data/README.md) says how.
 
 **12. Ready to start.** A summary of your answers. The password only shows as "set" or "random". *Start now?* Press Enter for yes. Nothing was changed before this.
 

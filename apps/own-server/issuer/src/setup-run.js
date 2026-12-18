@@ -7,7 +7,7 @@
 process.removeAllListeners('warning');
 process.on('warning', (w) => { if (w.name !== 'ExperimentalWarning') console.error(`${w.name}: ${w.message}`); });
 
-const { mkdirSync } = await import('node:fs');
+const { mkdirSync, readFileSync } = await import('node:fs');
 const { dirname } = await import('node:path');
 const { readConfig } = await import('./config.js');
 const { openStore } = await import('./store.js');
@@ -34,14 +34,39 @@ function args(argv) {
   return a;
 }
 
-// The example record, and the demo records: the same contents with another facility name each, and a fixed key,
-// so that running this again finds the record it made before instead of making a second one.
-function records(demo) {
-  const list = [{ key: 'setup-example', values: example }];
-  for (let n = 1; n <= demo; n++) {
-    list.push({ key: `setup-demo-${n}`, values: { ...example, facilityName: `${example.facilityName} ${n + 1}`, credentialName: `${example.credentialName} ${n + 1}` } });
+// The example record, and the demo records. They come from demo-data/records.json in the kit's folder (setup.sh
+// mounts it at /app/demo-data): the first record always, then as many more as --demo says, in the file's order.
+// Each has a fixed key, so that running this again finds the record it made before instead of making a second one.
+// Without the file: the form's example, and demo records with the same contents and another facility name each.
+const DEMO_FILE = new URL('../demo-data/records.json', import.meta.url);
+function fromFile() {
+  let text;
+  try { text = readFileSync(DEMO_FILE, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; stop(`demo-data/records.json can't be read: ${e.message}`); }
+  let list;
+  try { list = JSON.parse(text).records; } catch (e) { stop(`demo-data/records.json isn't valid JSON: ${e.message}`); }
+  if (!Array.isArray(list) || !list.length) stop('demo-data/records.json needs a list "records" with at least one record.');
+  const keys = new Set();
+  for (const [i, r] of list.entries()) {
+    if (typeof r?.key !== 'string' || !/^[\w.-]{1,100}$/.test(r.key)) stop(`record ${i + 1} in demo-data/records.json needs a "key" of letters, digits, dot, dash or underscore.`);
+    if (keys.has(r.key)) stop(`the key "${r.key}" is in demo-data/records.json twice. Each record needs its own.`);
+    keys.add(r.key);
+    if (!r.values || typeof r.values !== 'object') stop(`record "${r.key}" in demo-data/records.json has no "values".`);
   }
-  for (const r of list) { const { values, errors } = readForm(r.values); if (Object.keys(errors).length) stop(`the sample record "${r.values.facilityName}" doesn't fill in the form: ${Object.keys(errors).join(', ')}`); r.values = values; }
+  return list.map((r) => ({ key: r.key, values: { ...r.values } }));
+}
+function records(demo) {
+  const file = fromFile();
+  let list;
+  if (file) {
+    if (file.length < demo + 1) stop(`demo-data/records.json has ${file.length} record${file.length === 1 ? '' : 's'}, and this asks for the example and ${demo} more.`);
+    list = file.slice(0, demo + 1);
+  } else {
+    list = [{ key: 'setup-example', values: example }];
+    for (let n = 1; n <= demo; n++) {
+      list.push({ key: `setup-demo-${n}`, values: { ...example, facilityName: `${example.facilityName} ${n + 1}`, credentialName: `${example.credentialName} ${n + 1}` } });
+    }
+  }
+  for (const r of list) { const { values, errors } = readForm(r.values); if (Object.keys(errors).length) stop(`the sample record "${r.values.facilityName ?? r.key}" doesn't fill in the form: ${Object.entries(errors).map(([k, v]) => `${k} (${v})`).join(', ')}`); r.values = values; }
   return list;
 }
 
