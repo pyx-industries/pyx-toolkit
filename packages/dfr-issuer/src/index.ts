@@ -56,3 +56,27 @@ export { renderFieldsFromVc } from './render-fields.js';
 // Schema validation
 export { validateDfr070 } from './schema-validate.js';
 export type { SchemaValidationResult } from './schema-validate.js';
+
+// Credential kinds: issuing and verifying other UNTP types (DPP first) the
+// same way as the DFR. DFRs keep the entry points above.
+export {
+  CREDENTIAL_KINDS,
+  DFR_KIND,
+  DPP_KIND,
+  DPP_V1_TEMPLATE_URL_PATH,
+  DPP_V1_TEMPLATE_DIGEST,
+  credentialKind,
+  renderMethodFor,
+  validateCredential,
+} from './credential-kinds.js';
+export type { CredentialKind, RenderMethod } from './credential-kinds.js';
+export {
+  issueCredential,
+  buildCredentialPayload,
+  CredentialSchemaError,
+  UseIssueDfrError,
+} from './issue-credential.js';
+export type { IssueCredentialDeps, IssueCredentialResult } from './issue-credential.js';
+export { loadAndVerifyCredential } from './verify-credential.js';
+export type { VerifiedCredential } from './verify-credential.js';
+export { validateAgainst } from './schema-validate.js';

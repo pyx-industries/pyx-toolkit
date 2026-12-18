@@ -49,6 +49,26 @@ const template = readFileSync(fileURLToPath(import.meta.resolve('@pyx-industries
 app.get(DFR_V1_TEMPLATE_URL_PATH, (_req, reply) => reply.type('text/html; charset=utf-8').send(template));
 ```
 
+## Other credential types
+
+The DFR is one credential kind. The others go through the same steps (the member's DID, signing through the RI, a row a retry can finish, a check with the RI on every view) with their own schema and display template:
+
+```ts
+import { issueCredential, loadAndVerifyCredential, DPP_KIND } from '@pyx-industries/dfr-issuer';
+
+const { issuedCredential } = await issueCredential({
+  prisma, riClient, user, appPublicUrl, config,
+  kind: DPP_KIND,
+  credentialName: 'Yarn passport',
+  subject, // credentialSubject, shaped by the UNTP 0.7.0 DPP schema
+});
+const verified = await loadAndVerifyCredential(prisma, 'dpp', issuedCredential.id, appPublicUrl, riClient);
+```
+
+The payload is checked against the kind's schema before anything is signed (`CredentialSchemaError`). Rows go in `IssuedCredential` (see the Prisma fragment); DFRs stay in `IssuedDfr` with `issueDfr`, and asking `issueCredential` for one throws `UseIssueDfrError`. Host `assets/render-templates/untp-dpp-v1.html` at `DPP_V1_TEMPLATE_URL_PATH`, with `Access-Control-Allow-Origin: *`.
+
+Kinds so far: `dfr`, `dpp`. The DPP schema and template come from `@pyx-industries/credential-form` (pyx-toolkit #13), which also has the form that builds the subject.
+
 ## Env vars
 
 | Variable | Default | Purpose |
