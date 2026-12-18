@@ -2,7 +2,7 @@
 
 UNTP **Digital Facility Record (DFR)** issuer, for **UNTP 0.7.0**. Per-user `did:web`, signing keys held by the UNTP Reference Implementation, library-record snapshot cached locally.
 
-**Status**: 🚧 scaffold (Phase-1.5 pilot). First worked Issuer-class package per [ARC-001-EJM-v1.0](https://github.com/pyx-industries/pyx-trust-architecture). First `0.1.0` release unblocks the paused DFR feature-branch merge in `pyx-community-ta-dash`.
+**Status**: scaffold (Phase-1.5 pilot). First worked Issuer-class package per [ARC-001-EJM-v1.0](https://github.com/pyx-industries/pyx-trust-architecture). First `0.1.0` release unblocks the paused DFR feature-branch merge in `pyx-community-ta-dash`.
 
 See [EJECT.md](./EJECT.md) for the per-feature eject documentation (how to self-host this package against your own UNTP RI).
 
@@ -106,8 +106,10 @@ Kinds so far, UNTP 0.7.0 except the DCR:
 |---|---|
 | `CredentialSchemaError` | The payload doesn't meet the kind's UNTP schema. `errors` has ajv's list |
 | `CredentialRuleError` | The payload meets the schema but breaks the kind's own `rules`. `problems` has one sentence per rule, with the path. Today that's the DCC (`dccSelfDeclarationRules`), the DCR (`dcrOwnRecordRules`) and a DTE with no events |
-| `CredentialNameRequiredError` | `credentialName` is empty. Checked first, before the DID |
+| `CredentialNameRequiredError` | `credentialName` is empty. Checked before the DID is made |
 | `UseIssueDfrError` | You asked `issueCredential` for a DFR |
+
+`CredentialSchemaError` and `CredentialRuleError` both extend `CredentialRefusedError`. Trying again won't help with either, so if your app answers them the same way, catch that one class.
 
 So in a route:
 
@@ -123,7 +125,9 @@ try {
 }
 ```
 
-Run the same checks in the browser if you like ([`@pyx-industries/credential-form`](../credential-form) has them for the DCC), but the server's are the ones that hold. A DCR about another company passes the form's `check`; only `dcrOwnRecordRules` here turns it down.
+If you don't need `errors` and `problems` apart, `err instanceof CredentialRefusedError` covers both.
+
+You can run checks in the browser too, but only the server's hold. [`@pyx-industries/credential-form`](../credential-form) has some of the DCC's: it checks who a declaration is issued to. It doesn't check the organisation a declaration assesses; only `dccSelfDeclarationRules` here does that. A DCR about another company passes the form's `check` as well, and only `dcrOwnRecordRules` here turns it down.
 
 ### Which kinds your app offers
 
@@ -183,7 +187,7 @@ The two skipped tests are in `test/real-ri.test.ts`. They run only when `RI_E2E_
 
 ## Eject / self-host
 
-See [EJECT.md](./EJECT.md). Current packaging level: 🚧 pre-first-release (scaffold). Target packaging level: isolated package.
+See [EJECT.md](./EJECT.md). Current packaging level: pre-first-release (scaffold). Target packaging level: isolated package.
 
 ## License
 
