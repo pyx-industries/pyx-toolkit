@@ -9,6 +9,7 @@ import type { PrismaClient, UserDid, IssuedCredential, UserProfile } from '@pris
 import { createRiClient } from '@pyx-industries/ri-client';
 import {
   issueCredential,
+  buildCredentialPayload,
   CredentialSchemaError,
   CredentialRuleError,
   UseIssueDfrError,
@@ -321,6 +322,18 @@ const dteSubject = () => [
   },
 ];
 
+/** A DTE payload with an empty list of events: valid to the schema. */
+const buildEmptyDte = () =>
+  buildCredentialPayload({
+    kind: DTE_KIND,
+    credentialId: '00000000-0000-4000-8000-000000000000',
+    issuerDid: 'did:web:example.com:users:alice',
+    issuerName: 'Alice',
+    appPublicUrl: APP_URL,
+    credentialName: 'Nothing happened',
+    subject: [],
+  });
+
 describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
   let mock: FastifyInstance;
   let baseUrl: string;
@@ -447,6 +460,40 @@ describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
     expect((err as CredentialRuleError).problems).toHaveLength(2);
     expect((err as Error).message).toContain('attestationType must be "declaration"');
     expect((err as Error).message).toContain('assessorLevel must be "self"');
+    expect(sign).not.toHaveBeenCalled();
+    expect(rows).toHaveLength(0);
+  });
+
+  it('refuses a DCC with one thing wrong, each on its own', () => {
+    const asPayload = (subject: Record<string, unknown>) =>
+      DCC_KIND.rules!({ credentialSubject: subject });
+    expect(asPayload(dccSubject())).toEqual([]);
+    const oneWrong: Array<[Record<string, unknown>, string]> = [
+      [{ attestationType: 'certification' }, 'attestationType'],
+      [{ assessorLevel: '3rdParty' }, 'assessorLevel'],
+      [{ assessmentLevel: 'scheme-cab' }, 'assessmentLevel'],
+      [{ authorisation: [{ type: ['Endorsement'], name: 'Accreditation 123' }] }, 'authorisation'],
+    ];
+    for (const [change, field] of oneWrong) {
+      const problems = asPayload({ ...dccSubject(), ...change });
+      expect(problems, field).toHaveLength(1);
+      expect(problems[0], field).toContain(field);
+    }
+    // An empty list of authorisations claims nobody's backing.
+    expect(asPayload({ ...dccSubject(), authorisation: [] })).toEqual([]);
+  });
+
+  it('refuses a DTE with no events, which the schema would allow', async () => {
+    const { prisma, rows } = makePrismaStub();
+    const riClient = client();
+    const sign = vi.spyOn(riClient, 'issueCredential');
+    expect(validateCredential(DTE_KIND, { ...buildEmptyDte() }).valid).toBe(true);
+    const err = await issueCredential({
+      prisma, riClient, user, appPublicUrl: APP_URL, config,
+      kind: DTE_KIND, credentialName: 'Nothing happened', subject: [],
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CredentialRuleError);
+    expect((err as Error).message).toContain('at least one event');
     expect(sign).not.toHaveBeenCalled();
     expect(rows).toHaveLength(0);
   });

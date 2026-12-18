@@ -102,7 +102,9 @@ export const DCC_V1_TEMPLATE_DIGEST = 'zQmdYFKFgBqymgQQ9RYjKpJEZkJEavztwDTH3GVpp
  * first-party declaration (`attestationType: declaration`, `assessorLevel:
  * self`), and that's the only kind a member's own DID can honestly sign: a
  * certificate or a test report has to come from the body that did the
- * assessing, under that body's DID.
+ * assessing, under that body's DID. For the same reason a declaration can't
+ * claim anyone's backing: `assessmentLevel` is `no-endorsement` and there's no
+ * `authorisation`.
  */
 export function dccSelfDeclarationRules(payload: Record<string, unknown>): string[] {
   const subject = (payload.credentialSubject ?? {}) as Record<string, unknown>;
@@ -112,6 +114,12 @@ export function dccSelfDeclarationRules(payload: Record<string, unknown>): strin
   }
   if (subject.assessorLevel !== 'self') {
     problems.push(`/credentialSubject/assessorLevel must be "self": the member is the one making the claim`);
+  }
+  if (subject.assessmentLevel !== 'no-endorsement') {
+    problems.push(`/credentialSubject/assessmentLevel must be "no-endorsement": nobody else backs a member's own declaration`);
+  }
+  if (Array.isArray(subject.authorisation) ? subject.authorisation.length > 0 : subject.authorisation !== undefined) {
+    problems.push(`/credentialSubject/authorisation must be left out: a member's own declaration has no accreditation behind it`);
   }
   return problems;
 }
@@ -137,9 +145,10 @@ export const DIA_V1_TEMPLATE_DIGEST = 'zQmY4RmoCak6zNUP2bL1rFYrCmYz4KFFNAQjXghXb
 /**
  * A Digital Identity Anchor: a register vouches that a DID belongs to the
  * entity it registered. UNTP has the register issue it ("MUST verify DID
- * ownership"). The package can sign one; whether Pyx issues them at all, and
- * who checks DID control first, is for the app to decide. Nothing turns it on
- * by itself.
+ * ownership"). This package signs one when asked and checks nothing about DID
+ * control. An app must not offer it to members until it has decided whether it
+ * acts as a register and does that check first: keep `dia` out of the kinds the
+ * app lets members pick.
  */
 export const DIA_KIND: CredentialKind = {
   key: 'dia',
@@ -166,7 +175,7 @@ export const DTE_V1_TEMPLATE_DIGEST = 'zQmQZBND3amjafshp87BF228sqSMcYxMyRAR8S9sq
  * A Digital Traceability Event, UNTP 0.7.0: the subject is a list of make,
  * move or modify events. UNTP 1.0 replaces this format with GS1 EPCIS 2.0
  * events, so this kind will need a rewrite, not just a new schema, when 1.0 is
- * tagged.
+ * tagged. The schema allows an empty list; we don't sign one.
  */
 export const DTE_KIND: CredentialKind = {
   key: 'dte',
@@ -177,6 +186,10 @@ export const DTE_KIND: CredentialKind = {
   templatePath: DTE_V1_TEMPLATE_URL_PATH,
   templateDigest: DTE_V1_TEMPLATE_DIGEST,
   templateName: 'Pyx DTE v1',
+  rules: (payload) =>
+    Array.isArray(payload.credentialSubject) && payload.credentialSubject.length > 0
+      ? []
+      : ['/credentialSubject must hold at least one event'],
 };
 
 /** Every kind this package knows, by key. */
