@@ -91,9 +91,10 @@ export function outcome(record) {
   if (v.state === 'pending') {
     const waited = Date.now() - Date.parse(v.requestedAt);
     if (waited < 120_000) return { kind: 'busy', label: 'Checking now', checks: [] };
-    // Pending this long usually means a page the check needs (a DID page or a status list) was slow, and the RI is trying again by itself.
-    if (waited < 600_000) return { kind: 'noresult', label: 'No result yet', checks: [], why: 'your RI is still checking it. A page the check needs answered slowly, so the RI tries again by itself. Press "Check again" in a minute.' };
-    return { kind: 'noresult', label: 'No result yet', checks: [], why: "your RI hasn't finished this check in ten minutes. Press \"Check again\". If it still says this, run bash start.sh: it starts any part that has stopped and changes nothing else." };
+    // The RI gives one try 5 minutes and tries up to 5 times, with waits between them: about 40 minutes in all. Until then
+    // a pending check is most likely a slow page the check needs, and pressing "Check again" only joins the same check.
+    if (waited < 2_700_000) return { kind: 'slow', label: 'Still checking', checks: [] };
+    return { kind: 'noresult', label: 'No result yet', checks: [], note: "Your RI hasn't finished this check in 45 minutes, so the part of it that does the checks may have stopped. Run ./start.sh: it starts any part that has stopped and changes nothing else. Then press \"Check again\"." };
   }
   const checks = Object.entries(CHECKS).filter(([k]) => !(native && ['retrieval', 'decryption', 'digest'].includes(k))).map(([k, says]) => { const result = v.checks?.[k] ?? 'not_run'; return { key: k, what: says[result], result }; }).filter((c) => c.key !== 'decryption' || c.result !== 'not_run');
   const at = v.completedAt ?? v.requestedAt, bad = checks.filter((c) => c.result === 'fail'), skipped = checks.filter((c) => c.result === 'not_run');

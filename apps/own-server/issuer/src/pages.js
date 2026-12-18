@@ -102,10 +102,11 @@ const EXPLAIN = {
   noresult: "The check couldn't be finished, so this says nothing about the record, good or bad. Try again.",
   none: 'This record is signed, but nobody has checked it since. Press "Check again" to do it now.',
   busy: 'Your own RI is checking this record. That takes a few seconds, and this page shows the result by itself.',
+  slow: 'Your own RI is still checking this record. Usually a page the check needs, such as the DID page, is answering slowly, and the RI tries again by itself, sometimes for several minutes. This page shows the result by itself.',
 };
-const checked = (o) => html`<div class="check ${o.kind}"><p class="verdict">${o.label}</p><p>${EXPLAIN[o.kind]}</p>${o.why ? html`<p class="quiet">What the RI said: ${o.why}</p>` : ''}
+const checked = (o) => html`<div class="check ${o.kind}"><p class="verdict">${o.label}</p><p>${EXPLAIN[o.kind]}</p>${o.why ? html`<p class="quiet">What the RI said: ${o.why}</p>` : ''}${o.note ? html`<p class="quiet">${o.note}</p>` : ''}
 ${o.checks.length ? html`<ul class="points">${o.checks.map((c) => html`<li><span class="result ${KIND[c.result]}">${WORDS[c.result]}</span> ${c.what}</li>`)}</ul>` : ''}${o.at ? html`<p class="quiet">Checked by your RI on ${moment(o.at)}</p>` : ''}</div>`;
-export const result = ({ id, outcome: o }) => html`<div id="result" aria-live="polite"${o.kind === 'busy' ? html` aria-busy="true" data-poll="/records/${id}/result"` : ''}>${checked(o)}</div>`;
+export const result = ({ id, outcome: o }) => html`<div id="result" aria-live="polite"${o.kind === 'busy' || o.kind === 'slow' ? html` aria-busy="true" data-poll="/records/${id}/result"${o.kind === 'slow' ? html` data-every="10000"` : ''}` : ''}>${checked(o)}</div>`;
 const table = (rows) => html`<dl>${rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${isLink(v) ? html`<span class="code">${v}</span>` : lines(v)}</dd></div>`)}</dl>`;
 const copy = (id, label, value) => html`<div class="copy"><label for="${id}">${label}</label><div><input id="${id}" value="${value}" readonly><button type="button" class="second" data-copy="${id}" data-js hidden>Copy</button></div></div>`;
 
