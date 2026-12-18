@@ -49,7 +49,7 @@ Each question shows a suggested answer in square brackets. Press Enter alone to 
 **8. Your organisation.** Type your organisation's name exactly as it should be on your records and your DID, for example "River Bend Timber Pty Ltd". At most 100 characters. You can't change it later.
 
 **9. Your sign-in.** A username for http://localhost:4200, `owner` if you press Enter. Use small letters, digits, dot and dash. Then a password:
-- at least 12 characters,
+- at least 8 characters,
 - no spaces, no arrow or other control keys, and none of these: `$` `#` `'` `"` `\` `` ` ``,
 - you don't see it while you type, and you type it twice.
 

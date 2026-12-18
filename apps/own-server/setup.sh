@@ -92,7 +92,7 @@ valid_password() { # empty is fine: a random one is made
 		say '  and you could not sign in. Choose one without them.'
 		return 1 ;;
 	esac
-	[ ${#1} -ge 12 ] || { say '  It needs at least 12 characters.'; return 1; }
+	[ ${#1} -ge 8 ] || { say '  It needs at least 8 characters.'; return 1; }
 }
 valid_demo() {
 	case $1 in
@@ -202,7 +202,7 @@ else
 		valid_password "$password" || stop_with 'PYX_OWNER_PASSWORD is not usable.' 'See the line above.'
 	else
 		say ''
-		say 'Password: at least 12 characters, without spaces, $, #, quotes or backslashes.'
+		say 'Password: at least 8 characters, without spaces, $, #, quotes or backslashes.'
 		say 'It is not shown while you type. Press Enter alone for a random one.'
 		while :; do
 			printf '  Password: '

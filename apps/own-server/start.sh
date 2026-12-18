@@ -101,7 +101,7 @@ if [ ! -f "$PASSWORDS" ]; then
 	case $owner_password in
 	*[\$\#\'\"\\\`[:space:][:cntrl:]]*) stop_with 'the owner password has a space, a control key or one of these: $ # quote backslash.' 'Choose one without them: the password file cuts it off there.' ;;
 	esac
-	[ -z "$owner_password" ] || [ ${#owner_password} -ge 12 ] || stop_with 'the owner password is shorter than 12 characters.' 'Choose a longer one.'
+	[ -z "$owner_password" ] || [ ${#owner_password} -ge 8 ] || stop_with 'the owner password is shorter than 8 characters.' 'Choose a longer one.'
 	if docker volume inspect eject-kit_db >/dev/null 2>&1; then
 		stop_with "there is a server from before on this computer, but its password file ($PASSWORDS) is gone." \
 			"Put your copy of $PASSWORDS back in this folder. Without it the keys of your DID can't be opened." \
