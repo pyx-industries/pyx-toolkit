@@ -15,6 +15,9 @@ Both the server part and the issuer page add to this list. It says what is missi
 - **Your old Pyx DID doesn't come along by itself.** It can only stay in use if Pyx puts your own new public key first on the page at the old address, or forwards that address to you. We tested both on practice servers on 15 December 2026, not live, and the steps for members aren't built. In this kit you make a new DID.
 - **A DID on your own web address from the start** is the cleanest way. We haven't tested it.
 
+## The two packed packages
+- **`issuer/packages/` holds two packed toolkit packages that `main` can't rebuild yet.** They come from a change to `packages/ri-client` and `packages/dfr-issuer` that isn't merged here yet. See `issuer/packages/README.md`.
+
 ## A Mac with an Apple chip
 - **The signer only exists for the other kind of chip (amd64).** Docker translates it, which costs speed and memory. We could not try that: this kit was only tested on a Linux PC with an amd64 chip.
 - **Safari** may not open the login at `keycloak.localhost`. Not tested. Chrome and Firefox do open such addresses.

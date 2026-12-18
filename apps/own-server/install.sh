@@ -12,7 +12,7 @@ pyx_install() {
   local branch="${PYX_BRANCH:-main}"
   local dir="${PYX_DIR:-$HOME/pyx-toolkit}"
   local kit="apps/own-server"
-  local tty="" ans missing="" t
+  local tty="" ans missing="" t same
 
   # Under curl | bash, the keyboard is /dev/tty, not stdin.
   if (exec </dev/tty) 2>/dev/null; then tty=/dev/tty; fi
@@ -42,7 +42,11 @@ pyx_install() {
 
   while [ -e "$dir" ]; do
     echo "The folder $dir is already there."
-    if [ "$(git -C "$dir" config --get remote.origin.url 2>/dev/null)" = "$url" ]; then
+    case "$(git -C "$dir" config --get remote.origin.url 2>/dev/null)" in
+      "$url" | "${url%.git}" | "${url%.git}/" | git@github.com:pyx-industries/pyx-toolkit | git@github.com:pyx-industries/pyx-toolkit.git) same=yes ;;
+      *) same=no ;;
+    esac
+    if [ "$same" = yes ]; then
       printf "It's a copy of the kit. Use it? [Y/n] "
       ask
       case "$ans" in
