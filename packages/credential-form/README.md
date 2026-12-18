@@ -1,6 +1,6 @@
 # @pyx-industries/credential-form
 
-A React form that builds itself from a UNTP credential schema, and checks what people type against that schema. It comes ready for the five UNTP 0.7.0 types: Digital Product Passport (DPP), Digital Facility Record (DFR), Digital Conformity Credential (DCC), Digital Traceability Event (DTE) and Digital Identity Anchor (DIA).
+A React form that builds itself from a UNTP credential schema, and checks what people type against that schema. It comes ready for the five UNTP 0.7.0 types: Digital Product Passport (DPP), Digital Facility Record (DFR), Digital Conformity Credential (DCC), Digital Traceability Event (DTE) and Digital Identity Anchor (DIA). A DCC can also be made as a locked self-declaration. There is a Digital Corporate Record (DCR) as well, built on the UNTP 1.0 **draft** schema: see [The DCR is a draft](#the-dcr-is-a-draft).
 
 **Status**: first version, not on npm yet. It makes the credential but doesn't sign it. Signing is the job of your UNTP Reference Implementation (RI), and [`@pyx-industries/ri-client`](../ri-client) is how you reach one.
 
@@ -25,7 +25,7 @@ Open http://127.0.0.1:5200, pick a type at the top, fill it in and press Issue. 
 |---|---|
 | `@pyx-industries/credential-form` | Reads a schema into a list of fields, turns what was typed into a credential, and checks it. No React, so a server can use it too. |
 | `@pyx-industries/credential-form/react` | `CredentialForm`, the form itself. |
-| `@pyx-industries/credential-form/types` | `DPP`, `DFR`, `DCC`, `DTE` and `DIA` (or all of them as `TYPES`): each one's schema, wording and the name of its display template, plus the lists they share. |
+| `@pyx-industries/credential-form/types` | `DPP`, `DFR`, `DCC`, `DTE` and `DIA` (or all of them as `TYPES`): each one's schema, wording and the name of its display template, plus the lists they share. Also `DCC_SELF_DECLARATION` and, apart from the others, the draft `DCR` (in `DRAFT_TYPES`). |
 | `@pyx-industries/credential-form/form.css` | A starting look. It goes dark on pages that set a dark `color-scheme`. Leave it out and style the `cf-` class names yourself if you like. |
 | `@pyx-industries/credential-form/templates/*` | One HTML page per type that shows an issued credential. |
 
@@ -169,11 +169,34 @@ const form = readSchema(mySchema);
 
 Then add wording where the schema's words aren't clear. [`src/types/dia.ts`](./src/types/dia.ts) is the shortest one to copy. `@pyx-industries/credential-form/types` also exports the lists it has (countries, roles, topics and metrics) and the wording for parts that several types share, such as an address or a claim.
 
-The reader understands what the five UNTP schemas use: objects, lists, text, numbers, yes or no, `enum`, `oneOf`, `$ref` to `#/$defs/...`, and the formats `uri`, `date`, `date-time` and `byte`. It doesn't know `anyOf`, `allOf` or patterns. The check still applies those, but the form won't show them.
+The reader understands what the UNTP schemas here use: objects, lists, text, numbers, yes or no, `enum`, `oneOf`, `$ref` to `#/$defs/...`, and the formats `uri`, `date`, `date-time` and `byte`. It doesn't know `anyOf`, `allOf` or patterns. The check still applies those, but the form won't show them.
+
+## A DCC as a self-declaration
+
+UNTP lets an organisation issue a conformity credential about itself, a "first-party declaration". `DCC_SELF_DECLARATION` is the DCC set up for that and nothing else. The form doesn't ask what kind of credential it is, who assessed it or who backs the assessor. It fills in `attestationType: declaration`, `assessorLevel: self` and `assessmentLevel: no-endorsement`, and `check` refuses any other value there, so a self-claim can't be passed off as a certificate or a third party's report. (`self` is the 0.7.0 code for what the UNTP 1.0 pages call `first-party`.)
+
+It has to be issued to the issuer itself. `check` can't see that, because it compares two parts of the credential, so run `selfDeclarationProblems` as well:
+
+```ts
+import { check } from '@pyx-industries/credential-form';
+import { DCC_SELF_DECLARATION, selfDeclarationProblems } from '@pyx-industries/credential-form/types';
+
+const found = { ...check(DCC_SELF_DECLARATION.schema, credential, form), ...selfDeclarationProblems(credential) };
+```
+
+It uses the DCC's display template, which shows it as a declaration by the organisation itself.
+
+## The DCR is a draft
+
+UNTP 0.7.0 has no Digital Corporate Record. `DCR` uses the schema in UNTP's `artefacts/schema/v0.8.0/dcr/DigitalCorporateRecord.json`, which is where UNTP keeps the 1.0 work before it's released. UNTP's own page calls it "a working draft pending working group review", so it may change before 1.0, and a DCR made from it may not match the final one.
+
+So it's kept apart: it isn't in `TYPES`, its `title` says "(draft)", its `draft` field says what that means (show it to people filling in the form), and its display template carries the same note. Import `DCR` or `DRAFT_TYPES` only if you've decided to use it.
+
+The form opens with the five fields UNTP requires: registered name, registration number, the register, country of registration and the organisation's ID. Corporate-level claims (`performanceClaim`) are left out for now, because the draft's claim shape is new and still changing; a Digital Conformity Credential covers that in the meantime. When UNTP releases 1.0, the schema gets replaced and checked again.
 
 ## Display templates
 
-A UNTP credential can carry the address and fingerprint of a page that shows it. The five here are Handlebars templates with no scripts and nobody's name or logo on them. Host them yourself and leave a published one as it is, because credentials already issued hold its fingerprint. For a new look, use a new file name.
+A UNTP credential can carry the address and fingerprint of a page that shows it. The six here are Handlebars templates with no scripts and nobody's name or logo on them. Host them yourself and leave a published one as it is, because credentials already issued hold its fingerprint. For a new look, use a new file name.
 
 To put a notice at the top, such as for a training site, run the template through `withNotice` before you host it:
 
@@ -199,7 +222,7 @@ Host `html` and make the fingerprint from it, so the credential vouches for the 
 
 ## How it relates to @pyx-industries/dfr-issuer
 
-[`@pyx-industries/dfr-issuer`](../dfr-issuer) is a server package: it gives each user a DID, has their facility records issued and stores them in your database. This package is the form, for all five types, and stores nothing. Neither needs the other.
+[`@pyx-industries/dfr-issuer`](../dfr-issuer) is a server package: it gives each user a DID, has their facility records issued and stores them in your database. This package is the form, for all the types, and stores nothing. Neither needs the other.
 
 ## Dependencies
 
@@ -211,11 +234,12 @@ For the tests only: `handlebars` fills in the display templates, `jsdom` stands 
 
 ## Where the schemas and lists come from
 
-Checked on 11 December 2026. What's included:
+Checked on 11 December 2026, and the DCR on 18 December 2026. What's included:
 
 | What | Source |
 |---|---|
-| The five schemas | UNTP 0.7.0, from [`artefacts/schema/v0.7.0`](https://opensource.unicc.org/un/unece/uncefact/spec-untp) in UNTP's repository. Unchanged, apart from line breaks. Copyright UN/CEFACT, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). |
+| The five schemas | UNTP 0.7.0, from [`artefacts/schema/v0.7.0`](https://opensource.unicc.org/un/unece/uncefact/spec-untp) in UNTP's repository. Unchanged, apart from line breaks. The DCC's matches the `v0.7.0` tag; the other four were taken from later on `main`, where only two `example` values in `IssuingSoftware` differ from the tag, which changes nothing a credential can be. Copyright UN/CEFACT, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). |
+| The DCR schema (draft) | `artefacts/schema/v0.8.0/dcr/DigitalCorporateRecord.json` in the same repository, as last changed in commit `6d56c9a7d770bf182471f82d4a1621d6218e29e7` (19 October 2026) and unchanged at `d3112334e7bce92900e701cc0272851a2854096e` (14 December 2026). Copied byte for byte; a test checks its SHA-256. Copyright UN/CEFACT, CC BY 4.0. |
 | 90 topics and 69 metrics | `untp-topics.jsonld` and `untp-metrics.jsonld`, from `artefacts/vocabularies` in the same repository. We took the IDs, names and groups. Copyright UN/CEFACT, CC BY 4.0. UNTP still calls both working versions. |
 | Roles, kinds of certificate and so on | The codes in those schemas, with our own words for them. |
 | Countries | ISO 3166-1 codes, with the names your browser or Node gives them. No list is copied. |

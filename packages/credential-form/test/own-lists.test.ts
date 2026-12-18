@@ -1,29 +1,33 @@
 /** The codes this package has no list for: kinds of product, activity and step, and units. */
 import { describe, expect, it } from 'vitest';
 import { check, emptyValue, readSchema, toCredential, type Field, type Group, type Value } from '../src/index.js';
-import { TYPES, type CredentialType } from '../src/types/index.js';
+import { DRAFT_TYPES, TYPES, type CredentialType } from '../src/types/index.js';
 import { credentialFor, everyField, fillEverything } from './helpers.js';
 
 const kind = (code: string, name: string) => ({ label: name, value: { code, name, schemeId: 'https://example.com/lists/kinds', schemeName: 'Example list' } });
 const KINDS = [kind('A', 'First kind'), kind('B', 'Second kind')];
+/** The UNTP 1.0 draft names the list in an `idScheme` instead. */
+const draftKind = (code: string, name: string) => ({ label: name, value: { code, name, idScheme: { type: ['IdentifierScheme'], id: 'https://example.com/lists/kinds', name: 'Example list' } } });
+const DRAFT_KINDS = [draftKind('A', 'First kind'), draftKind('B', 'Second kind')];
+const isDraft = (type: CredentialType) => type.draft !== undefined;
 const UNITS = [{ label: 'Kilogram', value: 'KGM' }];
 const NEEDS_A_LIST = /(^|\.)(productCategory|materialType|processCategory|industryCategory|activityType)$/;
 
 const withLists = (type: CredentialType): CredentialType => ({
   ...type,
-  wording: Object.fromEntries(Object.entries(type.wording).map(([path, words]) => [path, NEEDS_A_LIST.test(path) ? { ...words, pick: KINDS } : path.endsWith('.unit') ? { ...words, pick: UNITS } : words])),
+  wording: Object.fromEntries(Object.entries(type.wording).map(([path, words]) => [path, NEEDS_A_LIST.test(path) ? { ...words, pick: isDraft(type) ? DRAFT_KINDS : KINDS } : path.endsWith('.unit') ? { ...words, pick: UNITS } : words])),
 });
 const fieldsOf = (type: CredentialType) => [...everyField(readSchema(type.schema, type.wording)).values()];
 /** A list of picks shows up as a list. What counts is what each entry is. */
 const entry = (f: Field) => (f.kind === 'list' ? f.item()! : f);
 
-describe.each(Object.entries(TYPES).filter(([key]) => key !== 'dia'))('%s without the lists', (_key, type) => {
+describe.each(Object.entries({ ...TYPES, ...DRAFT_TYPES }).filter(([key]) => key !== 'dia'))('%s without the lists', (_key, type) => {
   const open = (t: CredentialType) => fieldsOf(t).filter((f) => NEEDS_A_LIST.test(f.path) || f.path.endsWith('.unit')).map(entry);
   it('asks people to type the name, the code and the list they are from', () => {
     expect(open(type).length).toBeGreaterThan(0);
     for (const f of open(type)) {
       if (f.path.endsWith('.unit')) expect([f.kind, f.help]).toEqual(['text', expect.stringContaining('KGM')]);
-      else expect(f.fields().filter((x) => x.required).map((x) => x.key), f.path).toEqual(['name', 'code', 'schemeName', 'schemeId']);
+      else expect(f.fields().filter((x) => x.required).map((x) => x.key), f.path).toEqual(isDraft(type) ? ['name', 'code', 'idScheme'] : ['name', 'code', 'schemeName', 'schemeId']);
     }
   });
   it("offers the app's own list instead, if it brings one", () => {
