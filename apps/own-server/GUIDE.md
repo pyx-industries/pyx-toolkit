@@ -161,7 +161,7 @@ Whatever stops it, the last lines say what happened and what to do. Fix that and
 |---|---|
 | "Couldn't copy the kit from https://github.com/..." | Check the connection, then paste the same command again |
 | "There is no apps/own-server in that copy" | The folder is an old copy of this repo, or another repo. Type another folder, or move it away and paste the command again |
-| "there is a server from before ... but its password file is gone", after you used the older install from `~/pyx-own-server` | Both use the same server. Copy `MY-PASSWORDS.txt` from `~/pyx-own-server` into `~/pyx-toolkit/apps/own-server`, or remove the old one first with `bash remove-everything.sh` in `~/pyx-own-server` |
+| "there is a server from before ... but its password file is gone", after you used the older install from `~/pyx-own-server` | Both use the same server. Copy `MY-PASSWORDS.txt` from `~/pyx-own-server` into the new kit's folder `apps/own-server`, or remove the old one first with `bash remove-everything.sh` in `~/pyx-own-server` |
 | "git isn't installed" | Run `xcode-select --install` on a Mac and follow the window, then paste the command again |
 | "Docker is installed, but it does not answer" | Open Docker Desktop, wait until the engine is running, run it again |
 | "port ... is already in use" | Another program uses that address. The message names it if it can. Close it, then run it again |

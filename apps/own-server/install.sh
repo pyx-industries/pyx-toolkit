@@ -43,7 +43,7 @@ pyx_install() {
   while [ -e "$dir" ]; do
     echo "The folder $dir is already there."
     case "$(git -C "$dir" config --get remote.origin.url 2>/dev/null)" in
-      "$url" | "${url%.git}" | "${url%.git}/" | git@github.com:pyx-industries/pyx-toolkit | git@github.com:pyx-industries/pyx-toolkit.git) same=yes ;;
+      "$url" | "${url%.git}" | "${url%.git}/" | git@github.com:pyx-industries/pyx-toolkit | git@github.com:pyx-industries/pyx-toolkit.git | ssh://git@github.com/pyx-industries/pyx-toolkit.git) same=yes ;;
       *) same=no ;;
     esac
     if [ "$same" = yes ]; then
