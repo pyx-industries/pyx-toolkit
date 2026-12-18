@@ -620,6 +620,89 @@ describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () =
     expect(rows).toHaveLength(0);
   });
 
+  describe('a member\'s DCC carries only what the schema lists (REREVIEW-52)', () => {
+    const ME = 'did:web:community.pyx.io:users:alice';
+    const COMPETITOR = { type: ['Party'], id: 'did:web:competitor.example.com', name: 'Competitor Pty Ltd' };
+    const attempt = async (subject: unknown) => {
+      const { prisma, rows } = makePrismaStub();
+      const riClient = client();
+      const sign = vi.spyOn(riClient, 'issueCredential');
+      const out = await issueCredential({
+        prisma, riClient, user, appPublicUrl: APP_URL, config,
+        kind: DCC_KIND, credentialName: 'x', subject: subject as Record<string, unknown>,
+      }).catch((e: unknown) => e);
+      return { out, signed: sign.mock.calls.length, rows: rows.length };
+    };
+    const firstAssessment = (change: (a: Record<string, unknown>) => void) => {
+      const s = dccSubject() as Record<string, any>;
+      change(s.conformityAssessment[0]);
+      return s;
+    };
+
+    it.each([
+      [
+        'a competitor at the top of the subject, outside any assessment',
+        { ...dccSubject(), assessedOrganisation: COMPETITOR },
+        '/credentialSubject/assessedOrganisation must be left out',
+      ],
+      [
+        'a competitor under a misspelt key in an assessment',
+        firstAssessment((a) => {
+          a.conformance = false;
+          a.assessedOrganization = COMPETITOR;
+        }),
+        '/credentialSubject/conformityAssessment/0/assessedOrganization must be left out',
+      ],
+      [
+        'a company name tucked into the type of "issued to"',
+        { ...dccSubject(), issuedToParty: { type: ['Party', 'BHP Group Limited ABN 49004028077'], id: ME, name: 'Alice' } },
+        '/credentialSubject/issuedToParty/type must be ["Party"]',
+      ],
+      [
+        'a company name tucked into the type of the organisation assessed',
+        firstAssessment((a) => {
+          a.assessedOrganisation = { type: ['Party', 'Competitor Pty Ltd'], id: ME, name: 'Alice' };
+        }),
+        '/credentialSubject/conformityAssessment/0/assessedOrganisation/type must be ["Party"]',
+      ],
+      [
+        'a company name tucked into the subject\'s own type',
+        { ...dccSubject(), type: ['ConformityAttestation', 'Competitor Pty Ltd fails'] },
+        '/credentialSubject/type must be ["ConformityAttestation"]',
+      ],
+      [
+        'a company name tucked into an assessment\'s type',
+        firstAssessment((a) => {
+          a.type = ['ConformityAssessment', 'Competitor Pty Ltd'];
+        }),
+        '/credentialSubject/conformityAssessment/0/type must be ["ConformityAssessment"]',
+      ],
+      [
+        'a __proto__ key from JSON on the subject',
+        { ...JSON.parse('{"__proto__":{"name":"Competitor Pty Ltd"}}'), ...dccSubject() },
+        '/credentialSubject/__proto__ must be left out',
+      ],
+    ])('refuses %s, before signing or storing', async (_, subject, problem) => {
+      const r = await attempt(subject);
+      expect(r.out).toBeInstanceOf(CredentialRefusedError);
+      expect((r.out as CredentialRuleError).problems.some((p) => p.startsWith(problem)), (r.out as Error).message).toBe(true);
+      expect(r.signed).toBe(0);
+      expect(r.rows).toBe(0);
+    });
+
+    it('still signs a DCC about the member\'s own organisation, with every listed key it uses', async () => {
+      const r = await attempt(
+        firstAssessment((a) => {
+          a.conformance = true;
+          a.assessedOrganisation = { type: ['Party'], id: ME, name: 'Alice' };
+        }),
+      );
+      expect(r.out).not.toBeInstanceOf(Error);
+      expect(r.signed).toBe(1);
+      expect(r.rows).toBe(1);
+    });
+  });
+
   it('gives both kinds of refusal one base class, so an app can catch them together', async () => {
     const { prisma } = makePrismaStub();
     const riClient = client();

@@ -121,6 +121,11 @@ export const DCC_V1_TEMPLATE_DIGEST = 'zQmTtMYXgwMjXw2pGZcPn22jHoXSysayqsxDLDYWo
  * `@pyx-industries/credential-form` (pyx-toolkit #51), so the server is never
  * looser than the form. Products and facilities it assesses aren't tied to
  * the member here; that's left to the app.
+ * The schema leaves the subject and each assessment open to other keys, and
+ * the template's "All details" box prints them all, so a member's DCC may
+ * only use the keys the schema lists there. Otherwise another party could
+ * ride along under a key UNTP doesn't have, such as `assessedOrganization`.
+ * For the same reason a `type` is the schema's own one-word list, or left out.
  */
 export function dccSelfDeclarationRules(payload: Record<string, unknown>): string[] {
   const subject = (payload.credentialSubject ?? {}) as Record<string, unknown>;
@@ -155,6 +160,12 @@ export function dccSelfDeclarationRules(payload: Record<string, unknown>): strin
         }
       });
     }
+  });
+  problems.push(...listedOnlyProblems('/credentialSubject', subject, DCC_SUBJECT_KEYS));
+  problems.push(...exactTypeProblems('/credentialSubject', subject, 'ConformityAttestation'));
+  assessments.forEach((assessment, i) => {
+    problems.push(...listedOnlyProblems(`/credentialSubject/conformityAssessment/${i}`, assessment, DCC_ASSESSMENT_KEYS));
+    problems.push(...exactTypeProblems(`/credentialSubject/conformityAssessment/${i}`, assessment, 'ConformityAssessment'));
   });
   const issuer = (payload.issuer ?? {}) as { id?: unknown; name?: unknown };
   problems.push(
@@ -198,7 +209,32 @@ function memberPartyProblems(
       }
     }
   }
+  problems.push(...exactTypeProblems(at, party, 'Party'));
   return problems;
+}
+
+type SchemaDefs = { $defs?: Record<string, { properties?: Record<string, unknown> }> };
+const schemaKeys = (def: string): ReadonlySet<string> =>
+  new Set(Object.keys((dccSchema as SchemaDefs).$defs?.[def]?.properties ?? {}));
+/** The keys the DCC schema lists for the subject and for one assessment. */
+const DCC_SUBJECT_KEYS = schemaKeys('ConformityAttestation');
+const DCC_ASSESSMENT_KEYS = schemaKeys('ConformityAssessment');
+
+/** A key the schema doesn't list on this object, in a member's DCC. */
+function listedOnlyProblems(at: string, obj: unknown, listed: ReadonlySet<string>): string[] {
+  if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) return [];
+  return Object.keys(obj)
+    .filter((key) => !listed.has(key))
+    .map((key) => `${at}/${key} must be left out: UNTP's DCC has no such field here, and it would be signed as the member's own`);
+}
+
+/** A `type` with anything besides the schema's one name, in a member's DCC. Left out is fine. */
+function exactTypeProblems(at: string, obj: unknown, name: string): string[] {
+  if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) return [];
+  const type = (obj as Record<string, unknown>).type;
+  if (type === undefined) return [];
+  if (Array.isArray(type) && type.length === 1 && type[0] === name) return [];
+  return [`${at}/type must be ["${name}"]: anything more would be signed as the member's own`];
 }
 
 export const DCC_KIND: CredentialKind = {
