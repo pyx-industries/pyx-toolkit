@@ -50,6 +50,8 @@ Each question shows a suggested answer in square brackets. Press Enter alone to 
 
 **7. Checking this computer.** You see a line with OK for each check: Docker installed and answering, docker compose, git, curl, openssl, Docker's memory, free disk space and the ports. If a check fails, it says what's wrong and what to do, and stops without changing anything. If a port is in use, it names the program if it can. Close that program and press Enter.
 
+   **On Linux, if something is missing** (Docker, Compose, git, curl or openssl), it lists the exact commands that would install it and asks "Install them now?". Type yes to let it run them, or no to install them yourself. They use `sudo`, which asks for your computer password itself. If it adds you to the docker group, sign out and in again (or run `newgrp docker`), then run the same command again. On a Mac it installs nothing: install Docker Desktop and the Xcode tools first (Part 1).
+
 **8. Your organisation.** Type your organisation's name exactly as it should be on your records and your DID, for example "River Bend Timber Pty Ltd". At most 100 characters. You can't change it later.
 
 **9. Your sign-in.** A username for http://localhost:4200, `owner` if you press Enter. Use small letters, digits, dot and dash. Then a password:
@@ -148,6 +150,7 @@ It lists what it will remove: the parts that run, your data (signed records, you
 What stays afterwards:
 - **The kit's folder,** with `MY-PASSWORDS.txt`. Put it in the Trash if you don't need it any more.
 - **Docker's build cache,** several GB. If Docker had no images and no build cache before you set up this kit, it offers to clear those too, with its own `yes`. Answer no if you built or downloaded anything else in Docker since then. Otherwise it leaves them and tells you, because it can't tell this kit's share apart. You can clear them yourself later with `docker builder prune --all`, then `docker image prune --all`.
+- **Docker itself,** and anything else the setup installed for you on Linux (with Docker's package source and your place in the `docker` group). Other programs may use Docker, so it stays. WHAT-THE-SCRIPT-DOES.md, "How to undo it", has the commands to remove it.
 
 ## What this can't do yet
 
