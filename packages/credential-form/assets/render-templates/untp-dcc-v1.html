@@ -69,7 +69,9 @@
 {{#*inline "when"}}{{#if on}}{{> date}} <span class="muted">at {{on.[11]}}{{on.[12]}}:{{on.[14]}}{{on.[15]}} {{> zone [+]="yes" [-]="yes"}}</span>{{/if}}{{/inline}}
 {{!-- Codes in words. A code that isn't listed here shows as it is. --}}
 {{#*inline "named"}}{{#with (lookup . code)}}{{this}}{{else}}{{code}}{{/with}}{{/inline}}
-{{#*inline "measure"}}<span class="figure">{{value}} {{unit}}</span>{{#if upperTolerance}} (or up to {{upperTolerance}} more){{/if}}{{#if lowerTolerance}} (or up to {{lowerTolerance}} less){{/if}}{{/inline}}
+{{!-- Units in short words (UN/ECE Recommendation 20), as `UNIT_SYMBOLS` in src/units.ts says. --}}
+{{#*inline "unit"}}{{> named code=unit KGM="kg" GRM="g" TNE="t" LTR="L" MTR="m" MTK="m²" MTQ="m³" H87="piece(s)" EA="each"}}{{/inline}}
+{{#*inline "measure"}}<span class="figure">{{value}} {{> unit}}</span>{{#if upperTolerance}} (or up to {{upperTolerance}} more){{/if}}{{#if lowerTolerance}} (or up to {{lowerTolerance}} less){{/if}}{{/inline}}
 {{#*inline "kind"}}{{> named code=credentialSubject.attestationType certification="Certificate" declaration="Declaration" inspection="Inspection report" testing="Test report" verification="Verification report" validation="Validation report" calibration="Calibration report"}}{{/inline}}
 {{#*inline "assessor"}}{{> named code=credentialSubject.assessorLevel [3rdParty]="An independent third party" self="The organisation itself" commercial="A related or paid party" buyer="A buyer" membership="An industry or membership body" hybrid="An outside party, using what it was told" unspecified="Not stated"}}{{/inline}}
 {{#*inline "backing"}}{{> named code=credentialSubject.assessmentLevel [authority-globalmra]="Accreditation, under the global arrangement" [authority-extended-mra]="Accreditation, plus a peer review" [authority-mandate]="A government mandate" [authority-peer]="A government peer review" [authority-benchmark]="A benchmarking body, by UNIDO rules" [scheme-cab]="The scheme, which approved the assessor" [scheme-self]="The scheme, which did the assessing" [no-endorsement]="Nobody, or not stated"}}{{/inline}}
