@@ -6,6 +6,7 @@ COPY packages ./packages
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force && rm -rf packages && mkdir /data && chown node:node /data
 COPY src ./src
 COPY public ./public
+COPY templates ./templates
 USER node
 ENV NODE_ENV=production PORT=4200 DB_PATH=/data/issuer.db
 VOLUME /data

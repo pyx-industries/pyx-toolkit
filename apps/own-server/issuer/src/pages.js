@@ -2,7 +2,7 @@
 import { groups } from './form.js';
 
 class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
-const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const put = (v) => (v instanceof Safe ? v.s : Array.isArray(v) ? v.map(put).join('') : v === null || v === undefined || v === false ? '' : esc(v));
 export const html = (parts, ...values) => new Safe(parts.reduce((out, p, i) => out + p + (i < values.length ? put(values[i]) : ''), ''));
 
@@ -107,6 +107,13 @@ const checked = (o) => html`<div class="check ${o.kind}"><p class="verdict">${o.
 ${o.checks.length ? html`<ul class="points">${o.checks.map((c) => html`<li><span class="result ${KIND[c.result]}">${WORDS[c.result]}</span> ${c.what}</li>`)}</ul>` : ''}${o.at ? html`<p class="quiet">Checked by your RI on ${moment(o.at)}</p>` : ''}</div>`;
 export const result = ({ id, outcome: o }) => html`<div id="result" aria-live="polite"${o.kind === 'busy' ? html` aria-busy="true" data-poll="/records/${id}/result"` : ''}>${checked(o)}</div>`;
 const table = (rows) => html`<dl>${rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${isLink(v) ? html`<span class="code">${v}</span>` : lines(v)}</dd></div>`)}</dl>`;
+// What the record says: filled in by the record's own template when there is one, else our plain list, saying why.
+const says = ({ name, look, rows, technical }) => html`<h2>What the record says</h2>
+${look?.src ? html`<p class="quiet">Shown with the template the record names: ${look.name}, <span class="code">${look.where}</span></p>
+<iframe class="record" src="${look.src}" title="${name}, shown with its own template" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+<p><a href="${look.src}" target="_blank" rel="noopener">Open it on a page of its own</a></p>`
+    : html`${look?.problem ? html`<p class="quiet">${look.problem} So it's shown here in plain words.</p>` : ''}${table(rows)}`}
+<details><summary>Who signed it, and the technical details</summary>${table(technical)}</details>`;
 const copy = (id, label, value) => html`<div class="copy"><label for="${id}">${label}</label><div><input id="${id}" value="${value}" readonly><button type="button" class="second" data-copy="${id}" data-js hidden>Copy</button></div></div>`;
 
 export const record = (r) => html`${r.notice ? html`<div class="note ok" role="status"><strong>${r.notice}</strong></div>` : ''}
@@ -118,9 +125,7 @@ ${result(r)}
 <form method="post" action="/records/${r.id}/check" data-once="Asking your RI">${csrf(r.who)}<p><button>Check again</button></p></form>
 ${r.depends.length ? html`<h2>What still depends on others</h2><p>You have your own copy of this record, but it wasn't signed on this server. Every check still needs these pages to be online:</p>
 <ul class="depends">${r.depends.map(([what, where]) => html`<li>${what}: <span class="code">${where}</span></li>`)}</ul><p>If they go offline, the record itself stays here, but nobody can check it any more.</p>` : ''}
-<h2>What the record says</h2>
-${r.unread ? alert("The details can't be shown", r.unread) : html`${table(r.rows)}
-<details><summary>Who signed it, and the technical details</summary>${table(r.technical)}</details>`}
+${r.unread ? html`<h2>What the record says</h2>${alert("The details can't be shown", r.unread)}` : says(r)}
 <h2>Share it</h2>
 ${r.shareUrl ? html`${copy('share', 'Link to this record', r.shareUrl)}<p class="quiet">This link is for people.${r.fileUrl ? ' The playground needs the other address, further down this page.' : ''}</p>${r.local ? html`<p class="quiet">This link only works on this computer, because the kit runs on "localhost". With a web address of your own it works for everyone.</p>` : ''}` : html`<p>This record has no link on this server. Send people the file, or the link they already had.</p>`}
 ${r.unread ? '' : html`<p><a class="button second" href="/records/${r.id}/download">Download the record (.json)</a></p>`}
@@ -130,13 +135,13 @@ ${r.fileUrl ? html`${copy('file', 'Address of the record file', r.fileUrl)}<ol><
     : html`<ol><li>Download the record with the button above.</li><li>In the playground, drop the file in the box "Drag and drop, or click to select".</li><li>A green tick behind the record means it passed. Press the record to see each step.</li></ol>`}
 <p><a class="button second" href="${r.playgroundUrl}" target="_blank" rel="noopener"${r.fileUrl ? html` data-copy="file"` : ''}>Open in your playground</a> <span role="status" data-copied></span></p>`;
 
-export const shared = ({ name, trust, at, rows, technical }) => {
+export const shared = ({ name, trust, at, rows, technical, look }) => {
   const kind = trust.status === 'verified' ? 'ok' : trust.label === 'Not checked' ? 'noresult' : 'bad';
   return html`<h1>${name}</h1>
 <h2>The check</h2>
 <div class="check ${kind}"><p class="verdict">${kind === 'ok' ? 'Passed' : kind === 'bad' ? 'Failed' : 'No result'}</p><p>${kind === 'ok' ? "The signature is real, the record wasn't changed and it hasn't been cancelled." : kind === 'bad' ? "Don't rely on this record." : "The record couldn't be checked just now, so this says nothing about it, good or bad."}</p>
 ${kind === 'ok' ? '' : html`<p class="quiet">${trust.reason}</p>`}<p class="quiet">Checked by the issuer's own server on ${moment(at)}. You can also check the record yourself, with any tool for UN transparency records.</p></div>
-<h2>What the record says</h2>${table(rows)}<details><summary>Who signed it, and the technical details</summary>${table(technical)}</details>`;
+${says({ name, look, rows, technical })}`;
 };
 
 // ---- bringing over

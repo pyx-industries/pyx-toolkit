@@ -8,6 +8,7 @@ import { explain, outcome, RiProblem } from './ri.js';
 import { fetchRecord, FetchRefused, MAX_BYTES } from './fetch-guard.js';
 import { details, didPage, NotARecord, readRecord, unlock } from './record.js';
 import { readForm, toInput } from './form.js';
+import { createRenderer, NoTemplate } from './render.js';
 import * as pages from './pages.js';
 
 const asset = (name, type) => ({ body: readFileSync(new URL(`../public/${name}`, import.meta.url)), type });
@@ -15,6 +16,8 @@ const template = (name) => ({ body: readFileSync(new URL(import.meta.resolve(`@p
 const ASSETS = { '/style.css': asset('style.css', 'text/css; charset=utf-8'), '/app.js': asset('app.js', 'text/javascript; charset=utf-8'), '/icon.svg': asset('icon.svg', 'image/svg+xml') };
 // Signed into every record: viewers on other sites load this to show the record, so it's open to all.
 const TEMPLATES = { [DFR_V1_TEMPLATE_URL_PATH]: template('dfr-v1.html'), [DFR_V2_TEMPLATE_URL_PATH]: template('dfr-v2.html') };
+// A record shown with its own template is a page from somewhere else: it gets no scripts, nothing from other sites, and only this app may frame it.
+const VIEW = { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; sandbox allow-popups allow-popups-to-escape-sandbox", 'x-frame-options': 'SAMEORIGIN' };
 const NEXT = /^\/(library|issue|bring|did|records\/[\w-]{1,64})?$/, ID = /^[\w-]{1,64}$/;
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms).unref());
@@ -25,7 +28,7 @@ export function createApp(config, { store, login, ri, log = console.log }) {
   const own = new URL(config.publicUrl), secure = own.protocol === 'https:', local = /(^|\.)localhost$|^127\./.test(own.hostname);
   const COOKIE = 'dfr_issuer', LOGIN = 'dfr_issuer_login';
   const headers = {
-    'content-security-policy': `default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self' ${new URL(config.oidcIssuer).origin}; base-uri 'none'; frame-ancestors 'none'`,
+    'content-security-policy': `default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; frame-src 'self'; connect-src 'self'; form-action 'self' ${new URL(config.oidcIssuer).origin}; base-uri 'none'; frame-ancestors 'none'`,
     'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'cross-origin-opener-policy': 'same-origin', 'permissions-policy': 'camera=(), geolocation=(), microphone=()', 'cache-control': 'no-store',
     ...(secure ? { 'strict-transport-security': 'max-age=31536000' } : {}),
   };
@@ -35,6 +38,15 @@ export function createApp(config, { store, login, ri, log = console.log }) {
   const running = new Map(); // what's being made right now, so a second press waits for the first one
   const once = (key, make) => { let p = running.get(key); if (!p) { p = make().finally(() => running.delete(key)); running.set(key, p); } return p; };
   const inTime = (p, ms, text) => Promise.race([p, sleep(ms).then(() => { throw new RiProblem(text); })]);
+
+  const renderer = createRenderer({ own: Object.values(TEMPLATES).map((t) => t.body), storageUrl: config.storageUrl });
+  /** The record filled in by the template it names, or NoTemplate with the reason. */
+  async function shown(claims, trust, credentialUrl) {
+    const t = await renderer.templateFor(claims);
+    return { html: renderer.fill(t.body, claims, { trust, credentialUrl }), name: t.name, where: t.where };
+  }
+  const look = (src, p) => p.then((v) => ({ src, name: v.name, where: v.where }), (e) => ({ problem: e instanceof NoTemplate ? e.message : "The record's template couldn't be used." }));
+  const notShown = (e) => { if (e instanceof NoTemplate) return `<!doctype html><meta charset="utf-8"><title>Not shown</title><p style="font-family:system-ui,sans-serif">${pages.esc(e.message)}</p>`; throw e; };
 
   const user = () => { const o = store.organisation(); return { id: 'this-server', username: o.slug, displayName: o.name }; };
   const didConfig = { didHost: config.didHost, aliasSlugPrefix: null };
@@ -92,19 +104,21 @@ export function createApp(config, { store, login, ri, log = console.log }) {
 
   async function recordPage(who, id, notice) {
     const r = await ri.record(id), b = row(r), issued = store.issuedByCredentialId(id), brought = store.broughtByRecord(id);
-    let d = null, unread = '';
+    let d = null, unread = '', claims = null;
     if (!r.storageUri) unread = "Your RI has no readable copy of this record, so there's nothing to show.";
-    else try { d = details(readRecord(unlock(await ri.file(r.storageUri), r.decryptionKey)).claims); } catch (e) { unread = e instanceof RiProblem || e instanceof NotARecord ? e.message : "The stored copy of this record can't be opened."; }
+    else try { claims = await claimsOf(r); d = details(claims); } catch (e) { unread = e instanceof RiProblem || e instanceof NotARecord ? e.message : "The stored copy of this record can't be opened."; }
     const from = /^https?:/.test(brought?.source ?? '') ? brought.source : null;
     const fileUrl = b.own ? (r.encrypted ? null : r.storageUri) : from;
     const shareUrl = issued ? `${config.publicUrl}/credentials/dfr/${issued.signedId}` : fileUrl;
     const signer = didPage(d?.issuerDid ?? r.credential?.issuerDid);
     return pages.record({
-      ...b, who, notice: NOTICE[notice], unread, rows: d?.rows ?? [], shareUrl, fileUrl, local: b.own && local, playgroundUrl: config.playgroundUrl,
+      ...b, who, notice: NOTICE[notice], unread, rows: d?.rows ?? [], look: claims ? await look(`/records/${id}/view`, shown(claims, trustOf(b.outcome))) : null, shareUrl, fileUrl, local: b.own && local, playgroundUrl: config.playgroundUrl,
       technical: d ? technical(d) : [],
       depends: b.own ? [] : [signer && ['The DID page, with the public key', signer], ...(d?.statusLists ?? []).map((s) => ['The status list, which says whether it has been cancelled', s])].filter(Boolean),
     });
   }
+  const claimsOf = async (r) => readRecord(unlock(await ri.file(r.storageUri), r.decryptionKey)).claims;
+  const trustOf = (o) => ({ class: o.kind === 'ok' ? 'verified' : 'unverified', label: o.label });
   const technical = (d) => [['Signed by', d.issuerName], ["The signer's DID", d.issuerDid], ['Valid from', d.validFrom], ['Valid until', d.validUntil], ["The record's ID", d.id], ...d.statusLists.map((s) => ['Status list', s])].filter(([, v]) => v);
 
   const recent = new Map(); // the open page asks the RI at most once every ten seconds for one record
@@ -113,9 +127,11 @@ export function createApp(config, { store, login, ri, log = console.log }) {
     if (!row?.credentialId) throw new Stop(404, 'There is no record here', 'Check the link. It has to be copied completely.', '/', 'To the front page');
     const had = recent.get(signedId);
     if (had && Date.now() - had.at < 10_000) return had.page;
-    const page = loadAndVerifyDfr(store.prisma, signedId, config.publicUrl, ri.client).then((v) => {
-      const d = details(v.claims);
-      return { name: row.credentialName, body: pages.shared({ name: row.credentialName, trust: v.trust, at: new Date().toISOString(), rows: d.rows, technical: technical(d) }) };
+    const page = loadAndVerifyDfr(store.prisma, signedId, config.publicUrl, ri.client).then(async (v) => {
+      const d = details(v.claims), credentialUrl = `${config.publicUrl}/credentials/dfr/${signedId}`;
+      const own = shown(v.claims, { class: v.trust.status === 'verified' ? 'verified' : 'unverified', label: v.trust.label }, credentialUrl);
+      own.catch(() => {});
+      return { name: row.credentialName, own, body: pages.shared({ name: row.credentialName, trust: v.trust, at: new Date().toISOString(), rows: d.rows, technical: technical(d), look: await look(`${new URL(credentialUrl).pathname}/view`, own) }) };
     });
     recent.set(signedId, { at: Date.now(), page }); page.catch(() => recent.delete(signedId));
     if (recent.size > 500) recent.delete(recent.keys().next().value);
@@ -161,7 +177,8 @@ export function createApp(config, { store, login, ri, log = console.log }) {
         return go(s.next, [cookie(COOKIE, s.token, s.seconds), cookie(LOGIN, '', 0)]);
       }
       if (get && path === '/signed-out') return page('Signed out', pages.signedOut({ noAnswer: url.searchParams.has('login-server') }));
-      const shared = /^\/credentials\/dfr\/([\w-]{1,64})$/.exec(path);
+      const shared = /^\/credentials\/dfr\/([\w-]{1,64})(\/view)?$/.exec(path);
+      if (get && shared && shared[2]) { const s = await sharedPage(shared[1]); return send(200, await s.own.then((v) => v.html, notShown), 'text/html; charset=utf-8', VIEW); }
       if (get && shared) { const s = await sharedPage(shared[1]); return page(s.name, s.body); }
 
       // From here on only for the owners.
@@ -224,12 +241,17 @@ export function createApp(config, { store, login, ri, log = console.log }) {
         } catch (e) { const p = explain(e); if (!p) throw e; return page('Library', pages.library({ rows: [], total: 0, q, problem: p.message }), { status: 502 }); }
       }
 
-      const one = /^\/records\/([^/]+)(\/(result|check|download))?$/.exec(path);
+      const one = /^\/records\/([^/]+)(\/(result|check|download|view))?$/.exec(path);
       if (one && ID.test(one[1])) {
         const [, id, , what] = one;
         if (get && !what) { const body = await recordPage(who, id, url.searchParams.get('done')); return page('Record', body, { refresh: String(body).includes('data-poll=') }); }
         if (get && what === 'result') { const r = await ri.record(id); return send(200, String(pages.result({ id, outcome: outcome(r) }))); }
         if (!get && what === 'check') { await ri.startCheck(id); return go(`/records/${id}`); }
+        if (get && what === 'view') {
+          const r = await ri.record(id);
+          if (!r.storageUri) throw new Stop(404, "There's nothing to show", 'Your RI has no copy of this record.', `/records/${id}`, 'Back to the record');
+          return send(200, await shown(await claimsOf(r), trustOf(outcome(r))).then((v) => v.html, notShown), 'text/html; charset=utf-8', VIEW);
+        }
         if (get && what === 'download') {
           const r = await ri.record(id);
           if (!r.storageUri) throw new Stop(404, "There's no file to download", 'Your RI has no copy of this record.', `/records/${id}`, 'Back to the record');
