@@ -12,8 +12,11 @@ import { createRenderer, NoTemplate } from './render.js';
 import * as pages from './pages.js';
 
 const asset = (name, type) => ({ body: readFileSync(new URL(`../public/${name}`, import.meta.url)), type });
+const maybe = (name, type) => { try { return asset(name, type); } catch { return undefined; } }; // the footer's logo, which may be taken out
 const template = (name) => ({ body: readFileSync(new URL(import.meta.resolve(`@pyx-industries/dfr-issuer/templates/${name}`))), type: 'text/html; charset=utf-8' });
 const ASSETS = { '/style.css': asset('style.css', 'text/css; charset=utf-8'), '/app.js': asset('app.js', 'text/javascript; charset=utf-8'), '/icon.svg': asset('icon.svg', 'image/svg+xml') };
+const logo = maybe('pyx-logo.svg', 'image/svg+xml');
+if (logo) ASSETS['/pyx-logo.svg'] = logo;
 // Signed into every record: viewers on other sites load this to show the record, so it's open to all.
 const TEMPLATES = { [DFR_V1_TEMPLATE_URL_PATH]: template('dfr-v1.html'), [DFR_V2_TEMPLATE_URL_PATH]: template('dfr-v2.html') };
 // A record shown with its own template is a page from somewhere else: it gets no scripts, nothing from other sites, and only this app may frame it.
@@ -244,7 +247,7 @@ export function createApp(config, { store, login, ri, log = console.log }) {
       const one = /^\/records\/([^/]+)(\/(result|check|download|view))?$/.exec(path);
       if (one && ID.test(one[1])) {
         const [, id, , what] = one;
-        if (get && !what) { const body = await recordPage(who, id, url.searchParams.get('done')); return page('Record', body, { refresh: String(body).includes('data-poll=') }); }
+        if (get && !what) { const body = await recordPage(who, id, url.searchParams.get('done')); return page('Record', body, { refresh: String(body).includes('data-every=') ? 10 : String(body).includes('data-poll=') ? 3 : 0 }); }
         if (get && what === 'result') { const r = await ri.record(id); return send(200, String(pages.result({ id, outcome: outcome(r) }))); }
         if (!get && what === 'check') { await ri.startCheck(id); return go(`/records/${id}`); }
         if (get && what === 'view') {

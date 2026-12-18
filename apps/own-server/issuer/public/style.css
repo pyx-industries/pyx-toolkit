@@ -1,7 +1,8 @@
 :root { --ink: #16191d; --soft: #525a64; --line: #c9ced5; --fill: #f3f5f7; --act: #0b4f8a; --ok: #12633a; --bad: #a11616; --warn: #7a4b00; }
 * { box-sizing: border-box; }
 html { font: 100%/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fff; -webkit-text-size-adjust: 100%; }
-body { margin: 0; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+body > main { flex: 1 0 auto; width: 100%; }
 .wide { max-width: 60rem; margin: 0 auto; padding: 0 1.25rem; }
 main { padding-top: 2rem !important; padding-bottom: 5rem !important; }
 main:focus { outline: none; }
@@ -70,7 +71,7 @@ tbody th { font-weight: 600; width: 32%; }
 td .quiet { display: block; }
 
 .result { font-weight: 600; white-space: nowrap; }
-.result.ok { color: var(--ok); } .result.bad { color: var(--bad); } .result.warn { color: var(--warn); white-space: normal; } .result.none, .result.noresult, .result.busy { color: var(--soft); }
+.result.ok { color: var(--ok); } .result.bad { color: var(--bad); } .result.warn { color: var(--warn); white-space: normal; } .result.none, .result.noresult, .result.busy, .result.slow { color: var(--soft); }
 .check { border: 1px solid var(--line); border-left: 6px solid var(--soft); border-radius: 6px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; max-width: 46rem; }
 .check.ok { border-left-color: var(--ok); } .check.bad { border-left-color: var(--bad); } .check.warn { border-left-color: var(--warn); }
 .check > :last-child { margin-bottom: 0; }
@@ -99,3 +100,14 @@ summary { cursor: pointer; padding: .6rem 0; color: var(--act); }
   td .quiet { grid-column: 2; }
 }
 @media (prefers-reduced-motion: no-preference) { button, .button { transition: background-color .12s; } }
+
+footer.pyx { background: #16191d; color: #e4e7eb; font-size: .94rem; }
+footer.pyx .wide { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; padding-top: 1.25rem; padding-bottom: 1.25rem; }
+footer.pyx a { color: #fff; }
+footer.pyx a:hover { color: #efd765; }
+footer.pyx :focus-visible { outline-color: #efd765; }
+.pyx-mark { display: inline-flex; align-items: center; gap: .6rem; font-weight: 600; text-decoration: none; }
+.pyx-mark img { display: block; height: 2.5rem; width: auto; }
+footer.pyx nav { margin-left: auto; gap: .25rem 1.5rem; }
+footer.pyx nav a { color: #fff; text-decoration: underline; padding: .35rem 0; border: 0; }
+@media (max-width: 44rem) { footer.pyx nav { margin-left: 0; display: flex; order: 0; width: auto; } }

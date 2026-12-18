@@ -39,13 +39,15 @@ for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('cl
 async function poll() {
   const box = document.querySelector('[data-poll]');
   if (!box) return;
-  await new Promise((r) => setTimeout(r, 1200));
+  await new Promise((r) => setTimeout(r, Number(box.dataset.every) || 1200));
   try {
     const r = await fetch(box.dataset.poll, { headers: { accept: 'text/html' } });
     if (r.redirected || r.status === 401) return location.reload();
     if (r.ok) {
       const fresh = new DOMParser().parseFromString(await r.text(), 'text/html').getElementById('result');
       if (!fresh.dataset.poll) { box.innerHTML = fresh.innerHTML; box.removeAttribute('aria-busy'); box.removeAttribute('data-poll'); times(box); return; }
+      // Still checking, but maybe for longer now: show that, and ask less often.
+      if (fresh.dataset.every && !box.dataset.every) { box.innerHTML = fresh.innerHTML; box.dataset.every = fresh.dataset.every; }
     }
   } catch { /* the server is away for a moment: ask again */ }
   poll();

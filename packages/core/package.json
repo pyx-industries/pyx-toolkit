@@ -1,7 +1,7 @@
 {
   "name": "@pyx-industries/core",
   "version": "0.1.0",
-  "description": "Shared foundation for @pyx-industries/* UNTP deployment-feature packages. Fastify plugin surface, auth hooks, Prisma base + UserProfile, config framework. Peer-dep for every other package.",
+  "description": "Shared base for the @pyx-industries/* UNTP deployment-feature packages. Holds the UserProfile Prisma fragment and the pyx-compose-schema command. Peer dependency of ri-client and dfr-issuer.",
   "keywords": [
     "untp",
     "pyx",

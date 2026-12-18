@@ -171,7 +171,9 @@ test('a record issued here is not called checked until somebody checked it', asy
   const v = s.records.get('rec1').verification; Object.assign(v, { generation: 3, summary: 'verified' }); v.checks.status = 'not_run'; assert.match((await b.go('/records/rec1')).text, /Passed, but one point not checked/);
   Object.assign(v, { summary: 'not_conformant' }); v.checks.proof = 'not_run'; assert.match((await b.go('/records/rec1')).text, /class="verdict">No result</); v.checks.proof = 'pass';
   Object.assign(v, { state: 'failed', summary: 'failed', failure: { message: 'no signer', code: 'X', retryable: true } }); assert.match((await b.go('/records/rec1')).text, /says nothing about the record/);
-  Object.assign(v, { state: 'pending' }); assert.match((await b.go('/records/rec1')).text, /Checking now/); v.requestedAt = new Date(Date.now() - 300_000).toISOString(); assert.match((await b.go('/records/rec1')).text, /No result yet/);
+  Object.assign(v, { state: 'pending' }); assert.match((await b.go('/records/rec1')).text, /Checking now/); v.requestedAt = new Date(Date.now() - 300_000).toISOString(); let t = (await b.go('/records/rec1')).text; assert.match(t, /Still checking/); assert.match(t, /tries again by itself/); assert.match(t, /data-every="10000"/);
+  assert.ok(!t.includes('start.sh')); assert.ok(!t.includes('No result')); assert.ok(!t.includes('What the RI said'));
+  v.requestedAt = new Date(Date.now() - 3_700_000).toISOString(); t = (await b.go('/records/rec1')).text; assert.match(t, /No result yet/); assert.match(t, /in an hour/); assert.match(t, /\.\/start\.sh/); assert.ok(!t.includes('data-poll'));
 });
 
 test('bringing over a file, twice, and one with a changed byte', async () => {
@@ -343,4 +345,16 @@ test('a page made of "<head" over and over is handled in time, and a fetched tem
   s.files.set('nodigest', '<p>{{name}}</p>');
   const r = await upload(b, s.signed(old({ name: 'No digest', renderMethod: [{ type: ['RenderTemplate2024'], url: `${s.url}/files/nodigest`, mediaType: 'text/html' }] })));
   assert.match(r.text, /without a digest, so it can&#39;t be checked and isn&#39;t used\. So it's shown here in plain words\./);
+});
+
+test('every page has the Pyx Community Tools footer, from public/footer.html', async () => {
+  const b = browser(), footer = (await readFile(new URL('../public/footer.html', import.meta.url), 'utf8')).replace(/<!--[\s\S]*?-->\s*/g, '');
+  for (const t of ['Community Tools', 'src="/pyx-logo.svg"', 'href="https://forum.community.pyx.io/"', 'href="https://chat.pyx.io/#narrow/stream/25-Community---UNTP-Topics"', '>Pyx Community forum</a>', '>Community chat</a>']) assert.ok(footer.includes(t), t);
+  assert.equal(footer.match(/<a /g).length, 3, 'the logo, the forum and the chat, nothing else');
+  const has = (t) => t.includes(`</main>${footer}</body>`);
+  assert.ok(has((await b.go('/')).text), 'signed out');
+  await b.signIn(); await b.post('/did', '/did', { organisation: 'River & Sons' });
+  for (const p of ['/library', '/issue', '/bring', '/did', '/records/nothing-here']) assert.ok(has((await b.go(p)).text), p);
+  const logo = await b.go('/pyx-logo.svg');
+  assert.equal(logo.status, 200); assert.equal(logo.headers.get('content-type'), 'image/svg+xml');
 });

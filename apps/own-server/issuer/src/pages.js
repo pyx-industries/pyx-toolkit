@@ -1,4 +1,5 @@
 // The pages. `html` escapes everything that's put into it, except what `html` made itself.
+import { readFileSync } from 'node:fs';
 import { groups } from './form.js';
 
 class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
@@ -13,15 +14,18 @@ const moment = (d) => (d && !Number.isNaN(Date.parse(d)) ? html`<time datetime="
 const lines = (t) => t.split('\n').map((l, i) => html`${i ? html`<br>` : ''}${l}`);
 const isLink = (t) => /^https?:\/\//.test(t);
 
+// The footer under every page is plain HTML in public/footer.html. Change that file, or delete it for no footer.
+const footer = (() => { try { return readFileSync(new URL('../public/footer.html', import.meta.url), 'utf8').replace(/<!--[\s\S]*?-->\s*/g, ''); } catch { return ''; } })();
+
 export function layout({ title, who, here, body, refresh }) {
   const tab = (path, name) => html`<a href="${path}"${here === path ? html` aria-current="page"` : ''}>${name}</a>`;
   return `<!doctype html>\n${html`<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} - Your own issuer</title>
-<link rel="stylesheet" href="/style.css"><link rel="icon" href="/icon.svg" type="image/svg+xml"><script src="/app.js" defer></script>${refresh ? html`<noscript><meta http-equiv="refresh" content="3"></noscript>` : ''}</head>
+<link rel="stylesheet" href="/style.css"><link rel="icon" href="/icon.svg" type="image/svg+xml"><script src="/app.js" defer></script>${refresh ? html`<noscript><meta http-equiv="refresh" content="${refresh}"></noscript>` : ''}</head>
 <body><a class="skip" href="#main">Skip to the page</a>
 <header><div class="wide"><span class="brand">Your own issuer</span>
 ${who?.allowed ? html`<nav aria-label="Pages">${tab('/library', 'Library')}${tab('/issue', 'Issue a record')}${tab('/bring', 'Bring over a record')}${tab('/did', 'Your DID')}</nav>` : ''}
 ${who ? html`<form class="out" method="post" action="/sign-out">${csrf(who)}<span>${who.name}</span><button class="plain">Sign out</button></form>` : ''}</div></header>
-<main id="main" tabindex="-1" class="wide">${body}</main></body></html>`}`;
+<main id="main" tabindex="-1" class="wide">${body}</main>${new Safe(footer)}</body></html>`}`;
 }
 const csrf = (who) => html`<input type="hidden" name="csrf" value="${who.csrf}">`;
 const alert = (title, text) => html`<div class="note bad" role="alert"><strong>${title}</strong><p>${text}</p></div>`;
@@ -102,10 +106,11 @@ const EXPLAIN = {
   noresult: "The check couldn't be finished, so this says nothing about the record, good or bad. Try again.",
   none: 'This record is signed, but nobody has checked it since. Press "Check again" to do it now.',
   busy: 'Your own RI is checking this record. That takes a few seconds, and this page shows the result by itself.',
+  slow: 'Your own RI is still checking this record. Usually a page the check needs, such as the DID page, is answering slowly, and the RI tries again by itself, sometimes for half an hour or more. This page shows the result by itself.',
 };
-const checked = (o) => html`<div class="check ${o.kind}"><p class="verdict">${o.label}</p><p>${EXPLAIN[o.kind]}</p>${o.why ? html`<p class="quiet">What the RI said: ${o.why}</p>` : ''}
+const checked = (o) => html`<div class="check ${o.kind}"><p class="verdict">${o.label}</p><p>${EXPLAIN[o.kind]}</p>${o.why ? html`<p class="quiet">What the RI said: ${o.why}</p>` : ''}${o.note ? html`<p class="quiet">${o.note}</p>` : ''}
 ${o.checks.length ? html`<ul class="points">${o.checks.map((c) => html`<li><span class="result ${KIND[c.result]}">${WORDS[c.result]}</span> ${c.what}</li>`)}</ul>` : ''}${o.at ? html`<p class="quiet">Checked by your RI on ${moment(o.at)}</p>` : ''}</div>`;
-export const result = ({ id, outcome: o }) => html`<div id="result" aria-live="polite"${o.kind === 'busy' ? html` aria-busy="true" data-poll="/records/${id}/result"` : ''}>${checked(o)}</div>`;
+export const result = ({ id, outcome: o }) => html`<div id="result" aria-live="polite"${o.kind === 'busy' || o.kind === 'slow' ? html` aria-busy="true" data-poll="/records/${id}/result"${o.kind === 'slow' ? html` data-every="10000"` : ''}` : ''}>${checked(o)}</div>`;
 const table = (rows) => html`<dl>${rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${isLink(v) ? html`<span class="code">${v}</span>` : lines(v)}</dd></div>`)}</dl>`;
 // What the record says: filled in by the record's own template when there is one, else our plain list, saying why.
 const says = ({ name, look, rows, technical }) => html`<h2>What the record says</h2>

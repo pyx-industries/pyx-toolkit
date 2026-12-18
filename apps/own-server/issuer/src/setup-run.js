@@ -105,7 +105,7 @@ async function result(r) {
     const o = outcome(await tryRi(`reading "${r.values.credentialName}" failed`, () => ri.record(r.id)));
     if (o.kind === 'ok' || o.kind === 'warn' || o.kind === 'bad') return o;
     // A new record's first check was started when it was issued: give that one half a minute before asking again.
-    if (again && o.kind !== 'busy' && (!r.made || Date.now() - from > 30_000)) { again = false; await tryRi('starting the check failed', () => ri.startCheck(r.id)); }
+    if (again && o.kind !== 'busy' && o.kind !== 'slow' && (!r.made || Date.now() - from > 30_000)) { again = false; await tryRi('starting the check failed', () => ri.startCheck(r.id)); }
     if (Date.now() > until) return o;
     await sleep(1500);
   }

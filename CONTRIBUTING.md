@@ -10,15 +10,16 @@ Thanks for considering a contribution. This repo hosts the open-source `@pyx-ind
 
 ## Pull request flow
 
-1. **Fork + branch**. Name the branch `<package>/<short-description>` where `<package>` is the directory under `packages/` (or `apps/`) you're touching, e.g. `dfr-issuer/fix-did-doc-caching`.
-2. **Changeset**. For any user-visible change, add a changeset (`npx changeset`) describing what changed at what semver level.
-3. **Tests**. Every package has its own test suite. Add tests for behaviour changes.
-4. **Eject-design invariants** (per [ARC-001-EJM-v1.0](https://github.com/pyx-industries/pyx-trust-architecture)):
+1. **Start with an issue**. Before writing code, open an issue that says why the change is needed, what done looks like and how you plan to build it. For anything non-trivial, open a discussion first (see above), then an issue for the piece of work you agreed on.
+2. **Fork + branch**. Name the branch `<package>/<short-description>` where `<package>` is the directory under `packages/` (or `apps/`) you're touching, e.g. `dfr-issuer/fix-did-doc-caching`. When you open the pull request, put `Closes #N` in its description, where `#N` is the issue from step 1.
+3. **Changeset**. For any user-visible change, add a changeset (`npx changeset`) describing what changed at what semver level.
+4. **Tests**. Every package has its own test suite. Add tests for behaviour changes.
+5. **Eject-design invariants** (per [ARC-001-EJM-v1.0](https://github.com/pyx-industries/pyx-trust-architecture)):
    - **E-2**: no Pyx-domain hardcoding. Domain strings flow from config. CI will fail on `community.pyx.io` / `ri.community.pyx.io` / etc. literals outside of `*.env.example`, docs, and the single config file per package.
    - **E-3**: RI-native issuance. No parallel issuance stacks; everything goes through `@pyx-industries/ri-client`.
    - **E-5**: dependency contract. New external deps need a line in the package's README explaining why.
    - **E-7**: packaging. No new deployment-feature code starts in ta-dash or any other closed consumer — it starts here, in `packages/`.
-5. **`@pyx-industries/core` additions** — every addition to `@pyx-industries/core`'s public surface must cite the consuming feature that demanded it (in the PR description AND the changeset entry). Graduate-to-core happens on *second use*, not first. See [ADR-002](https://github.com/pyx-industries/pyx-community-ta-dash/blob/main/docs/adr/002-monorepo-package-split.md) D7.
+6. **`@pyx-industries/core` additions** — every addition to `@pyx-industries/core`'s public surface must cite the consuming feature that demanded it (in the PR description AND the changeset entry). Graduate-to-core happens on *second use*, not first. See [ADR-002](https://github.com/pyx-industries/pyx-community-ta-dash/blob/main/docs/adr/002-monorepo-package-split.md) D7.
 
 ## Governance
 
