@@ -116,8 +116,20 @@ This sets up your own server on this computer: an issuer page, the UN's Referenc
 a login and a signer, in Docker. Everything stays on this computer: the addresses work only here,
 and nothing contacts Pyx.
 
-The first time takes about 15 minutes and needs about 20 GB of free disk space.
-You'll answer a few questions first. Nothing is changed until you say start.
+What happens in the first start, about 15 minutes (9 to 23 in our tests):
+  1. Checks Docker, git, curl, openssl, memory, disk and ports. Changes nothing.
+  2. You answer a few questions. Still nothing is changed.
+  3. Downloads the UN's source code (one fixed version from GitHub) and ready-made parts:
+     the database, the login, the signer, its storage and a small web server.
+  4. Builds the UN's Reference Implementation and its playground from that source.
+     This is most of the time. The build uses nearly all the memory Docker has and
+     most of the processor, so the computer is slow and the fans may run until it ends.
+     Closing big programs helps. It needs about 20 GB of free disk space.
+  5. Starts every part and waits until each one answers.
+  6. Makes your DID, issues an example record and has the RI check it: "Passed".
+
+After the first time, starting again takes about a minute and builds nothing.
+Nothing is changed until you answer yes to "Start now?".
 END
 	say ''
 	yes_no 'Go on?' yes
