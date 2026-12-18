@@ -155,6 +155,34 @@ describe('issueCredential: a DPP through the generic path', () => {
     expect(await loadAndVerifyCredential(prisma, 'dcc', result.issuedCredential.id, APP_URL, riClient)).toBeNull();
   });
 
+  it('vouches only for a signed credential of the right kind', async () => {
+    const { prisma } = makePrismaStub();
+    const riClient = client();
+    const { issuedCredential } = await issueCredential({
+      prisma, riClient, user, appPublicUrl: APP_URL, config,
+      kind: DPP_KIND, credentialName: 'Yarn passport', subject: dppSubject(),
+    });
+    const realFetch = globalThis.fetch;
+    const stored = (claims: unknown) => {
+      const part = Buffer.from(JSON.stringify(claims)).toString('base64url');
+      return new Response(JSON.stringify({ id: `data:application/vc+jwt,e30.${part}.sig` }));
+    };
+    try {
+      // The stored credential says it is a DFR: not valid as a DPP, whatever the RI says.
+      globalThis.fetch = vi.fn(async () => stored({ type: ['DigitalFacilityRecord', 'VerifiableCredential'] }));
+      const other = await loadAndVerifyCredential(prisma, 'dpp', issuedCredential.id, APP_URL, riClient);
+      expect(other?.trust).toEqual({ status: 'unverified', label: 'Not valid', reason: "This isn't a Digital Product Passport." });
+
+      // The stored credential can't be read: no badge.
+      globalThis.fetch = vi.fn(async () => new Response('gone', { status: 404 }));
+      const unread = await loadAndVerifyCredential(prisma, 'dpp', issuedCredential.id, APP_URL, riClient);
+      expect(unread?.trust).toMatchObject({ status: 'unverified', label: 'Not checked' });
+      expect(unread?.claims).toBeNull();
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   it('signs the type it is given, not a fixed one', async () => {
     // A made-up kind with an open schema: if the type were assumed anywhere,
     // the RI record, the payload type or the address would show it.

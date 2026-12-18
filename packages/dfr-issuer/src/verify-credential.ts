@@ -3,7 +3,8 @@
  * keeps `loadAndVerifyDfr`). The same checks as for a DFR: the RI is asked
  * each time whether the credential is valid, and the badge also needs the
  * digest saved at issuing and our issuer. On top of that the signed claims
- * have to be the kind the row says, so a DPP page never vouches for
+ * have to be readable and of the kind the row says; when they can't be read
+ * the badge says it wasn't checked, so a DPP page never vouches for
  * something else.
  */
 
@@ -63,9 +64,12 @@ export async function loadAndVerifyCredential(
   const trust: TrustState =
     row.revokedAt !== null
       ? { status: 'unverified', label: 'Revoked', reason: 'Credential has been revoked.' }
-      : types && !types.includes(kind.credentialType)
-        ? { status: 'unverified', label: 'Not valid', reason: `This isn't a ${kind.title}.` }
-        : await checkWithRi(riClient, storageUri, parsedLib.data?.digestMultibase, row.userDid.did);
+      : !types
+        ? // Without the signed claims there's no telling what kind it is, so no badge.
+          { status: 'unverified', label: 'Not checked', reason: "The signed credential couldn't be read just now." }
+        : !types.includes(kind.credentialType)
+          ? { status: 'unverified', label: 'Not valid', reason: `This isn't a ${kind.title}.` }
+          : await checkWithRi(riClient, storageUri, parsedLib.data?.digestMultibase, row.userDid.did);
 
   return {
     id: row.id,
