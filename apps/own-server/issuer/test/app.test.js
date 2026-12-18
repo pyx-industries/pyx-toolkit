@@ -244,3 +244,15 @@ test('Alt+Shift+D fills the empty boxes and keeps what was typed', async () => {
   assert.deepEqual(boxes.map((b) => b.value), ['EXAMPLE River Bend Sawmill', 'My street', 'Victoria', 'AU']);
   assert.equal(said.textContent, 'The example is filled in. Look it over, then press "Issue the record".');
 });
+
+test('every page has the Pyx Community Tools footer, from public/footer.html', async () => {
+  const b = browser(), footer = (await readFile(new URL('../public/footer.html', import.meta.url), 'utf8')).replace(/<!--[\s\S]*?-->\s*/g, '');
+  for (const t of ['Community Tools', 'src="/pyx-logo.svg"', 'href="https://forum.community.pyx.io/"', 'href="https://chat.pyx.io/#narrow/stream/25-Community---UNTP-Topics"', '>Pyx Community forum</a>', '>Community chat</a>']) assert.ok(footer.includes(t), t);
+  assert.equal(footer.match(/<a /g).length, 3, 'the logo, the forum and the chat, nothing else');
+  const has = (t) => t.includes(`</main>${footer}</body>`);
+  assert.ok(has((await b.go('/')).text), 'signed out');
+  await b.signIn(); await b.post('/did', '/did', { organisation: 'River & Sons' });
+  for (const p of ['/library', '/issue', '/bring', '/did', '/records/nothing-here']) assert.ok(has((await b.go(p)).text), p);
+  const logo = await b.go('/pyx-logo.svg');
+  assert.equal(logo.status, 200); assert.equal(logo.headers.get('content-type'), 'image/svg+xml');
+});
