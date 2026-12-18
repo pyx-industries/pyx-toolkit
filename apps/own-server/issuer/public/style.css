@@ -102,7 +102,6 @@ summary { cursor: pointer; padding: .6rem 0; color: var(--act); }
 
 footer.pyx { background: #16191d; color: #e4e7eb; font-size: .94rem; }
 footer.pyx .wide { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; padding-top: 1.25rem; padding-bottom: 1.25rem; }
-footer.pyx p { margin: 0; flex-basis: 100%; color: #b9c0c8; }
 footer.pyx a { color: #fff; }
 footer.pyx a:hover { color: #efd765; }
 footer.pyx :focus-visible { outline-color: #efd765; }
