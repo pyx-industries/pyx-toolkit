@@ -1,0 +1,49 @@
+# Exit test only: lets your own server check a record from the Pyx community test copy.
+# Put this file next to compose.yml. bash start.sh picks it up by itself. Delete it to undo.
+#
+# The test copy's records are signed by did:web:vckit-api%3A3332:... , so every check opens
+# https://vckit-api:3332/... for the DID page and the status list. This adds one small part,
+# community-did, that answers to that name inside the kit, with a certificate from the kit's own
+# certificate authority (so the kit trusts it), and passes only DID pages and status lists on to
+# the test copy. The test copy is reached on this computer's port 13332 (the SSH tunnel).
+services:
+  community-did:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    environment:
+      COMMUNITY_UPSTREAM: ${COMMUNITY_UPSTREAM:-host.docker.internal:13332}
+    extra_hosts: ['host.docker.internal:host-gateway']
+    command:
+      - sh
+      - -c
+      - |
+        cat > /tmp/Caddyfile <<'END'
+        {
+        	admin off
+        	skip_install_trust
+        	auto_https disable_redirects
+        }
+        https://vckit-api:3332 {
+        	tls internal
+        	@public {
+        		method GET HEAD
+        		path */did.json /credentials/status/*
+        	}
+        	handle @public {
+        		reverse_proxy {$$COMMUNITY_UPSTREAM} {
+        			header_up Host vckit-api:3332
+        		}
+        	}
+        	handle {
+        		respond "Only DID pages and status lists of the community test copy." 404
+        	}
+        }
+        END
+        exec caddy run --config /tmp/Caddyfile --adapter caddyfile
+    volumes:
+      - did-ca-private:/data # the kit's own certificate authority, so the other parts trust this name
+    networks:
+      default:
+        aliases: [vckit-api]
+    depends_on:
+      did-https: { condition: service_healthy }

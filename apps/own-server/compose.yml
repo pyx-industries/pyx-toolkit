@@ -1,0 +1,291 @@
+# Your own server. Don't start this file by hand the first time: ./start.sh makes the
+# passwords, builds the parts that nobody publishes ready-made, and starts it in the right order.
+#
+# Two lines here only belong on your own machine:
+# - Every port is bound to 127.0.0.1, so nobody else on your network can reach it. Keep it that way.
+# - FETCH_ALLOW_PRIVATE_URLS lets a service open addresses on your own machine and network. On a
+#   server that others can reach, anyone could use that to look around inside. Never set it there.
+name: eject-kit
+
+x-restart: &restart
+  restart: unless-stopped
+  logging:
+    options: { max-size: 10m, max-file: '2' }
+
+x-healthcheck: &health
+  interval: 5s
+  timeout: 5s
+  retries: 60
+
+# The RI and its worker run the same image with the same settings.
+x-ri: &ri
+  <<: *restart
+  image: eject-kit-ri:${UNTP_COMMIT:?Start with ./start.sh}
+  environment: &ri-environment
+    RI_APP_URL: http://localhost:3003
+    RI_POSTGRES_HOST: db
+    RI_POSTGRES_PORT: 5432
+    RI_POSTGRES_USER: ri
+    RI_POSTGRES_PASSWORD: ${RI_DB_PASSWORD:?Start with ./start.sh}
+    RI_POSTGRES_DB: ri
+    DATA_ENCRYPTION_KEY: ${RI_DATA_KEY:?Start with ./start.sh}
+    DEPLOYMENT_ENVIRONMENT: local
+    FETCH_ALLOW_PRIVATE_URLS: 'true' # own machine only, see the top of this file
+    NODE_EXTRA_CA_CERTS: /ca/root.crt
+    NODE_OPTIONS: --max-old-space-size=384
+    CHECKPOINT_DISABLE: '1' # Prisma doesn't report to its makers at every start
+  volumes:
+    - did-ca:/ca:ro
+
+services:
+  # One database server for the RI, the signer and the login: each has its own database and user.
+  db:
+    <<: *restart
+    image: postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+    environment:
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Start with ./start.sh}
+      RI_DB_PASSWORD: ${RI_DB_PASSWORD}
+      SIGNER_DB_PASSWORD: ${SIGNER_DB_PASSWORD:?Start with ./start.sh}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Start with ./start.sh}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./config/postgres/databases.sh:/docker-entrypoint-initdb.d/databases.sh:ro
+    healthcheck:
+      <<: *health
+      # Over TCP: while the databases are being made it only listens on its socket.
+      test: ['CMD', 'pg_isready', '-q', '-h', '127.0.0.1', '-U', 'postgres']
+
+  # The login. `start-dev` is Keycloak's mode for one machine without https.
+  keycloak:
+    <<: *restart
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
+    command: [start-dev, --import-realm]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Start with ./start.sh}
+      KC_HOSTNAME: http://keycloak.localhost:8080
+      KC_HEALTH_ENABLED: 'true'
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      JAVA_OPTS_KC_HEAP: -Xms64m -Xmx384m
+      # Liquibase (inside Keycloak) doesn't report to its makers. Both ways, environment and Java setting.
+      LIQUIBASE_ANALYTICS_ENABLED: 'false'
+      JAVA_OPTS_APPEND: -Dliquibase.analytics.enabled=false
+      # Filled into config/keycloak/ri-local.json when it's read, at the first start only.
+      OWNER_USERNAME: ${OWNER_USERNAME:-owner}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:?Start with ./start.sh}
+      ISSUER_LOGIN_SECRET: ${ISSUER_LOGIN_SECRET:?Start with ./start.sh}
+      RI_LOGIN_SECRET: ${RI_LOGIN_SECRET:?Start with ./start.sh}
+      RI_SERVICE_SECRET: ${RI_SERVICE_SECRET:?Start with ./start.sh}
+    volumes:
+      - ./config/keycloak:/opt/keycloak/data/import:ro
+    ports: ['127.0.0.1:8080:8080']
+    networks:
+      default:
+        aliases: [keycloak.localhost]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ['CMD-SHELL', 'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /health/ready HTTP/1.0\r\n\r\n" >&3 && grep -q "200 OK" <&3']
+
+  # https for DID pages, with a certificate authority that only these containers trust.
+  did-https:
+    <<: *restart
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    command: [sh, /etc/caddy/start.sh]
+    volumes:
+      - ./config/did-https:/etc/caddy:ro
+      - did-ca-private:/data
+      - did-ca:/ca
+    ports: ['127.0.0.1:8443:8444'] # 8444 only shows DID pages and status lists, see the Caddyfile
+    networks:
+      default:
+        aliases: [did.localhost]
+    healthcheck:
+      <<: *health
+      test: ['CMD', 'test', '-s', '/ca/root.crt']
+
+  # VCKit: makes the DIDs, keeps their keys (encrypted with SIGNER_KEY, in the database) and signs.
+  # The UN only publishes it for amd64, so a Mac with an Apple chip runs it translated.
+  # It has no port on your machine on purpose.
+  signer:
+    <<: *restart
+    image: ghcr.io/uncefact/project-vckit:1.2.2@sha256:2efc4c7074fc0013075d5d11cfcec9d26a65326ff89728a778930beee41a6df6
+    platform: linux/amd64
+    environment:
+      DATABASE_TYPE: postgres
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_USERNAME: signer
+      DATABASE_PASSWORD: ${SIGNER_DB_PASSWORD}
+      DATABASE_NAME: signer
+      DATABASE_ENCRYPTION_KEY: ${SIGNER_KEY:?Start with ./start.sh}
+      API_KEY: ${SIGNER_API_KEY:?Start with ./start.sh}
+      PORT: 3332
+      # The address it puts in status lists.
+      PROTOCOL: https
+      API_DOMAIN: did.localhost:8443
+      NODE_EXTRA_CA_CERTS: /ca/root.crt
+      NODE_OPTIONS: --max-old-space-size=512
+    volumes:
+      - did-ca:/ca:ro
+    depends_on:
+      db: { condition: service_healthy }
+      did-https: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ['CMD-SHELL', 'wget --quiet --spider http://127.0.0.1:3332/agent-api-docs']
+
+  storage-service:
+    <<: *restart
+    image: ghcr.io/uncefact/project-storage-service:4.0.2@sha256:3ada23d3e44308e91e0812bb8afeb7882123786c4bc29b930123dce1c65b286c
+    environment:
+      PROTOCOL: http
+      DOMAIN: storage.localhost
+      PORT: 3334
+      AVAILABLE_BUCKETS: public-data,private-data
+      DEFAULT_BUCKET: public-data
+      STORAGE_TYPE: local
+      API_KEY: ${STORAGE_API_KEY:?Start with ./start.sh}
+      ALLOWED_UPLOAD_TYPES: image/png,image/jpeg,image/webp,application/pdf,text/html,application/json,application/octet-stream,text/plain
+    volumes:
+      - storage:/app/src/uploads
+    ports: ['127.0.0.1:3334:3334']
+    networks:
+      default:
+        aliases: [storage.localhost]
+    healthcheck:
+      <<: *health
+      test: ['CMD', 'node', '-e', "require('net').connect(3334, '127.0.0.1').on('connect', () => process.exit(0)).on('error', () => process.exit(1))"]
+
+  # The UN's Reference Implementation, built from source by start.sh.
+  ri:
+    <<: *ri
+    build:
+      context: ./src/tests-untp
+      dockerfile: ../reference-implementation.Dockerfile # made by start.sh from the UN's own
+    environment:
+      <<: *ri-environment
+      AUTH_OIDC_PROVIDER: keycloak
+      AUTH_OIDC_ISSUER: http://keycloak.localhost:8080/realms/ri-local
+      AUTH_OIDC_CLIENT_ID: ri-app
+      AUTH_OIDC_CLIENT_SECRET: ${RI_LOGIN_SECRET}
+      AUTH_OIDC_SERVICE_ACCOUNT_AUDIENCE: ri-api
+      AUTH_SECRET: ${RI_SESSION_SECRET:?Start with ./start.sh}
+      AUTH_TRUST_HOST: 'true'
+      # You and the issuer app are both in the group /owners, so you share one library.
+      TENANT_MODE: closed
+      TENANT_CLAIM_NAME: groups
+      TENANT_CLAIM_FORMAT: array_first
+      DEFAULT_HUMAN_VERIFICATION_URL: http://localhost:3003/verify
+      DEFAULT_MACHINE_VERIFICATION_URL: http://localhost:3003/api/v1/credentials/verify
+      # The host in this address becomes the host of every new DID.
+      SYSTEM_VC_BASE_URL: https://did.localhost:8443
+      SYSTEM_VC_API_KEY: ${SIGNER_API_KEY}
+      SYSTEM_VC_ADAPTER_TYPE: VCKIT
+      SYSTEM_VC_API_VERSION: 1.0.0
+      SYSTEM_STORAGE_BASE_URL: http://storage.localhost:3334
+      SYSTEM_STORAGE_API_KEY: ${STORAGE_API_KEY}
+      SYSTEM_STORAGE_ADAPTER_TYPE: UNCEFACT_STORAGE
+      SYSTEM_STORAGE_API_VERSION: '4.0'
+      SYSTEM_STORAGE_PUBLIC_BUCKET: public-data
+      SYSTEM_STORAGE_PRIVATE_BUCKET: private-data
+      # Asked for by the RI's setup, but not in this kit: nothing answers at this address. A
+      # facility record doesn't need an identity resolver; product passports with a QR code do.
+      SYSTEM_IDR_BASE_URL: http://identity-resolver.invalid:3000
+      SYSTEM_IDR_API_KEY: not-in-this-kit
+      SYSTEM_IDR_ADAPTER_TYPE: PYX_IDR
+      SYSTEM_IDR_API_VERSION: '4.0'
+      SYSTEM_IDR_DEFAULT_LINK_TYPE: untp:dpp
+      SYSTEM_IDR_DEFAULT_MIME_TYPE: text/html
+      SYSTEM_IDR_DEFAULT_LANGUAGE: en
+      SYSTEM_IDR_DEFAULT_CONTEXT: au
+      SYSTEM_IDR_DEFAULT_FWQS: 'true'
+      # The UN's own test DID, which the RI's setup also asks for. Your records don't use it.
+      SYSTEM_DID: did:web:uncefact.github.io:project-vckit:test-and-development
+    ports: ['127.0.0.1:3003:3003']
+    depends_on:
+      db: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      signer: { condition: service_healthy }
+      storage-service: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ['CMD-SHELL', 'wget --quiet --spider http://127.0.0.1:3003/api/health']
+
+  # Checks the records that you bring over or check again.
+  ri-worker:
+    <<: *ri
+    entrypoint: [/app/docker-worker-entrypoint.sh]
+    stop_grace_period: 60s
+    depends_on:
+      ri: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ['CMD', '/app/docker-worker-healthcheck.sh']
+
+  # The UN's playground, built from source by start.sh: checks a record on your own machine.
+  untp-playground:
+    <<: *restart
+    image: eject-kit-playground:${UNTP_COMMIT}
+    build:
+      context: ./src/tests-untp
+      dockerfile: ../untp-playground.Dockerfile # made by start.sh from the UN's own
+    environment:
+      VERIFICATION_SERVICE_URL: http://signer:3332/agent/routeVerificationCredential
+      VERIFICATION_SERVICE_TOKEN: ${SIGNER_API_KEY}
+      FETCH_ALLOW_PRIVATE_URLS: 'true' # own machine only, see the top of this file
+      NODE_EXTRA_CA_CERTS: /ca/root.crt
+      NODE_OPTIONS: --max-old-space-size=256
+    volumes:
+      - did-ca:/ca:ro
+    ports: ['127.0.0.1:4000:3000']
+    depends_on:
+      did-https: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ['CMD-SHELL', 'wget --quiet --spider http://127.0.0.1:3000/']
+
+  # The page where you issue a record and keep your library.
+  issuer:
+    <<: *restart
+    image: eject-kit-issuer
+    build: ./issuer
+    environment:
+      PORT: 4200
+      APP_PUBLIC_URL: http://localhost:4200
+      RI_BASE_URL: http://ri:3003
+      RI_PUBLIC_URL: http://localhost:3003
+      PLAYGROUND_URL: http://localhost:4000
+      OIDC_ISSUER: http://keycloak.localhost:8080/realms/ri-local
+      OIDC_CLIENT_ID: dfr-issuer
+      OIDC_CLIENT_SECRET: ${ISSUER_LOGIN_SECRET}
+      OWNER_GROUP: /owners
+      RI_CLIENT_ID: ri-service-account
+      RI_CLIENT_SECRET: ${RI_SERVICE_SECRET}
+      RI_AUDIENCE: ri-api
+      SESSION_SECRET: ${ISSUER_SESSION_SECRET:?Start with ./start.sh}
+      DB_PATH: /data/issuer.db
+      DID_HOST: did.localhost:8443
+      NODE_EXTRA_CA_CERTS: /ca/root.crt
+      NODE_OPTIONS: --max-old-space-size=256
+    volumes:
+      - issuer:/data
+      - did-ca:/ca:ro
+    ports: ['127.0.0.1:4200:4200']
+    depends_on:
+      ri: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4200/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+volumes:
+  db: # everything of the RI, the signer (with your DID's keys) and the login
+  storage: # the signed records
+  issuer: # the issuer app's own list
+  did-ca-private:
+  did-ca:
