@@ -840,3 +840,128 @@ describe('credential kinds', () => {
     expect(html).toContain('Merino wool yarn');
   });
 });
+
+describe("a member's DCC carries only what its schema lists, all the way down", () => {
+  let mock: FastifyInstance;
+  let baseUrl: string;
+  beforeEach(async () => {
+    mock = buildMockRi();
+    baseUrl = await mock.listen({ port: 0, host: '127.0.0.1' });
+  });
+  afterEach(async () => {
+    await mock.close();
+  });
+  const client = () => createRiClient({ baseUrl, auth: { mode: 'header', tenantId: user.id } });
+  const competitor = { type: ['Party'], id: 'did:web:competitor.example.com', name: 'Competitor Pty Ltd' };
+
+  /** Issues a DCC through the real path; returns the error (or null), whether the RI signed, and the rows. */
+  async function issueDcc(subject: Record<string, unknown>) {
+    const { prisma, rows } = makePrismaStub();
+    const riClient = client();
+    const sign = vi.spyOn(riClient, 'issueCredential');
+    const err = await issueCredential({
+      prisma, riClient, user, appPublicUrl: APP_URL, config,
+      kind: DCC_KIND, credentialName: 'Recycled wool declaration', subject,
+    }).then(() => null, (e: unknown) => e);
+    return { err, signed: sign.mock.calls.length, rows: rows.length };
+  }
+
+  const withAssessment = (change: Record<string, unknown>) => {
+    const s = dccSubject();
+    return { ...s, conformityAssessment: [{ ...s.conformityAssessment[0]!, ...change }] };
+  };
+
+  const refused: Array<[string, () => Record<string, unknown>, string]> = [
+    // From RECHECK-52-hardening, B1, B2 and B5.
+    [
+      'a competitor nested in the scheme',
+      () => ({ ...dccSubject(), referenceScheme: { ...dccSubject().referenceScheme, assessedOrganisation: competitor } }),
+      '/credentialSubject/referenceScheme/assessedOrganisation must be left out',
+    ],
+    [
+      'a competitor nested in an assessment criterion',
+      () =>
+        withAssessment({
+          assessmentCriteria: [{ type: ['Criterion'], id: 'https://example.com/criteria/recycled', name: 'Recycled content', assessedOrganisation: competitor }],
+          conformance: false,
+        }),
+      '/credentialSubject/conformityAssessment/0/assessmentCriteria/0/assessedOrganisation must be left out',
+    ],
+    [
+      'a sentence in the scheme type',
+      () => ({ ...dccSubject(), referenceScheme: { ...dccSubject().referenceScheme, type: ['ConformityScheme', 'Competitor Pty Ltd fails this'] } }),
+      '/credentialSubject/referenceScheme/type must be ["ConformityScheme"]',
+    ],
+    // One more: a regulation that names who it was "issued by".
+    [
+      'a competitor nested in a reference regulation',
+      () =>
+        withAssessment({
+          referenceRegulation: [{ type: ['Regulation'], id: 'https://example.com/laws/1', name: 'Example law', issuedBy: competitor }],
+        }),
+      '/credentialSubject/conformityAssessment/0/referenceRegulation/0/issuedBy must be left out',
+    ],
+  ];
+
+  for (const [what, subject, problem] of refused) {
+    it(`refuses ${what}, before signing or storing`, async () => {
+      const { err, signed, rows } = await issueDcc(subject());
+      expect(err).toBeInstanceOf(CredentialRuleError);
+      expect((err as CredentialRuleError).problems.some((p) => p.startsWith(problem))).toBe(true);
+      expect(signed).toBe(0);
+      expect(rows).toBe(0);
+    });
+  }
+
+  it('still signs the plain declaration, and a product of another maker named by its own fields', async () => {
+    expect(await issueDcc(dccSubject())).toEqual({ err: null, signed: 1, rows: 1 });
+    // Products and facilities aren't tied to the member (an open question), only to the schema's fields.
+    const product = withAssessment({
+      assessedProduct: [{ product: { type: ['Product'], id: 'did:web:other-maker.example.com:product:1', name: 'Other maker yarn' } }],
+    });
+    expect(await issueDcc(product)).toEqual({ err: null, signed: 1, rows: 1 });
+  });
+
+  it('leaves open what the schema leaves open on purpose: the product verification wrapper', async () => {
+    // ProductVerification is `additionalProperties: true` in the UNTP schema; whether to close it is an open question.
+    const wrapper = withAssessment({
+      assessedProduct: [{ product: { type: ['Product'], id: 'https://example.com/products/yarn-2', name: 'Yarn' }, note: 'extra' }],
+    });
+    expect(await issueDcc(wrapper)).toEqual({ err: null, signed: 1, rows: 1 });
+  });
+
+  it('accepts a declaration that fills in every field a self-declaration form can offer', () => {
+    // Built from the DCC schema itself: every listed key on every object, minus what a
+    // self-declaration leaves out (#51's DCC_SELF_DECLARATION), with the member as the parties.
+    const skip = new Set(['authorisation', 'conformityCertificate', 'trustmark', 'idVerifiedByCAB']);
+    const defs = (DCC_KIND.schema as { $defs: Record<string, any> }).$defs;
+    const sample = (node: any, key: string, depth: number): unknown => {
+      if (node.$ref) return sample(defs[node.$ref.replace('#/$defs/', '')], key, depth);
+      if (node.default !== undefined) return node.default;
+      if (node.enum) return node.enum[0];
+      if (node.type === 'array') return node.items ? [sample(node.items, key, depth)] : [];
+      if (node.type === 'object' || node.properties) {
+        if (depth > 6) return {};
+        const out: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(node.properties ?? {})) if (!skip.has(k)) out[k] = sample(v, k, depth + 1);
+        return out;
+      }
+      if (node.type === 'boolean') return true;
+      if (node.type === 'number' || node.type === 'integer') return 1;
+      if (node.format === 'date') return '2026-12-01';
+      if (node.format === 'date-time') return '2026-12-01T00:00:00Z';
+      if (node.format === 'uri') return `https://example.com/${key}`;
+      return `${key} text`;
+    };
+    const subject = sample((DCC_KIND.schema as any).properties.credentialSubject, 'subject', 0) as Record<string, any>;
+    const me = { type: ['Party'], id: 'did:web:community.pyx.io:users:alice', name: 'Alice' };
+    Object.assign(subject, { attestationType: 'declaration', assessorLevel: 'self', assessmentLevel: 'no-endorsement', issuedToParty: me });
+    for (const a of subject.conformityAssessment) a.assessedOrganisation = me;
+    const payload = buildCredentialPayload({
+      kind: DCC_KIND, credentialId: '00000000-0000-4000-8000-000000000000',
+      issuerDid: me.id, issuerName: me.name, appPublicUrl: APP_URL, credentialName: 'Everything', subject,
+    });
+    expect(validateCredential(DCC_KIND, payload)).toEqual({ valid: true, errors: null });
+    expect(DCC_KIND.rules!(payload)).toEqual([]);
+  });
+});

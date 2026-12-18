@@ -126,6 +126,11 @@ export const DCC_V1_TEMPLATE_DIGEST = 'zQmTtMYXgwMjXw2pGZcPn22jHoXSysayqsxDLDYWo
  * only use the keys the schema lists there. Otherwise another party could
  * ride along under a key UNTP doesn't have, such as `assessedOrganization`.
  * For the same reason a `type` is the schema's own one-word list, or left out.
+ * That holds all the way down: every object the DCC schema defines inside the
+ * subject takes only the keys the schema lists for it, and its `type` is the
+ * schema's own (see `dccShapeProblems`). The two objects the schema leaves
+ * open on purpose further down, a product's and a facility's verification
+ * wrapper, stay open: whether a member may add to those is an open question.
  */
 export function dccSelfDeclarationRules(payload: Record<string, unknown>): string[] {
   const subject = (payload.credentialSubject ?? {}) as Record<string, unknown>;
@@ -161,12 +166,7 @@ export function dccSelfDeclarationRules(payload: Record<string, unknown>): strin
       });
     }
   });
-  problems.push(...listedOnlyProblems('/credentialSubject', subject, DCC_SUBJECT_KEYS));
-  problems.push(...exactTypeProblems('/credentialSubject', subject, 'ConformityAttestation'));
-  assessments.forEach((assessment, i) => {
-    problems.push(...listedOnlyProblems(`/credentialSubject/conformityAssessment/${i}`, assessment, DCC_ASSESSMENT_KEYS));
-    problems.push(...exactTypeProblems(`/credentialSubject/conformityAssessment/${i}`, assessment, 'ConformityAssessment'));
-  });
+  problems.push(...dccShapeProblems('/credentialSubject', subject, DCC_SUBJECT_SCHEMA));
   const issuer = (payload.issuer ?? {}) as { id?: unknown; name?: unknown };
   problems.push(
     ...memberPartyProblems('/credentialSubject/issuedToParty', subject.issuedToParty ?? {}, issuer, 'a member can only declare for themselves'),
@@ -213,19 +213,70 @@ function memberPartyProblems(
   return problems;
 }
 
-type SchemaDefs = { $defs?: Record<string, { properties?: Record<string, unknown> }> };
-const schemaKeys = (def: string): ReadonlySet<string> =>
-  new Set(Object.keys((dccSchema as SchemaDefs).$defs?.[def]?.properties ?? {}));
-/** The keys the DCC schema lists for the subject and for one assessment. */
-const DCC_SUBJECT_KEYS = schemaKeys('ConformityAttestation');
-const DCC_ASSESSMENT_KEYS = schemaKeys('ConformityAssessment');
+/** The part of a JSON Schema the DCC walk needs. */
+interface SchemaNode {
+  $ref?: string;
+  properties?: Record<string, SchemaNode>;
+  additionalProperties?: unknown;
+  items?: SchemaNode;
+  default?: unknown;
+}
 
-/** A key the schema doesn't list on this object, in a member's DCC. */
-function listedOnlyProblems(at: string, obj: unknown, listed: ReadonlySet<string>): string[] {
-  if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) return [];
-  return Object.keys(obj)
-    .filter((key) => !listed.has(key))
-    .map((key) => `${at}/${key} must be left out: UNTP's DCC has no such field here, and it would be signed as the member's own`);
+const DCC_DEFS = (dccSchema as { $defs?: Record<string, SchemaNode> }).$defs ?? {};
+const DCC_SUBJECT_SCHEMA = (dccSchema as { properties: Record<string, SchemaNode> }).properties.credentialSubject!;
+
+/** Follows a `#/$defs/...` reference to the definition, with its name. */
+function resolve(node: SchemaNode): { node: SchemaNode; def?: string } {
+  if (!node.$ref) return { node };
+  const def = node.$ref.replace('#/$defs/', '');
+  return { node: DCC_DEFS[def] ?? {}, def };
+}
+
+/**
+ * Objects the DCC schema marks `additionalProperties: true` but that a
+ * member's DCC still closes: the subject and each assessment, whose extra keys
+ * the template prints as the member's own. The other objects marked open on
+ * purpose (a product's or facility's verification wrapper, an endorsement)
+ * stay open.
+ */
+const CLOSED_THOUGH_OPEN = new Set(['ConformityAttestation', 'ConformityAssessment']);
+
+/** Parties a member's DCC has to fill with the member; `memberPartyProblems` checks those more strictly. */
+const MEMBER_PARTIES = new Set(['ConformityAttestation.issuedToParty', 'ConformityAssessment.assessedOrganisation']);
+
+/**
+ * What a member's DCC has that its schema doesn't, all the way down. Each
+ * object the schema defines takes only the keys the schema lists for it
+ * (unless the schema leaves it open on purpose), and its `type` is exactly the
+ * schema's default. Read from the schema file, so a new UNTP field is allowed
+ * when the schema is updated. Values the schema itself refuses are left to
+ * the schema check.
+ */
+export function dccShapeProblems(at: string, value: unknown, schemaNode: SchemaNode, owner?: string): string[] {
+  const { node, def } = resolve(schemaNode);
+  if (Array.isArray(value)) {
+    return node.items ? value.flatMap((item, i) => dccShapeProblems(`${at}/${i}`, item, node.items!, owner)) : [];
+  }
+  if (typeof value !== 'object' || value === null || !node.properties) return [];
+  const name = def ?? owner ?? '';
+  const obj = value as Record<string, unknown>;
+  const problems: string[] = [];
+  const open = node.additionalProperties === true && !CLOSED_THOUGH_OPEN.has(name);
+  for (const key of Object.keys(obj)) {
+    const child = Object.hasOwn(node.properties, key) ? node.properties[key] : undefined;
+    if (!child) {
+      if (!open) problems.push(`${at}/${key} must be left out: UNTP's DCC has no such field here, and it would be signed as the member's own`);
+      continue;
+    }
+    if (key === 'type') {
+      const want = child.default;
+      if (Array.isArray(want) && want.length === 1 && typeof want[0] === 'string') problems.push(...exactTypeProblems(at, obj, want[0]));
+      continue;
+    }
+    if (MEMBER_PARTIES.has(`${name}.${key}`)) continue;
+    problems.push(...dccShapeProblems(`${at}/${key}`, obj[key], child, `${name}.${key}`));
+  }
+  return problems;
 }
 
 /** A `type` with anything besides the schema's one name, in a member's DCC. Left out is fine. */
