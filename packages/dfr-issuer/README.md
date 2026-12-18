@@ -19,7 +19,6 @@ The DFR was the first credential and has its own entry points (`issueDfr`, `load
 - Builds the user's DID document, for your app to serve at `GET /users/<slug>/did.json`
 - Issues DFR credentials via the RI (`POST /api/v1/credentials`) with `credentialType: "DigitalFacilityRecord"`
 - Persists a library-record snapshot per issued DFR (`IssuedDfr` model), and asks the RI to check each credential when it's viewed
-- Ships a React page (`IssueDfr.tsx`) for the authoring UX
 - Issues new DFRs with display template v2 (`assets/render-templates/dfr-v2.html`), which any UNTP viewer can fill in. Serve it unchanged next to v1, at `/.well-known/render-templates/dfr-v2.html`, with `Access-Control-Allow-Origin: *`
 
 ## Installation
@@ -40,6 +39,7 @@ Then in your app, with its peer dependencies (`@prisma/client` 7 and `fastify` 5
 
 ```bash
 npm install ../pyx-industries-core-0.1.0.tgz ../pyx-industries-ri-client-0.1.0.tgz ../pyx-industries-dfr-issuer-0.1.0.tgz @prisma/client@^7.10.1 fastify@^5
+npm install -D prisma@^7.10.1
 ```
 
 The package has no ready-made routes. Your app adds its own and calls `issueDfr`, `loadAndVerifyDfr` and `buildDidDocument` from them.
@@ -106,6 +106,7 @@ Kinds so far, UNTP 0.7.0 except the DCR:
 |---|---|
 | `CredentialSchemaError` | The payload doesn't meet the kind's UNTP schema. `errors` has ajv's list |
 | `CredentialRuleError` | The payload meets the schema but breaks the kind's own `rules`. `problems` has one sentence per rule, with the path. Today that's the DCC (`dccSelfDeclarationRules`), the DCR (`dcrOwnRecordRules`) and a DTE with no events |
+| `CredentialNameRequiredError` | `credentialName` is empty. Checked first, before the DID |
 | `UseIssueDfrError` | You asked `issueCredential` for a DFR |
 
 So in a route:
@@ -117,6 +118,7 @@ try {
 } catch (err) {
   if (err instanceof CredentialSchemaError) return reply.code(422).send({ errors: err.errors });
   if (err instanceof CredentialRuleError) return reply.code(422).send({ problems: err.problems });
+  if (err instanceof CredentialNameRequiredError) return reply.code(422).send({ error: 'credential_name_required' });
   throw err;
 }
 ```
@@ -128,9 +130,9 @@ Run the same checks in the browser if you like ([`@pyx-industries/credential-for
 Every kind is in `CREDENTIAL_KINDS`, and `credentialKind('dia')` finds the DIA as readily as the DPP. Nothing in this package switches a kind off. So keep your own list of the kinds members may use, and check the key from a request against it before you call `credentialKind`:
 
 - **DIA:** leave it off. UNTP has a register issue it after checking who controls the DID, and this package checks nothing about that.
-- **DCR:** opt in only once you've decided members may issue their own, knowing it's on the UNTP 1.0 working draft. Rows are marked `draftSchema: true`, and `issueCredential` and `loadAndVerifyCredential` return the kind's `draft` words, so show them next to the record.
+- **DCR:** opt in only once you've decided members may issue their own, knowing it's on the UNTP 1.0 working draft. Rows are marked `draftSchema: true`, and `issueCredential` and `loadAndVerifyCredential` return the kind's `draft` words, so show them next to the record. The subject's `id` has to be the member's own DID, which a member who has never issued doesn't have yet: call `ensureCommunityDid` first (it returns the saved DID, or makes one) and put its `did` in `credentialSubject.id`.
 
-Pyx Community's draft for these types (ta-dash #74) does it with a setting: a type is off until `CREDENTIAL_TYPES` lists it.
+Pyx Community does it with settings: a type stays off until its `CREDENTIAL_TYPES` setting lists it, and the DIA needs a second setting on top of that.
 
 A kind can carry `rules` of its own on top of the schema (checked before signing, `CredentialRuleError`). `CredentialRuleError` and `CredentialSchemaError` both extend `CredentialRefusedError`. Catch that one to handle those two the same way, since trying again won't help with either. `CredentialNameRequiredError` and `UseIssueDfrError` aren't part of it, so catch them on their own. A kind can also carry a `subjectName` for the stored row. The schemas and templates are copies from `@pyx-industries/credential-form` (pyx-toolkit #13; the DCR's, and the DCC template's "ID" label, from #51), which also has the form that builds each subject. `@context` and the issuer's `type` come from each kind's schema, so a 1.0 draft kind gets its own.
 
@@ -152,7 +154,7 @@ Owns three models: `UserDid` (each member's DID, with the cached public key), `I
 npx pyx-compose-schema
 ```
 
-It writes `prisma/schema/_from_pyx_dfr-issuer_dfr.prisma` (and core's fragment) next to your own files. Then make a migration as usual.
+It writes `prisma/schema/_from_pyx_dfr-issuer_dfr.prisma` (and core's fragment) next to your own files. Your own files in that folder need the `generator` and `datasource` blocks, and Prisma 7 takes the database address from a `prisma.config.ts` (`schema: 'prisma/schema'`, `datasource.url`), not from the schema. Then make a migration as usual.
 
 ### The `draftSchema` column
 
@@ -162,7 +164,7 @@ It writes `prisma/schema/_from_pyx_dfr-issuer_dfr.prisma` (and core's fragment) 
 ALTER TABLE "issued_credential" ADD COLUMN "draft_schema" BOOLEAN NOT NULL DEFAULT false;
 ```
 
-That's what `prisma migrate diff` gives between the fragment before and after. Rows already there get `false`, which is right: none of them was signed on a draft. In Pyx Community, ta-dash #69 creates the table and hasn't been merged, so the column can go into its migration (`20261219090000_issued_credential`) instead of a second one.
+That's what `prisma migrate diff` gives between the fragment before and after. Rows already there get `false`, which is right: none of them was signed on a draft. If your app hasn't made the table yet, the migration generated from the fragment has the column already.
 
 ## Run the tests
 
@@ -177,7 +179,7 @@ npm run typecheck -w packages/dfr-issuer
 
 They need no database and no outside network: `@pyx-industries/ri-mock` stands in for the RI on `127.0.0.1`. `pretest` regenerates the Prisma client from `prisma/dev-schema`, which `prepare-dev-schema.mjs` builds from core's fragment and this one.
 
-Two tests are skipped unless you set them up. `test/real-ri.test.ts` runs only when `RI_E2E_BASE_URL` is a `localhost` or `127.0.0.1` address and `RI_E2E_TOKEN` is set (see the top of that file). `test/schema-validate.test.ts` also checks the RI's own DFR example when the RI's source (`tests-untp`) is checked out at the path at the top of that file.
+The two skipped tests are in `test/real-ri.test.ts`. They run only when `RI_E2E_BASE_URL` is a `localhost` or `127.0.0.1` address and `RI_E2E_TOKEN` is set (see the top of that file). One more check, in `test/schema-validate.test.ts`, compares against the RI's own DFR example only when the RI's source (`tests-untp`) is checked out at the path at the top of that file. Without it that test passes with a warning in the output, not as skipped.
 
 ## Eject / self-host
 
