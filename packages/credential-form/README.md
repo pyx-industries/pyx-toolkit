@@ -6,11 +6,11 @@ A React form that builds itself from a UNTP credential schema, and checks what p
 
 ## Where it sits
 
-In Pyx Community (the `pyx-community-ta-dash` app), a member fills in this form in the browser and presses Issue. The app's server runs `check` again, then hands the subject to [`@pyx-industries/dfr-issuer`](../dfr-issuer). That package signs it through the member's own tenant on the RI and keeps a row for it. This package is only the first step: it never calls the RI and has no database, so it works the same in any app.
+In Pyx Community (the `pyx-community-ta-dash` app), a member fills in this form in the browser and presses Issue. For a DCC, the app's server runs `check` again. For every type, it then hands the subject to [`@pyx-industries/dfr-issuer`](../dfr-issuer), which checks the credential against its schema before signing. That package signs it through the member's own tenant on the RI and keeps a row for it. This package is only the first step: it never calls the RI and has no database, so it works the same in any app.
 
 The browser's check is for the person typing. The rules that hold are on the server, in `@pyx-industries/dfr-issuer`'s credential kinds:
 
-- **DCC:** only as the member's own declaration. `DCC_SELF_DECLARATION` here (and `selfDeclarationProblems`, once it's exported: see [A DCC as a self-declaration](#a-dcc-as-a-self-declaration)), and the issuer's DCC kind refuses anything else with `CredentialRuleError`.
+- **DCC:** only as the member's own declaration. `DCC_SELF_DECLARATION` here (and `selfDeclarationProblems`, exported from pyx-toolkit #55 on: see [A DCC as a self-declaration](#a-dcc-as-a-self-declaration)), and the issuer's DCC kind refuses anything else with `CredentialRuleError`.
 - **DCR:** only the member's own record. Nothing here checks that: `check` passes a schema-valid DCR about any company. The issuer's DCR kind refuses a record whose `credentialSubject.id` isn't the issuer's DID, and the four fields only a register can state.
 - **DIA:** it's in `TYPES`, because the form itself is harmless, but UNTP has a register issue it after checking who controls the DID. The issuer signs one when asked and checks nothing about that, so leave it out of what members can pick. Pyx Community keeps each type off until its `CREDENTIAL_TYPES` setting lists it, and the DIA needs a second setting on top of that.
 
@@ -187,7 +187,7 @@ UNTP lets an organisation issue a conformity credential about itself, a "first-p
 
 It has to be issued to the issuer itself, under the same ID and name. `check` can't see that, because it compares two parts of the credential, so run `selfDeclarationProblems` as well:
 
-**Not exported yet.** `selfDeclarationProblems` is in [`src/types/dcc.ts`](./src/types/dcc.ts), but `@pyx-industries/credential-form/types` doesn't export it at this version, so the import below fails until it does. In the meantime the issuer's DCC kind makes the ID check on the server (`issuedToParty.id` has to be the issuer's DID); the name check has no stand-in.
+**Exported from pyx-toolkit #55 on.** Before #55, `selfDeclarationProblems` is only in [`src/types/dcc.ts`](./src/types/dcc.ts) and the import below fails. Either way, the issuer's DCC kind makes both checks on the server: `issuedToParty` has to carry the issuer's own DID and name.
 
 ```ts
 import { check } from '@pyx-industries/credential-form';
