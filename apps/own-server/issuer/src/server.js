@@ -43,7 +43,7 @@ export function createApp(config, { store, login, ri, log = console.log }) {
   /** The record filled in by the template it names, or NoTemplate with the reason. */
   async function shown(claims, trust, credentialUrl) {
     const t = await renderer.templateFor(claims);
-    return { html: renderer.fill(t.body, claims, { trust, credentialUrl }), name: t.name, where: t.where };
+    return { html: await renderer.fill(t.body, claims, { trust, credentialUrl }), name: t.name, where: t.where };
   }
   const look = (src, p) => p.then((v) => ({ src, name: v.name, where: v.where }), (e) => ({ problem: e instanceof NoTemplate ? e.message : "The record's template couldn't be used." }));
   const notShown = (e) => { if (e instanceof NoTemplate) return `<!doctype html><meta charset="utf-8"><title>Not shown</title><p style="font-family:system-ui,sans-serif">${pages.esc(e.message)}</p>`; throw e; };

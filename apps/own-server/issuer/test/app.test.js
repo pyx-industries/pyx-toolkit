@@ -307,3 +307,17 @@ test('the digests of the templates this app has are the ones records name', asyn
   assert.equal(digests(Buffer.from(await ownV2()))[0], OWN_V2);
   assert.equal(digests(Buffer.from(await templateFile('pyx-dfr-v2-community.html')))[0], COMMUNITY_V2);
 });
+
+test("a template that loops for ever, or tries to move the frame, doesn't get its way", async () => {
+  const b = await ready(), { digests } = await import('../src/render.js');
+  const slow = `${'{{#each @root.a}}'.repeat(6)}${'{{/each}}'.repeat(6)}`; // 60^6 rounds that write nothing
+  s.files.set('slow', slow);
+  const started = Date.now(), r = await upload(b, s.signed(old({ a: Array.from({ length: 60 }, (_, i) => i), ...v2(`${s.url}/files/slow`, digests(Buffer.from(slow))[0]) })));
+  assert.match(r.text, /took too long to fill in, so it isn&#39;t used\. So it's shown here in plain words\./); assert.ok(Date.now() - started < 8000);
+  assert.equal((await b.go('/library')).status, 200, 'the app still answers');
+  const moving = '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://evil.example"><base href="https://evil.example/"></head><body><a href="https://example.com">{{name}}</a></body></html>';
+  s.files.set('moving', moving);
+  await upload(b, s.signed(old({ name: 'Moving', ...v2(`${s.url}/files/moving`, digests(Buffer.from(moving))[0]) })));
+  const v = await b.go('/records/rec2/view');
+  assert.ok(!v.text.includes('http-equiv') && !v.text.includes('evil.example')); assert.match(v.text, /^<!doctype html><html><head><base target="_blank"><\/head>/);
+});

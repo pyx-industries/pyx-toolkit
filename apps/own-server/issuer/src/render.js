@@ -3,8 +3,8 @@
 // app has, else fetched from the address in the record. A template whose digest doesn't match is never used.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import Handlebars from 'handlebars';
-import { renderFieldsFromVc, renderTemplate } from '@pyx-industries/dfr-issuer';
+import { Worker } from 'node:worker_threads';
+import { DFR_V1_TEMPLATE_DIGEST } from '@pyx-industries/dfr-issuer';
 import { fetchRecord } from './fetch-guard.js';
 
 const list = (v) => (v === undefined || v === null ? [] : [v].flat());
@@ -28,17 +28,20 @@ export function renderMethodOf(claims) {
   return list(claims?.renderMethod).find((m) => list(m?.type).includes('RenderTemplate2024') && (!m.mediaType || m.mediaType === 'text/html') && (typeof m.url === 'string' || typeof m.template === 'string')) ?? null;
 }
 
-// Pyx's DFR v1 template has its own placeholders, filled from fields that Pyx's package works out. Every other
-// template, v2 included, is plain Handlebars over the signed record itself, as any UNTP viewer fills it in.
-const isPyxV1 = (body) => body.includes('{{facilityName}}') && !body.includes('{{credentialSubject');
-const hb = Handlebars.create();
+// Pyx's DFR v1 template (known by its digest) has its own placeholders, filled from fields that Pyx's package works
+// out. Every other template, v2 included, is plain Handlebars over the signed record itself, as any UNTP viewer does.
+const isPyxV1 = (body) => digests(Buffer.from(body)).includes(DFR_V1_TEMPLATE_DIGEST);
+// What a template may do to the frame it's shown in: no moving it elsewhere, and links open in a tab of their own.
+const tame = (body) => body.replace(/<meta\b[^>]*http-equiv[^>]*>/gi, '').replace(/<base\b[^>]*>/gi, '');
+const linksOut = (page) => (/<head\b[^>]*>/i.test(page) ? page.replace(/<head\b[^>]*>/i, '$&<base target="_blank">') : `<base target="_blank">${page}`);
+const FILL_MS = 2_000, FILL_MAX = 2_000_000, KEEP_MS = 10 * 60_000, FAILED_MS = 60_000;
 
 export function createRenderer({ own, storageUrl, folder = new URL('../templates/', import.meta.url) }) {
   const known = new Map(); // digest -> template, for the copies this app has: its own and those in templates/
   const keep = (body) => { for (const d of digests(body)) known.set(d, body.toString('utf8')); };
   for (const t of own) keep(t);
   for (const name of readdirSync(folder).filter((n) => n.endsWith('.html'))) keep(readFileSync(new URL(name, folder)));
-  const fetched = new Map(), compiled = new Map();
+  const fetched = new Map(); // address and digest -> { at, p, failed }: for ten minutes, or one after a failure
 
   /** The template a record names, or NoTemplate with the reason in plain words. */
   async function templateFor(claims) {
@@ -52,26 +55,29 @@ export function createRenderer({ own, storageUrl, folder = new URL('../templates
     }
     if (typeof m.digestMultibase === 'string' && known.has(m.digestMultibase)) return { body: known.get(m.digestMultibase), ...about };
     const key = `${m.url} ${m.digestMultibase ?? ''}`;
-    if (!fetched.has(key)) {
+    const had = fetched.get(key);
+    if (!had || Date.now() - had.at > (had.failed ? FAILED_MS : KEEP_MS)) {
+      const entry = { at: Date.now() };
       const p = fetchRecord(m.url, storageUrl).then(({ body }) => {
         if (m.digestMultibase && !digests(body).includes(m.digestMultibase)) throw new NoTemplate(`The template at ${m.url} has changed since the record was signed, so it isn't used.`);
         return body.toString('utf8');
       }, (e) => { throw e instanceof NoTemplate ? e : new NoTemplate(`The template at ${m.url} couldn't be loaded.`); });
-      fetched.set(key, p); p.catch(() => fetched.delete(key));
+      entry.p = p; p.catch(() => { entry.failed = true; });
+      fetched.delete(key); fetched.set(key, entry);
       if (fetched.size > 100) fetched.delete(fetched.keys().next().value);
     }
-    return { body: await fetched.get(key), ...about };
+    return { body: await fetched.get(key).p, ...about };
   }
 
   /** The record as a whole HTML page, filled in by its own template. `trust` is only for Pyx's v1 template. */
   function fill(body, claims, { trust, credentialUrl = '' } = {}) {
-    if (isPyxV1(body)) return renderTemplate(body, renderFieldsFromVc(claims, { trust, credentialUrl }));
-    let t = compiled.get(body);
-    if (!t) {
-      try { t = hb.compile(body, { knownHelpersOnly: true }); t({}); } catch { throw new NoTemplate("The record's template can't be read."); }
-      compiled.set(body, t); if (compiled.size > 50) compiled.delete(compiled.keys().next().value);
-    }
-    try { return t(claims); } catch { throw new NoTemplate("The record's template couldn't be filled in."); }
+    return new Promise((ok, no) => {
+      const w = new Worker(new URL('./render-worker.js', import.meta.url), { workerData: { body, claims, v1: isPyxV1(body), trust, credentialUrl, max: FILL_MAX }, resourceLimits: { maxOldGenerationSizeMb: 64, maxYoungGenerationSizeMb: 16 } });
+      const done = (f) => { clearTimeout(timer); w.terminate(); f(); };
+      const timer = setTimeout(() => done(() => no(new NoTemplate("The record's template took too long to fill in, so it isn't used."))), FILL_MS);
+      w.once('message', (m) => done(() => (m.html !== undefined ? ok(linksOut(tame(m.html))) : no(new NoTemplate(m.problem === 'big' ? "The record's template made a page that's far too large, so it isn't used." : "The record's template couldn't be filled in.")))));
+      w.once('error', () => done(() => no(new NoTemplate("The record's template couldn't be filled in."))));
+    });
   }
 
   return { templateFor, fill };
