@@ -21,6 +21,8 @@ The whole walk-through, with every question and what to answer, is in [GUIDE.md]
 - **Git 2.24 or later.** On a Mac, `xcode-select --install` gives you a recent one.
 - **Docker Desktop 4.24 or later** (it comes with Docker Compose 2.22, which the scripts need). On Linux, Docker Engine with the Compose plugin 2.22 or later works too.
 
+**On Linux** (Debian, Ubuntu, Fedora, Arch) the setup can install all of these for you: it lists the exact commands and asks before it uses `sudo`. On a Mac, install them yourself first. [WHAT-THE-SCRIPT-DOES.md](WHAT-THE-SCRIPT-DOES.md) lists what gets installed.
+
 In Docker Desktop, give Docker at least 4 GB of memory (Settings, Resources). The setup checks for 3.5 GB and stops with a clear message if there is less.
 
 ## Hardware
@@ -58,3 +60,11 @@ bash remove-everything.sh   # take it all off this computer (asks first)
 ```
 
 Read "What this can't do yet" in [GUIDE.md](GUIDE.md) before you count on this. One example: other people can't check your records yet.
+
+## Bring a record over from the Pyx community
+
+The setup's last screen says how: download the record's `.json` from My credentials on the community site, then on http://localhost:4200 press "Bring over a record" and choose that file.
+
+## Tests
+
+`bash test/prereqs.test.sh` checks the prerequisites step (which Linux, what's missing, the install commands, and that a dry run changes nothing) with fake tools: no Docker, no root, no network.

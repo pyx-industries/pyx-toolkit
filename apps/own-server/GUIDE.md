@@ -50,6 +50,8 @@ Each question shows a suggested answer in square brackets. Press Enter alone to 
 
 **7. Checking this computer.** You see a line with OK for each check: Docker installed and answering, docker compose, git, curl, openssl, Docker's memory, free disk space and the ports. If a check fails, it says what's wrong and what to do, and stops without changing anything. If a port is in use, it names the program if it can. Close that program and press Enter.
 
+   **On Linux, if something is missing** (Docker, Compose, git, curl or openssl), it lists the exact commands that would install it and asks "Install them now?". Type yes to let it run them, or no to install them yourself. They use `sudo`, which asks for your computer password itself. If it adds you to the docker group, sign out and in again (or run `newgrp docker`), then run the same command again. On a Mac it installs nothing: install Docker Desktop and the Xcode tools first (Part 1).
+
 **8. Your organisation.** Type your organisation's name exactly as it should be on your records and your DID, for example "River Bend Timber Pty Ltd". At most 100 characters. You can't change it later.
 
 **9. Your sign-in.** A username for http://localhost:4200, `owner` if you press Enter. Use small letters, digits, dot and dash. Then a password:
