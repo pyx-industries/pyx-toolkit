@@ -12,6 +12,7 @@
   "dependencies": {
     "@pyx-industries/dfr-issuer": "file:packages/pyx-industries-dfr-issuer-0.1.0.tgz",
     "@pyx-industries/ri-client": "file:packages/pyx-industries-ri-client-0.1.0.tgz",
+    "handlebars": "^4.7.10",
     "jose": "^5.9.6"
   },
   "engines": {

@@ -115,8 +115,8 @@ test('first a DID, then a record, then the library', async () => {
   assert.match(made.text, /This is a new DID, on your own server\. You can only keep using your old one from Pyx if Pyx helps with that\./);
   assert.match((await b.go('/library')).text, /no records on this server yet/);
   const r = await b.post('/issue', '/issue', example); assert.match(r.at, /^\/records\/rec1\?done=issued$/);
-  assert.match(r.text, /class="verdict">Passed</); assert.match(r.text, /Pine logs: 95% of the total weight/);
-  assert.match(r.text, /This link is for people\. The playground needs the other address/); assert.match(r.text, /<dt>Facility<\/dt>/);
+  assert.match(r.text, /class="verdict">Passed</); assert.match(r.text, /<iframe class="record" src="\/records\/rec1\/view"/);
+  assert.match(r.text, /This link is for people\. The playground needs the other address/); assert.match((await b.go('/records/rec1/view')).text, /Pine logs/);
   const l = await b.go('/library'); assert.match(l.text, /EXAMPLE facility record/); assert.match(l.text, /last added first/); assert.match(l.text, /Issued here/);
   assert.match((await b.go('/library?q=sawmill')).text, /1 of 1/); assert.match((await b.go('/library?q=nothing<')).text, /0 of 1 record with "nothing&#60;"/);
   const f = await b.go('/records/rec1/download'); assert.match(f.headers.get('content-disposition'), /attachment/); assert.match(f.text, /EnvelopedVerifiableCredential/);
@@ -153,7 +153,7 @@ test('wrong input: says which box, keeps what was typed, issues nothing', async 
   assert.equal(r.status, 422); assert.match(r.text, /5 boxes need/); assert.match(r.text, /#f-facilityName/); assert.match(r.text, /between -90 and 90/); assert.ok(!r.text.includes('"><script>')); assert.equal(natives(), 0);
   assert.equal((await b.post('/issue', '/issue', { ...example, latitude: '', documentName: '' })).status, 422);
   const few = Object.fromEntries(Object.entries(example).filter(([k]) => !/^(material|document|latitude|longitude|description)/.test(k))); assert.equal((await b.post('/issue', '/issue', few)).status, 200); assert.equal(natives(), 1);
-  for (const [typed, want] of [['95%', /Pine logs: 95% of/], ['95 %', /Pine logs: 95% of/], ['12,5%', /Pine logs: 12\.5% of/]]) assert.match((await b.post('/issue', '/issue', { ...example, credentialName: `Share ${typed}`, materialShare: typed, materialRecycled: '5%' })).text, want);
+  for (const [typed, want] of [['95%', /<td>0\.95<\/td>/], ['95 %', /<td>0\.95<\/td>/], ['12,5%', /<td>0\.125<\/td>/]]) assert.match((await b.go(`${(await b.post('/issue', '/issue', { ...example, credentialName: `Share ${typed}`, materialShare: typed, materialRecycled: '5%' })).at.split('?')[0]}/view`)).text, want);
   for (const x of [{ materialShare: '%' }, { materialShare: '101%' }, { materialShare: '95%%' }, { latitude: '37%' }]) assert.equal((await b.post('/issue', '/issue', { ...example, ...x })).status, 422, JSON.stringify(x));
   assert.equal(natives(), 4);
 });
@@ -245,6 +245,106 @@ test('Alt+Shift+D fills the empty boxes and keeps what was typed', async () => {
   assert.equal(press({}).stopped, true);
   assert.deepEqual(boxes.map((b) => b.value), ['EXAMPLE River Bend Sawmill', 'My street', 'Victoria', 'AU']);
   assert.equal(said.textContent, 'The example is filled in. Look it over, then press "Issue the record".');
+});
+
+// ---- showing a record with the template it names
+const OWN_V2 = 'zQmTXERWMejJBywpTgnPPqm37HSfdF3Ks5QNj4rk7EfHhVC', COMMUNITY_V2 = 'zQmVsh8sbb21Bj8ikkvTtYgs8ggzCajbG4z8jEykH5w4Hmk';
+const templateFile = async (name) => readFile(new URL(name.includes('/') ? name : `../templates/${name}`, import.meta.url), 'utf8');
+const ownV2 = () => readFile(new URL(import.meta.resolve('@pyx-industries/dfr-issuer/templates/dfr-v2.html')), 'utf8');
+const style = (t) => /<style>[\s\S]*?<\/style>/.exec(t)[0]; // the template's own styles: no page of ours has them
+const v2 = (url, digest) => ({ renderMethod: [{ type: ['RenderTemplate2024'], name: 'Pyx DFR v2', url, digestMultibase: digest, mediaType: 'text/html' }] });
+
+test('a record issued here is shown with the template it names, in a frame that can do nothing', async () => {
+  const b = await ready(), r = await b.post('/issue', '/issue', example), tpl = await ownV2();
+  assert.match(r.text, /Shown with the template the record names: Pyx DFR v2, <span class="code">http:\/\/localhost:\d+\/\.well-known\/render-templates\/dfr-v2\.html</);
+  assert.ok(!r.text.includes('<dt>Facility</dt>'), 'not our own list as well');
+  const v = await b.go('/records/rec1/view');
+  assert.equal(v.status, 200); assert.ok(v.text.includes(style(tpl)), 'the styles of dfr-v2.html');
+  assert.match(v.text, /<title>EXAMPLE River Bend Sawmill - Digital Facility Record<\/title>/);
+  assert.ok(!v.text.includes('{{'), 'every placeholder filled in');
+  assert.match(v.headers.get('content-security-policy'), /^default-src 'none'; .*frame-ancestors 'self'; sandbox/); assert.equal(v.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.match((await b.go('/records/rec1')).headers.get('content-security-policy'), /frame-src 'self'/);
+  assert.equal((await browser().go('/records/rec1/view')).status, 401, 'only for the owners');
+  const share = /value="(http:\/\/localhost:\d+\/credentials\/dfr\/[^"]+)"/.exec(r.text)[1], open = await browser().go(share);
+  assert.match(open.text, new RegExp(`<iframe class="record" src="${new URL(share).pathname}/view"`));
+  const pub = await browser().go(`${share}/view`);
+  assert.equal(pub.status, 200); assert.ok(pub.text.includes(style(tpl))); assert.match(pub.text, /EXAMPLE River Bend Sawmill/); assert.match(pub.headers.get('content-security-policy'), /sandbox/);
+});
+
+test('a record brought over from the Pyx community is shown with its own template, without the internet', async () => {
+  const b = await ready(), tpl = await templateFile('pyx-dfr-v2-community.html');
+  assert.notEqual(tpl, await ownV2(), 'a different file from our own v2');
+  const r = await upload(b, s.signed(old({ credentialSubject: { name: 'Old <mill>', id: 'https://pyx.example/f/1' }, ...v2('http://localhost:13000/.well-known/render-templates/dfr-v2.html', COMMUNITY_V2) })));
+  assert.match(r.text, /Brought over/); assert.match(r.text, /<iframe class="record" src="\/records\/rec1\/view"/);
+  const v = await b.go('/records/rec1/view');
+  assert.ok(v.text.includes(style(tpl))); assert.match(v.text, /Old &lt;mill&gt;/); assert.ok(!v.text.includes('<mill>'), 'what the record says is escaped');
+});
+
+test("a record that names Pyx's first template (v1) is filled in the way v1 is", async () => {
+  const b = await ready(), tpl = await readFile(new URL(import.meta.resolve('@pyx-industries/dfr-issuer/templates/dfr-v1.html')), 'utf8');
+  await upload(b, s.signed(old({ renderMethod: [{ type: ['RenderTemplate2024'], name: 'Pyx DFR v1', url: 'https://pyx.example/.well-known/render-templates/dfr-v1.html', digestMultibase: 'uEiBsm4jpyOTKGRAw8rKDoP1A0Yu70NPFo19A40fm0UK8Qw', mediaType: 'text/html' }] })));
+  const v = await b.go('/records/rec1/view');
+  assert.ok(v.text.includes(style(tpl))); assert.match(v.text, /Old mill/); assert.match(v.text, /Passed/); assert.ok(!v.text.includes('{{'));
+});
+
+test("no template, an unknown one that can't be fetched, or one that changed: our own list, saying why", async () => {
+  const b = await ready();
+  let r = await upload(b, s.signed(old()));
+  assert.match(r.text, /The record doesn&#39;t name a template to show it with\. So it's shown here in plain words\./); assert.match(r.text, /<dt>Facility<\/dt>/); assert.ok(!r.text.includes('<iframe'));
+  assert.match((await b.go('/records/rec1/view')).text, /doesn&#39;t name a template/);
+  r = await upload(b, s.signed(old({ name: 'Second', ...v2('http://10.0.0.1/t.html', 'zQmNotKnown') })));
+  assert.match(r.text, /The template at http:\/\/10\.0\.0\.1\/t\.html couldn&#39;t be loaded\. So it's shown here in plain words\./);
+  // one that's fetched from where the record says: used when the digest fits, refused when it doesn't
+  const tpl = '<!doctype html><title>{{credentialSubject.name}}</title><p class="fetched">{{issuer.name}}</p>';
+  s.files.set('tpl', tpl); const at = `${s.url}/files/tpl`;
+  const { digests } = await import('../src/render.js');
+  r = await upload(b, s.signed(old({ name: 'Third', ...v2(at, digests(Buffer.from(tpl))[0]) })));
+  assert.match(r.text, /<iframe/); assert.match((await b.go(/\/records\/rec\d+/.exec(r.at)[0] + '/view')).text, /<p class="fetched">Robin at Pyx<\/p>/);
+  r = await upload(b, s.signed(old({ name: 'Fourth', ...v2(at, digests(Buffer.from(`${tpl} `))[0]) })));
+  assert.match(r.text, /has changed since the record was signed, so it isn&#39;t used\. So it's shown here in plain words\./);
+});
+
+test('the digests of the templates this app has are the ones records name', async () => {
+  const { digests } = await import('../src/render.js');
+  assert.equal(digests(Buffer.from(await ownV2()))[0], OWN_V2);
+  assert.equal(digests(Buffer.from(await templateFile('pyx-dfr-v2-community.html')))[0], COMMUNITY_V2);
+});
+
+test("a template that loops for ever, or tries to move the frame, doesn't get its way", async () => {
+  const b = await ready(), { digests } = await import('../src/render.js');
+  const slow = `${'{{#each @root.a}}'.repeat(6)}${'{{/each}}'.repeat(6)}`; // 60^6 rounds that write nothing
+  s.files.set('slow', slow);
+  const started = Date.now(), r = await upload(b, s.signed(old({ a: Array.from({ length: 60 }, (_, i) => i), ...v2(`${s.url}/files/slow`, digests(Buffer.from(slow))[0]) })));
+  assert.match(r.text, /took too long to fill in, so it isn&#39;t used\. So it's shown here in plain words\./); assert.ok(Date.now() - started < 8000);
+  assert.equal((await b.go('/library')).status, 200, 'the app still answers');
+  const moving = '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://evil.example"><base href="https://evil.example/"></head><body><a href="https://example.com">{{name}}</a></body></html>';
+  s.files.set('moving', moving);
+  await upload(b, s.signed(old({ name: 'Moving', ...v2(`${s.url}/files/moving`, digests(Buffer.from(moving))[0]) })));
+  const v = await b.go('/records/rec2/view');
+  assert.match(v.text, /^<!doctype html><html><head><base target="_blank"><x-meta http-equiv="refresh"[^>]*><x-base href/);
+  // tags that only form after a naive clean-up, or hide a > in a quoted value
+  const tricks = '<!doctype html><title>t</title><me<meta http-equiv=x>ta http-equiv="refresh" content="0;url=https://e.invalid"><meta content="0;url=https://e.invalid/a>b" http-equiv="refresh"><bas<base>e href="https://e.invalid/"><META\nhttp-equiv=refresh content=0><meta charset="utf-8"><p>{{name}}</p>';
+  s.files.set('tricks', tricks);
+  await upload(b, s.signed(old({ name: 'Tricks', ...v2(`${s.url}/files/tricks`, digests(Buffer.from(tricks))[0]) })));
+  const t = (await b.go('/records/rec3/view')).text;
+  assert.ok(!/<(meta|base)[\s/>]/i.test(t.replace('<base target="_blank">', '').replace('<meta charset="utf-8">', '')), t);
+  assert.match(t, /^<!doctype html><base target="_blank">/); assert.match(t, /<meta charset="utf-8">/);
+});
+
+test('a page made of "<head" over and over is handled in time, and a fetched template needs a digest', async () => {
+  const b = await ready(), heads = '<head'.repeat(80000), started = Date.now();
+  await upload(b, s.signed(old({ renderMethod: [{ type: ['RenderTemplate2024'], name: 'Heads', template: heads, mediaType: 'text/html' }] })));
+  const v = await b.go('/records/rec1/view');
+  assert.ok(Date.now() - started < 4000, `${Date.now() - started} ms`); assert.ok(v.text.startsWith('<base target="_blank"><head<head'));
+  const { linksOut } = await import('../src/safe-page.js'), big = '<head'.repeat(400000), t = Date.now();
+  linksOut(big); assert.ok(Date.now() - t < 500, 'linear on 2 MB');
+  assert.equal(linksOut('<!doctype html><p>x'), '<!doctype html><base target="_blank"><p>x');
+  assert.equal(linksOut('<html><HEAD lang="en"><title>t</title>'), '<html><HEAD lang="en"><base target="_blank"><title>t</title>');
+  assert.equal(linksOut('<header><head>'), '<header><head><base target="_blank">');
+  assert.equal(linksOut('İİİİ<head><title>'), 'İİİİ<head><base target="_blank"><title>', 'positions in the page itself, not a lower-cased copy');
+  s.files.set('nodigest', '<p>{{name}}</p>');
+  const r = await upload(b, s.signed(old({ name: 'No digest', renderMethod: [{ type: ['RenderTemplate2024'], url: `${s.url}/files/nodigest`, mediaType: 'text/html' }] })));
+  assert.match(r.text, /without a digest, so it can&#39;t be checked and isn&#39;t used\. So it's shown here in plain words\./);
 });
 
 test('every page has the Pyx Community Tools footer, from public/footer.html', async () => {
