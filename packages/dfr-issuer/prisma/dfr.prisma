@@ -71,6 +71,9 @@ model IssuedCredential {
   credentialType String    @map("credential_type")
   /// The UNTP version the payload follows, e.g. "0.7.0".
   untpVersion    String    @map("untp_version")
+  /// True when that version's schema was a draft (the DCR, on the UNTP 1.0
+  /// working draft), so pages can say the credential may not match the release.
+  draftSchema    Boolean   @default(false) @map("draft_schema")
   credentialId   String?   @unique @map("credential_id")
   /// The ID in the address signed into the credential (its `id`). With no
   /// credentialId yet, issuing hasn't finished: leave the row out of lists.

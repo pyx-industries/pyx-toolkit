@@ -1,5 +1,5 @@
 /**
- * Issue a credential of any kind but the DFR (DPP first).
+ * Issue a credential of any kind but the DFR: DPP, DCC (self-declarations only), DIA, DTE, DCR (draft).
  *
  * The same flow as `issueDfr`: mint the member's DID if they have none,
  * build the payload, write an unfinished `issued_credential` row, have the RI
@@ -19,7 +19,13 @@ import type { Prisma } from '@prisma/client';
 import type { RiClient, RiLibraryRecord } from '@pyx-industries/ri-client';
 import type { ErrorObject } from 'ajv/dist/2020.js';
 import { ensureCommunityDid, type DfrIssuerConfig } from './user-did.js';
-import { DFR_KIND, renderMethodFor, validateCredential, type CredentialKind } from './credential-kinds.js';
+import {
+  DFR_KIND,
+  renderMethodFor,
+  validateCredential,
+  type CredentialKind,
+  type CredentialSubject,
+} from './credential-kinds.js';
 import { signAndStore, type StoredRows } from './sign-and-store.js';
 import { CredentialNameRequiredError } from './issue-dfr.js';
 
@@ -30,10 +36,28 @@ export class UseIssueDfrError extends Error {
   }
 }
 
-/** The payload doesn't meet the kind's UNTP schema. Nothing was signed or stored. */
-export class CredentialSchemaError extends Error {
-  constructor(readonly kind: CredentialKind, readonly errors: ErrorObject[]) {
-    super(`not a valid ${kind.credentialType} ${kind.version}: ${errors.map((e) => `${e.instancePath || '/'} ${e.message}`).join('; ')}`);
+/**
+ * The credential was refused for what's in it, so trying again won't help.
+ * Nothing was signed, and no credential row was written. Catch this to catch
+ * both kinds of refusal below.
+ */
+export class CredentialRefusedError extends Error {
+  constructor(readonly kind: CredentialKind, message: string) {
+    super(message);
+  }
+}
+
+/** The payload meets the schema but breaks one of the kind's own rules (`kind.rules`). */
+export class CredentialRuleError extends CredentialRefusedError {
+  constructor(kind: CredentialKind, readonly problems: string[]) {
+    super(kind, `not a ${kind.credentialType} we can issue: ${problems.join('; ')}`);
+  }
+}
+
+/** The payload doesn't meet the kind's UNTP schema. */
+export class CredentialSchemaError extends CredentialRefusedError {
+  constructor(kind: CredentialKind, readonly errors: ErrorObject[]) {
+    super(kind, `not a valid ${kind.credentialType} ${kind.version}: ${errors.map((e) => `${e.instancePath || '/'} ${e.message}`).join('; ')}`);
   }
 }
 
@@ -49,8 +73,8 @@ export interface IssueCredentialDeps {
   credentialName: string;
   /** The member's own reference. Not signed. */
   internalName?: string;
-  /** `credentialSubject`, shaped by the kind's schema. */
-  subject: Record<string, unknown>;
+  /** `credentialSubject`, shaped by the kind's schema: an object, or a list of events for a DTE. */
+  subject: CredentialSubject;
   /** See `IssueDfrDeps.retryKey`. Defaults to the kind, names and subject. */
   retryKey?: string;
 }
@@ -63,6 +87,17 @@ export interface IssueCredentialResult {
   credentialId: string;
   /** Library-record snapshot persisted alongside the row. */
   libraryRecord: RiLibraryRecord;
+  /** Set when the kind's schema is a draft (the DCR): says so in words. Null otherwise. */
+  draft: string | null;
+}
+
+type SchemaPart = { default?: unknown; $ref?: string; properties?: Record<string, SchemaPart> };
+type SchemaShape = SchemaPart & { $defs?: Record<string, SchemaPart> };
+
+/** The issuer's `type` as the schema has it: `CredentialIssuer` in UNTP 0.7.0, `Party` in the 1.0 drafts. */
+function issuerType(schema: SchemaShape): unknown {
+  const ref = schema.properties?.issuer?.$ref?.replace('#/$defs/', '');
+  return (ref ? schema.$defs?.[ref]?.properties?.type?.default : undefined) ?? ['CredentialIssuer'];
 }
 
 /** The payload for a kind: the parts every UNTP credential shares around the subject. */
@@ -74,22 +109,28 @@ export function buildCredentialPayload(args: {
   issuerName: string;
   appPublicUrl: string;
   credentialName: string;
-  subject: Record<string, unknown>;
+  subject: CredentialSubject;
   issuedAt?: Date;
 }): Record<string, unknown> {
   const base = args.appPublicUrl.replace(/\/$/, '');
-  const fixed = (key: string) =>
-    (args.kind.schema as { properties?: Record<string, { default?: unknown }> }).properties?.[key]?.default;
+  const schema = args.kind.schema as SchemaShape;
+  const fixed = (key: string) => schema.properties?.[key]?.default;
   return {
     type: fixed('type') ?? [args.kind.credentialType, 'VerifiableCredential'],
     '@context': fixed('@context'),
     id: `${base}/credentials/${args.kind.key}/${args.credentialId}`,
-    issuer: { type: ['CredentialIssuer'], id: args.issuerDid, name: args.issuerName },
+    issuer: { type: issuerType(schema), id: args.issuerDid, name: args.issuerName },
     validFrom: (args.issuedAt ?? new Date()).toISOString(),
     name: args.credentialName,
     credentialSubject: args.subject,
     renderMethod: [renderMethodFor(args.kind, args.appPublicUrl)],
   };
+}
+
+/** The subject's `name`, or the first one's for a list. */
+function defaultSubjectName(subject: CredentialSubject): string | null {
+  const name = (Array.isArray(subject) ? subject[0] : subject)?.name;
+  return typeof name === 'string' ? name.trim() || null : null;
 }
 
 export async function issueCredential(deps: IssueCredentialDeps): Promise<IssueCredentialResult> {
@@ -117,8 +158,10 @@ export async function issueCredential(deps: IssueCredentialDeps): Promise<IssueC
   });
   const checked = validateCredential(kind, newPayload);
   if (!checked.valid) throw new CredentialSchemaError(kind, checked.errors ?? []);
+  const problems = kind.rules?.(newPayload) ?? [];
+  if (problems.length) throw new CredentialRuleError(kind, problems);
 
-  const subjectName = typeof deps.subject.name === 'string' ? deps.subject.name.trim() || null : null;
+  const subjectName = (kind.subjectName ?? defaultSubjectName)(deps.subject);
   const rows: StoredRows<IssuedCredential> = {
     findUnfinished: (userDidId) =>
       prisma.issuedCredential.findMany({
@@ -132,6 +175,7 @@ export async function issueCredential(deps: IssueCredentialDeps): Promise<IssueC
           credentialType: kind.credentialType,
           untpVersion: kind.version,
           signedId: id,
+          draftSchema: Boolean(kind.draft),
           libraryRecord: { ...unfinished },
           internalName: deps.internalName?.trim() || null,
           credentialName,
@@ -158,5 +202,5 @@ export async function issueCredential(deps: IssueCredentialDeps): Promise<IssueC
     retryKey: deps.retryKey ?? JSON.stringify([kind.key, credentialName, deps.internalName ?? '', deps.subject]),
   });
 
-  return { issuedCredential: row, payload, credentialId, libraryRecord };
+  return { issuedCredential: row, payload, credentialId, libraryRecord, draft: kind.draft ?? null };
 }

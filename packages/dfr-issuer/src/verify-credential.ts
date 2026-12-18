@@ -23,6 +23,8 @@ export interface VerifiedCredential {
   credentialName: string;
   subjectName: string | null;
   revokedAt: string | null;
+  /** Set when the row was signed on a draft schema (the DCR): says so in words. Null otherwise. */
+  draft: string | null;
   trust: TrustState;
   /** The credential's own template, or today's for its kind when the claims can't be read. */
   renderMethod: RenderMethod;
@@ -80,6 +82,7 @@ export async function loadAndVerifyCredential(
     credentialName: row.credentialName,
     subjectName: row.subjectName,
     revokedAt: row.revokedAt?.toISOString() ?? null,
+    draft: row.draftSchema ? (kind.draft ?? 'Signed on a draft UNTP schema.') : null,
     trust,
     renderMethod: ownRenderMethod(claims) ?? renderMethodFor(kind, appPublicUrl),
     claims,
