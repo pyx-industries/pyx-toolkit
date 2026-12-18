@@ -1,5 +1,5 @@
 /**
- * Issue a credential of any kind but the DFR: DPP, DCC (self-declarations only), DIA, DTE.
+ * Issue a credential of any kind but the DFR: DPP, DCC (self-declarations only), DIA, DTE, DCR (draft).
  *
  * The same flow as `issueDfr`: mint the member's DID if they have none,
  * build the payload, write an unfinished `issued_credential` row, have the RI
@@ -78,6 +78,21 @@ export interface IssueCredentialResult {
   libraryRecord: RiLibraryRecord;
 }
 
+type SchemaPart = { default?: unknown; $ref?: string; prefixItems?: Array<{ const?: unknown }>; properties?: Record<string, SchemaPart> };
+type SchemaShape = SchemaPart & { $defs?: Record<string, SchemaPart> };
+
+/** A list the schema pins item by item (`prefixItems` of `const`s), as the UNTP 1.0 drafts do for `@context`. */
+function fixedList(part: SchemaPart | undefined): unknown[] | undefined {
+  const items = part?.prefixItems?.map((item) => item.const);
+  return items?.length && items.every((item) => item !== undefined) ? items : undefined;
+}
+
+/** The issuer's `type` as the schema has it: `CredentialIssuer` in UNTP 0.7.0, `Party` in the 1.0 drafts. */
+function issuerType(schema: SchemaShape): unknown {
+  const ref = schema.properties?.issuer?.$ref?.replace('#/$defs/', '');
+  return (ref ? schema.$defs?.[ref]?.properties?.type?.default : undefined) ?? ['CredentialIssuer'];
+}
+
 /** The payload for a kind: the parts every UNTP credential shares around the subject. */
 export function buildCredentialPayload(args: {
   kind: CredentialKind;
@@ -91,13 +106,13 @@ export function buildCredentialPayload(args: {
   issuedAt?: Date;
 }): Record<string, unknown> {
   const base = args.appPublicUrl.replace(/\/$/, '');
-  const fixed = (key: string) =>
-    (args.kind.schema as { properties?: Record<string, { default?: unknown }> }).properties?.[key]?.default;
+  const schema = args.kind.schema as SchemaShape;
+  const fixed = (key: string) => schema.properties?.[key]?.default;
   return {
     type: fixed('type') ?? [args.kind.credentialType, 'VerifiableCredential'],
-    '@context': fixed('@context'),
+    '@context': fixed('@context') ?? fixedList(schema.properties?.['@context']),
     id: `${base}/credentials/${args.kind.key}/${args.credentialId}`,
-    issuer: { type: ['CredentialIssuer'], id: args.issuerDid, name: args.issuerName },
+    issuer: { type: issuerType(schema), id: args.issuerDid, name: args.issuerName },
     validFrom: (args.issuedAt ?? new Date()).toISOString(),
     name: args.credentialName,
     credentialSubject: args.subject,

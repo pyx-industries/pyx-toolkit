@@ -67,17 +67,18 @@ const verified = await loadAndVerifyCredential(prisma, 'dpp', issuedCredential.i
 
 The payload is checked against the kind's schema before anything is signed (`CredentialSchemaError`). Rows go in `IssuedCredential` (see the Prisma fragment); DFRs stay in `IssuedDfr` with `issueDfr`, and asking `issueCredential` for one throws `UseIssueDfrError`. Host each kind's template (`assets/render-templates/untp-<key>-v1.html`) at its `*_TEMPLATE_URL_PATH`, with `Access-Control-Allow-Origin: *`.
 
-Kinds so far, all UNTP 0.7.0:
+Kinds so far, UNTP 0.7.0 except the DCR:
 
 | Key | Type | Template, served at `/.well-known/render-templates/` | Notes |
 |---|---|---|---|
 | `dfr` | DigitalFacilityRecord | `dfr-v2.html` | `issueDfr`, own table |
 | `dpp` | DigitalProductPassport | `untp-dpp-v1.html` | |
-| `dcc` | DigitalConformityCredential | `untp-dcc-v1.html` | Self-declarations only: `attestationType: declaration`, `assessorLevel: self`, `assessmentLevel: no-endorsement`, no `authorisation` or `trustmark`; otherwise `CredentialRuleError` |
+| `dcc` | DigitalConformityCredential | `untp-dcc-v1.html` | Self-declarations only: `attestationType: declaration`, `assessorLevel: self`, `assessmentLevel: no-endorsement`; no `authorisation`, `conformityCertificate`, `trustmark` or `idVerifiedByCAB`; `issuedToParty.id` is the issuer's DID. Otherwise `CredentialRuleError` |
 | `dia` | DigitalIdentityAnchor | `untp-dia-v1.html` | UNTP has a register issue these, after checking the subject controls the DID. This package doesn't check that: don't offer it to members until your app does |
 | `dte` | DigitalTraceabilityEvent | `untp-dte-v1.html` | The subject is a list of at least one event. UNTP 1.0 replaces this format with GS1 EPCIS 2.0 |
+| `dcr` | DigitalCorporateRecord | `untp-dcr-v1.html` | **Draft.** UNTP 1.0 working draft schema (`v0.8.0`), signed as version `0.8.0`. It can change before 1.0; `DCR_KIND.draft` says so in words |
 
-A kind can carry `rules` of its own on top of the schema (checked before signing, `CredentialRuleError`) and a `subjectName` for the stored row. The schemas and templates are copies from `@pyx-industries/credential-form` (pyx-toolkit #13), which also has the form that builds each subject. The Digital Corporate Record (UNTP 1.0) isn't here yet: its schema is still a draft.
+A kind can carry `rules` of its own on top of the schema (checked before signing, `CredentialRuleError`) and a `subjectName` for the stored row. The schemas and templates are copies from `@pyx-industries/credential-form` (pyx-toolkit #13; the DCR's from #51), which also has the form that builds each subject. `@context` and the issuer's `type` come from each kind's schema, so a 1.0 draft kind gets its own.
 
 ## Env vars
 

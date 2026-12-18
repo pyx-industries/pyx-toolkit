@@ -24,6 +24,7 @@ import dppSchema from './schema/untp-dpp-0.7.0.json' with { type: 'json' };
 import dccSchema from './schema/untp-dcc-0.7.0.json' with { type: 'json' };
 import diaSchema from './schema/untp-dia-0.7.0.json' with { type: 'json' };
 import dteSchema from './schema/untp-dte-0.7.0.json' with { type: 'json' };
+import dcrSchema from './schema/untp-dcr-0.8.0-draft.json' with { type: 'json' };
 
 /** A credential's subject: one object, or (for a DTE) a list of events. */
 export type CredentialSubject = Record<string, unknown> | Array<Record<string, unknown>>;
@@ -46,6 +47,8 @@ export interface CredentialKind {
   version: string;
   /** For people: "Digital Product Passport". */
   title: string;
+  /** Set when the schema is a draft that can still change, saying so in words. */
+  draft?: string;
   /** The UNTP JSON Schema a payload of this kind has to meet. */
   schema: object;
   /** Where the display template is served, relative to the app's public address. */
@@ -103,8 +106,12 @@ export const DCC_V1_TEMPLATE_DIGEST = 'zQmdYFKFgBqymgQQ9RYjKpJEZkJEavztwDTH3GVpp
  * self`), and that's the only kind a member's own DID can honestly sign: a
  * certificate or a test report has to come from the body that did the
  * assessing, under that body's DID. For the same reason a declaration can't
- * claim anyone's backing: `assessmentLevel` is `no-endorsement`, and there's no
- * `authorisation` and no `trustmark` (a scheme's or certifier's badge).
+ * claim anyone's backing: `assessmentLevel` is `no-endorsement`, and it has no
+ * `authorisation`, `conformityCertificate`, `trustmark` or assessor's
+ * confirmation (`idVerifiedByCAB`). It's issued to the member themselves:
+ * `issuedToParty.id` is the issuer's DID. These are the same limits as the
+ * self-declaration form in `@pyx-industries/credential-form` (pyx-toolkit #51),
+ * so the server is never looser than the form.
  */
 export function dccSelfDeclarationRules(payload: Record<string, unknown>): string[] {
   const subject = (payload.credentialSubject ?? {}) as Record<string, unknown>;
@@ -123,6 +130,27 @@ export function dccSelfDeclarationRules(payload: Record<string, unknown>): strin
   }
   if (subject.trustmark !== undefined) {
     problems.push(`/credentialSubject/trustmark must be left out: a trust mark is a scheme's or a certifier's, not a member's own`);
+  }
+  if (subject.conformityCertificate !== undefined) {
+    problems.push(`/credentialSubject/conformityCertificate must be left out: a member's own declaration isn't a certificate`);
+  }
+  const assessments = Array.isArray(subject.conformityAssessment) ? subject.conformityAssessment : [];
+  assessments.forEach((assessment, i) => {
+    for (const part of ['assessedProduct', 'assessedFacility'] as const) {
+      const list = (assessment as Record<string, unknown> | null)?.[part];
+      (Array.isArray(list) ? list : []).forEach((item, j) => {
+        if ((item as Record<string, unknown> | null)?.idVerifiedByCAB !== undefined) {
+          problems.push(
+            `/credentialSubject/conformityAssessment/${i}/${part}/${j}/idVerifiedByCAB must be left out: only an assessor can confirm what it looked at`,
+          );
+        }
+      });
+    }
+  });
+  const issuerId = (payload.issuer as { id?: unknown } | undefined)?.id;
+  const toId = (subject.issuedToParty as { id?: unknown } | undefined)?.id;
+  if (issuerId === undefined || toId !== issuerId) {
+    problems.push(`/credentialSubject/issuedToParty/id must be the issuer's own DID: a member can only declare for themselves`);
   }
   return problems;
 }
@@ -195,6 +223,33 @@ export const DTE_KIND: CredentialKind = {
       : ['/credentialSubject must hold at least one event'],
 };
 
+/** Where the app serves the DCR display template (`assets/render-templates/untp-dcr-v1.html`). */
+export const DCR_V1_TEMPLATE_URL_PATH = '/.well-known/render-templates/untp-dcr-v1.html';
+
+/** SHA-256 multihash of untp-dcr-v1.html in base58btc. A test fails, with the new value, if the file changes. */
+export const DCR_V1_TEMPLATE_DIGEST = 'zQmWmkhfYRdtFCwu9zL4hiwnwVXLrv58tHvepECqEmT8LAL';
+
+/**
+ * A Digital Corporate Record: an organisation says who it is (its name, its
+ * number on a business register, where it's registered). UNTP 0.7.0 has no
+ * DCR. The schema is the UNTP 1.0 working draft, which UNTP keeps in its
+ * `v0.8.0` folder (spec-untp `artefacts/schema/v0.8.0/dcr/DigitalCorporateRecord.json`,
+ * copied byte for byte from `@pyx-industries/credential-form` in pyx-toolkit #51)
+ * and calls "a working draft pending working group review". A DCR signed now
+ * may not match the 1.0 that gets released.
+ */
+export const DCR_KIND: CredentialKind = {
+  key: 'dcr',
+  credentialType: 'DigitalCorporateRecord',
+  version: '0.8.0',
+  title: 'Digital Corporate Record (draft)',
+  draft: 'Built on the UNTP 1.0 working draft of the DCR schema. It can change before UNTP 1.0 is released.',
+  schema: dcrSchema,
+  templatePath: DCR_V1_TEMPLATE_URL_PATH,
+  templateDigest: DCR_V1_TEMPLATE_DIGEST,
+  templateName: 'Pyx DCR v1 (draft)',
+};
+
 /** Every kind this package knows, by key. */
 export const CREDENTIAL_KINDS: Readonly<Record<string, CredentialKind>> = Object.freeze({
   dfr: DFR_KIND,
@@ -202,6 +257,7 @@ export const CREDENTIAL_KINDS: Readonly<Record<string, CredentialKind>> = Object
   dcc: DCC_KIND,
   dia: DIA_KIND,
   dte: DTE_KIND,
+  dcr: DCR_KIND,
 });
 
 /** The kind for a key such as `dpp`, or null when there's none. */

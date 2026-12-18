@@ -25,6 +25,8 @@ import {
   DIA_V1_TEMPLATE_DIGEST,
   DTE_KIND,
   DTE_V1_TEMPLATE_DIGEST,
+  DCR_KIND,
+  DCR_V1_TEMPLATE_DIGEST,
   credentialKind,
   renderMethodFor,
   validateCredential,
@@ -275,7 +277,8 @@ const dccSubject = () => ({
   attestationType: 'declaration',
   assessorLevel: 'self',
   assessmentLevel: 'no-endorsement',
-  issuedToParty: { type: ['Party'], id: 'https://example.com/parties/mill', name: 'Example Wool Mill' },
+  // Issued to the member themselves: the DID the issuer signs with (user alice).
+  issuedToParty: { type: ['Party'], id: 'did:web:community.pyx.io:users:alice', name: 'Example Wool Mill' },
   referenceScheme: { type: ['ConformityScheme'], id: 'https://example.com/schemes/wool', name: 'Example Wool Scheme' },
   conformityAssessment: [
     {
@@ -334,7 +337,17 @@ const buildEmptyDte = () =>
     subject: [],
   });
 
-describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
+/** A DCR (UNTP 1.0 draft): the member's business says who it is. */
+const dcrSubject = () => ({
+  type: ['Party'],
+  id: 'did:web:community.pyx.io:users:alice',
+  name: 'Example Wool Mill Pty Ltd',
+  registeredId: '51824753556',
+  idScheme: { type: ['IdentifierScheme'], id: 'https://abr.business.gov.au', name: 'Australian Business Register' },
+  registrationCountry: { countryCode: 'AU', countryName: 'Australia' },
+});
+
+describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () => {
   let mock: FastifyInstance;
   let baseUrl: string;
 
@@ -355,7 +368,17 @@ describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
     template: string;
     subjectName: string;
     shows: string;
+    version?: string;
   }> = [
+    {
+      kind: DCR_KIND,
+      subject: dcrSubject,
+      digest: DCR_V1_TEMPLATE_DIGEST,
+      template: 'untp-dcr-v1.html',
+      subjectName: 'Example Wool Mill Pty Ltd',
+      shows: '51824753556',
+      version: '0.8.0',
+    },
     {
       kind: DCC_KIND,
       subject: dccSubject,
@@ -392,7 +415,7 @@ describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
         kind: c.kind, credentialName: `My ${c.kind.title}`, subject: c.subject(),
       });
 
-      expect(sign.mock.calls[0]![0]).toMatchObject({ credentialType: c.kind.credentialType, version: '0.7.0' });
+      expect(sign.mock.calls[0]![0]).toMatchObject({ credentialType: c.kind.credentialType, version: c.version ?? '0.7.0' });
       expect(result.libraryRecord.credential.credentialType).toBe(c.kind.credentialType);
       expect(result.payload.type).toEqual([c.kind.credentialType, 'VerifiableCredential']);
       expect(validateCredential(c.kind, result.payload)).toEqual({ valid: true, errors: null });
@@ -402,7 +425,7 @@ describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
       expect(result.issuedCredential).toMatchObject({
         kind: c.kind.key,
         credentialType: c.kind.credentialType,
-        untpVersion: '0.7.0',
+        untpVersion: c.version ?? '0.7.0',
         subjectName: c.subjectName,
         credentialId: result.credentialId,
       });
@@ -426,7 +449,7 @@ describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
         kind: c.kind, credentialName: 'Broken', subject,
       }).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(CredentialSchemaError);
-      expect((err as Error).message).toContain(`not a valid ${c.kind.credentialType} 0.7.0`);
+      expect((err as Error).message).toContain(`not a valid ${c.kind.credentialType} ${c.version ?? '0.7.0'}`);
       expect((err as Error).message).toContain("must have required property 'id'");
       expect(sign).not.toHaveBeenCalled();
       expect(rows).toHaveLength(0);
@@ -466,7 +489,8 @@ describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
 
   it('refuses a DCC with one thing wrong, each on its own', () => {
     const asPayload = (subject: Record<string, unknown>) =>
-      DCC_KIND.rules!({ credentialSubject: subject });
+      DCC_KIND.rules!({ issuer: { id: 'did:web:community.pyx.io:users:alice' }, credentialSubject: subject });
+    const assessment = dccSubject().conformityAssessment[0]!;
     expect(asPayload(dccSubject())).toEqual([]);
     const oneWrong: Array<[Record<string, unknown>, string]> = [
       [{ attestationType: 'certification' }, 'attestationType'],
@@ -474,6 +498,30 @@ describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
       [{ assessmentLevel: 'scheme-cab' }, 'assessmentLevel'],
       [{ authorisation: [{ type: ['Endorsement'], name: 'Accreditation 123' }] }, 'authorisation'],
       [{ trustmark: { name: 'Certified by Example Body', imageData: 'iVBORw0KGgo=', mediaType: 'image/png' } }, 'trustmark'],
+      [{ conformityCertificate: { linkURL: 'https://example.com/cert.pdf', linkName: 'Certificate' } }, 'conformityCertificate'],
+      [{ issuedToParty: { type: ['Party'], id: 'did:web:example.com:someone-else', name: 'Someone else' } }, 'issuedToParty'],
+      [
+        {
+          conformityAssessment: [
+            {
+              ...assessment,
+              assessedProduct: [{ product: { id: 'https://example.com/products/yarn-2', name: 'Yarn' }, idVerifiedByCAB: true }],
+            },
+          ],
+        },
+        'assessedProduct/0/idVerifiedByCAB',
+      ],
+      [
+        {
+          conformityAssessment: [
+            {
+              ...assessment,
+              assessedFacility: [{ facility: { id: 'https://example.com/facilities/1', name: 'Mill' }, idVerifiedByCAB: false }],
+            },
+          ],
+        },
+        'assessedFacility/0/idVerifiedByCAB',
+      ],
     ];
     for (const [change, field] of oneWrong) {
       const problems = asPayload({ ...dccSubject(), ...change });
@@ -482,6 +530,27 @@ describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
     }
     // An empty list of authorisations claims nobody's backing.
     expect(asPayload({ ...dccSubject(), authorisation: [] })).toEqual([]);
+  });
+
+  it('builds a DCR on the 1.0 draft as the draft wants it, and says it is a draft', () => {
+    const payload = buildCredentialPayload({
+      kind: DCR_KIND,
+      credentialId: '00000000-0000-4000-8000-000000000000',
+      issuerDid: 'did:web:example.com:users:alice',
+      issuerName: 'Alice',
+      appPublicUrl: APP_URL,
+      credentialName: 'Who we are',
+      subject: dcrSubject(),
+    });
+    // The 1.0 draft pins @context item by item and calls the issuer a Party; 0.7.0 kinds keep theirs.
+    expect(payload['@context']).toEqual(['https://www.w3.org/ns/credentials/v2', 'https://vocabulary.uncefact.org/untp/0.8.0/context/']);
+    expect(payload.issuer).toEqual({ type: ['Party'], id: 'did:web:example.com:users:alice', name: 'Alice' });
+    expect(validateCredential(DCR_KIND, payload)).toEqual({ valid: true, errors: null });
+    expect(DCR_KIND.draft).toMatch(/draft/);
+    expect(DCR_KIND.title).toMatch(/draft/);
+    const dpp = buildCredentialPayload({ ...{ kind: DPP_KIND, credentialId: 'x', issuerDid: 'did:web:e', issuerName: 'A', appPublicUrl: APP_URL, credentialName: 'n', subject: {} } });
+    expect(dpp['@context']).toEqual(['https://www.w3.org/ns/credentials/v2', 'https://vocabulary.uncefact.org/untp/0.7.0/context/']);
+    expect((dpp.issuer as { type: unknown }).type).toEqual(['CredentialIssuer']);
   });
 
   it('refuses a DTE with no events, which the schema would allow', async () => {
@@ -501,14 +570,15 @@ describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
 });
 
 describe('credential kinds', () => {
-  it('knows dfr, dpp, dcc, dia and dte, and nothing by accident', () => {
+  it('knows dfr, dpp, dcc, dia, dte and dcr, and nothing by accident', () => {
     expect(credentialKind('dpp')).toBe(DPP_KIND);
     expect(credentialKind('dfr')).toBe(DFR_KIND);
     expect(credentialKind('dcc')).toBe(DCC_KIND);
     expect(credentialKind('dia')).toBe(DIA_KIND);
     expect(credentialKind('toString')).toBeNull();
     expect(credentialKind('dte')).toBe(DTE_KIND);
-    expect(credentialKind('dcr')).toBeNull();
+    expect(credentialKind('dcr')).toBe(DCR_KIND);
+    expect(credentialKind('dg')).toBeNull();
   });
 
   it('gives the DFR the render method it has today', () => {
