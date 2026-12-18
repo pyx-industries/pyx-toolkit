@@ -3,6 +3,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import Handlebars from 'handlebars';
 import { renderFieldsFromVc, renderTemplate } from '@pyx-industries/dfr-issuer';
+import { linksOut, tame } from './safe-page.js';
 
 const { body, claims, v1, trust, credentialUrl, max } = workerData;
 const hb = Handlebars.create();
@@ -13,5 +14,5 @@ try {
     const fields = renderFieldsFromVc(claims, { trust, credentialUrl });
     out = renderTemplate(body, new Proxy(fields, { get: (f, k) => (Object.hasOwn(f, k) && typeof f[k] === 'string' ? f[k] : undefined) }));
   } else out = hb.compile(body, { knownHelpersOnly: true })(claims);
-  parentPort.postMessage(out.length > max ? { problem: 'big' } : { html: out });
+  parentPort.postMessage(out.length > max ? { problem: 'big' } : { html: linksOut(tame(out)) });
 } catch { parentPort.postMessage({ problem: 'fill' }); }

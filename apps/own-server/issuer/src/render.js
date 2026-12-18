@@ -31,12 +31,6 @@ export function renderMethodOf(claims) {
 // Pyx's DFR v1 template (known by its digest) has its own placeholders, filled from fields that Pyx's package works
 // out. Every other template, v2 included, is plain Handlebars over the signed record itself, as any UNTP viewer does.
 const isPyxV1 = (body) => digests(Buffer.from(body)).includes(DFR_V1_TEMPLATE_DIGEST);
-// What a template may do to the frame it's shown in: no moving it elsewhere, and links open in a tab of their own.
-// Every <meta and <base becomes an element that does nothing, except a plain charset or viewport tag. Nothing is
-// taken out, so no new tag can form from what's left around it.
-const SAFE_META = /^<meta\s+(charset="[\w-]+"|name="viewport"\s+content="[^"<>]*")\s*\/?>/i;
-const tame = (page) => page.replace(/<(?=(meta|base)[\s/>])/gi, (lt, name, at) => (SAFE_META.test(page.slice(at, at + 300)) ? lt : '<x-'));
-const linksOut = (page) => { const at = [/<head\b[^>]*>/i, /^\s*<!doctype[^>]*>/i].find((r) => r.test(page)); return at ? page.replace(at, '$&<base target="_blank">') : `<base target="_blank">${page}`; };
 const FILL_MS = 2_000, FILL_MAX = 2_000_000, KEEP_MS = 10 * 60_000, FAILED_MS = 60_000;
 
 export function createRenderer({ own, storageUrl, folder = new URL('../templates/', import.meta.url) }) {
@@ -57,12 +51,13 @@ export function createRenderer({ own, storageUrl, folder = new URL('../templates
       return { body: m.template, ...about };
     }
     if (typeof m.digestMultibase === 'string' && known.has(m.digestMultibase)) return { body: known.get(m.digestMultibase), ...about };
-    const key = `${m.url} ${m.digestMultibase ?? ''}`;
+    if (typeof m.digestMultibase !== 'string') throw new NoTemplate(`The record names a template at ${m.url} without a digest, so it can't be checked and isn't used.`);
+    const key = `${m.url} ${m.digestMultibase}`;
     const had = fetched.get(key);
     if (!had || Date.now() - had.at > (had.failed ? FAILED_MS : KEEP_MS)) {
       const entry = { at: Date.now() };
       const p = fetchRecord(m.url, storageUrl).then(({ body }) => {
-        if (m.digestMultibase && !digests(body).includes(m.digestMultibase)) throw new NoTemplate(`The template at ${m.url} has changed since the record was signed, so it isn't used.`);
+        if (!digests(body).includes(m.digestMultibase)) throw new NoTemplate(`The template at ${m.url} has changed since the record was signed, so it isn't used.`);
         return body.toString('utf8');
       }, (e) => { throw e instanceof NoTemplate ? e : new NoTemplate(`The template at ${m.url} couldn't be loaded.`); });
       entry.p = p; p.catch(() => { entry.failed = true; });
@@ -78,7 +73,7 @@ export function createRenderer({ own, storageUrl, folder = new URL('../templates
       const w = new Worker(new URL('./render-worker.js', import.meta.url), { workerData: { body, claims, v1: isPyxV1(body), trust, credentialUrl, max: FILL_MAX }, resourceLimits: { maxOldGenerationSizeMb: 64, maxYoungGenerationSizeMb: 16 } });
       const done = (f) => { clearTimeout(timer); w.terminate(); f(); };
       const timer = setTimeout(() => done(() => no(new NoTemplate("The record's template took too long to fill in, so it isn't used."))), FILL_MS);
-      w.once('message', (m) => done(() => (m.html !== undefined ? ok(linksOut(tame(m.html))) : no(new NoTemplate(m.problem === 'big' ? "The record's template made a page that's far too large, so it isn't used." : "The record's template couldn't be filled in.")))));
+      w.once('message', (m) => done(() => (m.html !== undefined ? ok(m.html) : no(new NoTemplate(m.problem === 'big' ? "The record's template made a page that's far too large, so it isn't used." : "The record's template couldn't be filled in.")))));
       w.once('error', () => done(() => no(new NoTemplate("The record's template couldn't be filled in."))));
     });
   }

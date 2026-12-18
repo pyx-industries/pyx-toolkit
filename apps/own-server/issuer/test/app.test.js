@@ -328,3 +328,18 @@ test("a template that loops for ever, or tries to move the frame, doesn't get it
   assert.ok(!/<(meta|base)[\s/>]/i.test(t.replace('<base target="_blank">', '').replace('<meta charset="utf-8">', '')), t);
   assert.match(t, /^<!doctype html><base target="_blank">/); assert.match(t, /<meta charset="utf-8">/);
 });
+
+test('a page made of "<head" over and over is handled in time, and a fetched template needs a digest', async () => {
+  const b = await ready(), heads = '<head'.repeat(80000), started = Date.now();
+  await upload(b, s.signed(old({ renderMethod: [{ type: ['RenderTemplate2024'], name: 'Heads', template: heads, mediaType: 'text/html' }] })));
+  const v = await b.go('/records/rec1/view');
+  assert.ok(Date.now() - started < 4000, `${Date.now() - started} ms`); assert.ok(v.text.startsWith('<base target="_blank"><head<head'));
+  const { linksOut } = await import('../src/safe-page.js'), big = '<head'.repeat(400000), t = Date.now();
+  linksOut(big); assert.ok(Date.now() - t < 500, 'linear on 2 MB');
+  assert.equal(linksOut('<!doctype html><p>x'), '<!doctype html><base target="_blank"><p>x');
+  assert.equal(linksOut('<html><HEAD lang="en"><title>t</title>'), '<html><HEAD lang="en"><base target="_blank"><title>t</title>');
+  assert.equal(linksOut('<header><head>'), '<header><head><base target="_blank">');
+  s.files.set('nodigest', '<p>{{name}}</p>');
+  const r = await upload(b, s.signed(old({ name: 'No digest', renderMethod: [{ type: ['RenderTemplate2024'], url: `${s.url}/files/nodigest`, mediaType: 'text/html' }] })));
+  assert.match(r.text, /without a digest, so it can&#39;t be checked and isn&#39;t used\. So it's shown here in plain words\./);
+});
