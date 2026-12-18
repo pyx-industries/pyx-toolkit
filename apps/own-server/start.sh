@@ -167,15 +167,16 @@ fetch_source() {
 		git -C "$SOURCE" fetch --depth 1 "$UNTP_REPO" $UNTP_COMMIT &&
 		git -C "$SOURCE" checkout -q -f FETCH_HEAD
 }
-# The UN's own build files, with one line more: on a computer with many cores the build takes about
-# 4 GB of memory, which Docker often doesn't have. This keeps it lower and makes it a little slower.
+# The UN's own build files, with three lines more. NODE_OPTIONS and CIRCLE_NODE_TOTAL: Next.js otherwise starts one
+# worker per core for the pages, and on a computer with many cores the build takes about 4 GB of memory, which Docker
+# often doesn't have. One page worker and a 1536 MB heap for the main build keep it lower and make it a little slower.
 # NEXT_TELEMETRY_DISABLED and CHECKPOINT_DISABLE, from the first step on: Next.js and Prisma don't report the build to their makers.
 # The npm_config_fetch_* line: on slow or patchy Wi-Fi, npm and pnpm wait longer and try each download again.
 build_files() {
 	local name file
 	for name in reference-implementation untp-playground; do
 		file=$SOURCE/packages/$name/Dockerfile
-		awk '{ print } /^FROM / && !f { print "ENV NEXT_TELEMETRY_DISABLED=1 CHECKPOINT_DISABLE=1"; print "ENV npm_config_fetch_retries=6 npm_config_fetch_retry_mintimeout=20000 npm_config_fetch_retry_maxtimeout=120000 npm_config_fetch_timeout=600000"; f = 1 } /^FROM deps AS builder/ { print "ENV NODE_OPTIONS=--max-old-space-size=2048 CIRCLE_NODE_TOTAL=3"; n++ } END { exit n != 1 }' "$file" >"src/$name.Dockerfile" || return 1
+		awk '{ print } /^FROM / && !f { print "ENV NEXT_TELEMETRY_DISABLED=1 CHECKPOINT_DISABLE=1"; print "ENV npm_config_fetch_retries=6 npm_config_fetch_retry_mintimeout=20000 npm_config_fetch_retry_maxtimeout=120000 npm_config_fetch_timeout=600000"; f = 1 } /^FROM deps AS builder/ { print "ENV NODE_OPTIONS=--max-old-space-size=1536 CIRCLE_NODE_TOTAL=1"; n++ } END { exit n != 1 }' "$file" >"src/$name.Dockerfile" || return 1
 	done
 }
 # build_again LOG SERVICE: build; if it failed on a download (not memory or disk), wait and try again, 3 times in all.
