@@ -12,6 +12,7 @@ import {
   buildCredentialPayload,
   CredentialSchemaError,
   CredentialRuleError,
+  CredentialRefusedError,
   UseIssueDfrError,
 } from '../src/issue-credential.js';
 import { loadAndVerifyCredential } from '../src/verify-credential.js';
@@ -282,7 +283,7 @@ const dccSubject = () => ({
   assessorLevel: 'self',
   assessmentLevel: 'no-endorsement',
   // Issued to the member themselves: the DID the issuer signs with (user alice).
-  issuedToParty: { type: ['Party'], id: 'did:web:community.pyx.io:users:alice', name: 'Example Wool Mill' },
+  issuedToParty: { type: ['Party'], id: 'did:web:community.pyx.io:users:alice', name: 'Alice' },
   referenceScheme: { type: ['ConformityScheme'], id: 'https://example.com/schemes/wool', name: 'Example Wool Scheme' },
   conformityAssessment: [
     {
@@ -497,7 +498,7 @@ describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () =
 
   it('refuses a DCC with one thing wrong, each on its own', () => {
     const asPayload = (subject: Record<string, unknown>) =>
-      DCC_KIND.rules!({ issuer: { id: 'did:web:community.pyx.io:users:alice' }, credentialSubject: subject });
+      DCC_KIND.rules!({ issuer: { id: 'did:web:community.pyx.io:users:alice', name: 'Alice' }, credentialSubject: subject });
     const assessment = dccSubject().conformityAssessment[0]!;
     expect(asPayload(dccSubject())).toEqual([]);
     const oneWrong: Array<[Record<string, unknown>, string]> = [
@@ -507,7 +508,21 @@ describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () =
       [{ authorisation: [{ type: ['Endorsement'], name: 'Accreditation 123' }] }, 'authorisation'],
       [{ trustmark: { name: 'Certified by Example Body', imageData: 'iVBORw0KGgo=', mediaType: 'image/png' } }, 'trustmark'],
       [{ conformityCertificate: { linkURL: 'https://example.com/cert.pdf', linkName: 'Certificate' } }, 'conformityCertificate'],
-      [{ issuedToParty: { type: ['Party'], id: 'did:web:example.com:someone-else', name: 'Someone else' } }, 'issuedToParty'],
+      [{ issuedToParty: { type: ['Party'], id: 'did:web:example.com:someone-else', name: 'Alice' } }, 'issuedToParty/id'],
+      [{ issuedToParty: { type: ['Party'], id: 'did:web:community.pyx.io:users:alice', name: 'Example Mining Group Limited' } }, 'issuedToParty/name'],
+      [{ issuedToParty: { ...dccSubject().issuedToParty, registeredId: '49004028077' } }, 'issuedToParty/registeredId'],
+      [
+        { issuedToParty: { ...dccSubject().issuedToParty, idScheme: { type: ['IdentifierScheme'], id: 'https://register.example.com', name: 'Register' } } },
+        'issuedToParty/idScheme',
+      ],
+      [
+        {
+          conformityAssessment: [
+            { ...assessment, assessedOrganisation: { type: ['Party'], id: 'did:web:competitor.example.com', name: 'Competitor Pty Ltd' } },
+          ],
+        },
+        'conformityAssessment/0/assessedOrganisation/id',
+      ],
       [
         {
           conformityAssessment: [
@@ -538,6 +553,62 @@ describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () =
     }
     // An empty list of authorisations claims nobody's backing.
     expect(asPayload({ ...dccSubject(), authorisation: [] })).toEqual([]);
+    // The member's own organisation may be the one assessed.
+    const own = { ...assessment, assessedOrganisation: { type: ['Party'], id: 'did:web:community.pyx.io:users:alice', name: 'Alice' } };
+    expect(asPayload({ ...dccSubject(), conformityAssessment: [own] })).toEqual([]);
+  });
+
+  it('refuses a DCC that declares another organisation conforms or fails, before signing or storing', async () => {
+    // From the independent review of #52 (REVIEW 1): this used to be signed.
+    const { prisma, rows } = makePrismaStub();
+    const riClient = client();
+    const sign = vi.spyOn(riClient, 'issueCredential');
+    const subject = dccSubject() as Record<string, any>;
+    subject.conformityAssessment[0].assessedOrganisation = { type: ['Party'], id: 'did:web:competitor.example.com', name: 'Competitor Pty Ltd' };
+    subject.conformityAssessment[0].conformance = false;
+    const err = await issueCredential({
+      prisma, riClient, user, appPublicUrl: APP_URL, config,
+      kind: DCC_KIND, credentialName: 'Competitor declaration', subject,
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CredentialRuleError);
+    expect((err as CredentialRuleError).problems).toEqual([
+      "/credentialSubject/conformityAssessment/0/assessedOrganisation/id must be the issuer's own DID: a member can only declare their own organisation's conformity",
+    ]);
+    expect(sign).not.toHaveBeenCalled();
+    expect(rows).toHaveLength(0);
+  });
+
+  it("refuses a DCC issued to the member's DID under another company's name and number (REVIEW 2)", async () => {
+    const { prisma, rows } = makePrismaStub();
+    const riClient = client();
+    const sign = vi.spyOn(riClient, 'issueCredential');
+    const subject = { ...dccSubject(), issuedToParty: { ...dccSubject().issuedToParty, name: 'Example Mining Group Limited', registeredId: '49004028077' } };
+    const err = await issueCredential({
+      prisma, riClient, user, appPublicUrl: APP_URL, config,
+      kind: DCC_KIND, credentialName: 'x', subject,
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CredentialRuleError);
+    expect((err as CredentialRuleError).problems.map((p) => p.split(' ')[0])).toEqual([
+      '/credentialSubject/issuedToParty/name',
+      '/credentialSubject/issuedToParty/registeredId',
+    ]);
+    expect(sign).not.toHaveBeenCalled();
+    expect(rows).toHaveLength(0);
+  });
+
+  it('gives both kinds of refusal one base class, so an app can catch them together', async () => {
+    const { prisma } = makePrismaStub();
+    const riClient = client();
+    const deps = { prisma, riClient, user, appPublicUrl: APP_URL, config, credentialName: 'x' };
+    const rule = await issueCredential({ ...deps, kind: DCC_KIND, subject: { ...dccSubject(), assessorLevel: '3rdParty' } }).catch((e: unknown) => e);
+    const { id: _id, ...noId } = dccSubject();
+    const schema = await issueCredential({ ...deps, kind: DCC_KIND, subject: noId }).catch((e: unknown) => e);
+    expect(rule).toBeInstanceOf(CredentialRuleError);
+    expect(schema).toBeInstanceOf(CredentialSchemaError);
+    for (const err of [rule, schema]) {
+      expect(err).toBeInstanceOf(CredentialRefusedError);
+      expect((err as CredentialRefusedError).kind).toBe(DCC_KIND);
+    }
   });
 
   it('builds a DCR on the 1.0 draft as the draft wants it, and says it is a draft', () => {

@@ -89,6 +89,7 @@ export {
   buildCredentialPayload,
   CredentialSchemaError,
   CredentialRuleError,
+  CredentialRefusedError,
   UseIssueDfrError,
 } from './issue-credential.js';
 export type { IssueCredentialDeps, IssueCredentialResult } from './issue-credential.js';

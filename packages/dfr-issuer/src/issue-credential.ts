@@ -36,17 +36,28 @@ export class UseIssueDfrError extends Error {
   }
 }
 
-/** The payload meets the schema but breaks one of the kind's own rules (`kind.rules`). Nothing was signed or stored. */
-export class CredentialRuleError extends Error {
-  constructor(readonly kind: CredentialKind, readonly problems: string[]) {
-    super(`not a ${kind.credentialType} we can issue: ${problems.join('; ')}`);
+/**
+ * The credential was refused for what's in it, so trying again won't help.
+ * Nothing was signed, and no credential row was written. Catch this to catch
+ * both kinds of refusal below.
+ */
+export class CredentialRefusedError extends Error {
+  constructor(readonly kind: CredentialKind, message: string) {
+    super(message);
   }
 }
 
-/** The payload doesn't meet the kind's UNTP schema. Nothing was signed or stored. */
-export class CredentialSchemaError extends Error {
-  constructor(readonly kind: CredentialKind, readonly errors: ErrorObject[]) {
-    super(`not a valid ${kind.credentialType} ${kind.version}: ${errors.map((e) => `${e.instancePath || '/'} ${e.message}`).join('; ')}`);
+/** The payload meets the schema but breaks one of the kind's own rules (`kind.rules`). */
+export class CredentialRuleError extends CredentialRefusedError {
+  constructor(kind: CredentialKind, readonly problems: string[]) {
+    super(kind, `not a ${kind.credentialType} we can issue: ${problems.join('; ')}`);
+  }
+}
+
+/** The payload doesn't meet the kind's UNTP schema. */
+export class CredentialSchemaError extends CredentialRefusedError {
+  constructor(kind: CredentialKind, readonly errors: ErrorObject[]) {
+    super(kind, `not a valid ${kind.credentialType} ${kind.version}: ${errors.map((e) => `${e.instancePath || '/'} ${e.message}`).join('; ')}`);
   }
 }
 

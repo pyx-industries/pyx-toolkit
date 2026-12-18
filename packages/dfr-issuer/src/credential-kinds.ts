@@ -110,9 +110,16 @@ export const DCC_V1_TEMPLATE_DIGEST = 'zQmTtMYXgwMjXw2pGZcPn22jHoXSysayqsxDLDYWo
  * claim anyone's backing: `assessmentLevel` is `no-endorsement`, and it has no
  * `authorisation`, `conformityCertificate`, `trustmark` or assessor's
  * confirmation (`idVerifiedByCAB`). It's issued to the member themselves:
- * `issuedToParty.id` is the issuer's DID. These are the same limits as the
- * self-declaration form in `@pyx-industries/credential-form` (pyx-toolkit #51),
- * so the server is never looser than the form.
+ * `issuedToParty` has the issuer's DID and the issuer's name, and no
+ * registration number or scheme of its own, since nothing here can check one.
+ * An organisation it assesses (`assessedOrganisation`) has to be the member
+ * too, so a member can't declare that someone else does or doesn't conform.
+ * The issuer's DID and name are the ones the server put into the payload
+ * (`issueCredential` builds `issuer` from the member), never ones the caller
+ * sent. These are at least the limits of the self-declaration form in
+ * `@pyx-industries/credential-form` (pyx-toolkit #51), so the server is never
+ * looser than the form. Products and facilities it assesses aren't tied to
+ * the member here; that's left to the app.
  */
 export function dccSelfDeclarationRules(payload: Record<string, unknown>): string[] {
   const subject = (payload.credentialSubject ?? {}) as Record<string, unknown>;
@@ -148,11 +155,27 @@ export function dccSelfDeclarationRules(payload: Record<string, unknown>): strin
       });
     }
   });
-  const issuerId = (payload.issuer as { id?: unknown } | undefined)?.id;
-  const toId = (subject.issuedToParty as { id?: unknown } | undefined)?.id;
-  if (issuerId === undefined || toId !== issuerId) {
+  const issuer = (payload.issuer ?? {}) as { id?: unknown; name?: unknown };
+  const to = (subject.issuedToParty ?? {}) as Record<string, unknown>;
+  if (issuer.id === undefined || to.id !== issuer.id) {
     problems.push(`/credentialSubject/issuedToParty/id must be the issuer's own DID: a member can only declare for themselves`);
   }
+  if (issuer.name === undefined || to.name !== issuer.name) {
+    problems.push(`/credentialSubject/issuedToParty/name must be the issuer's own name: a member can only declare for themselves`);
+  }
+  for (const key of ['registeredId', 'idScheme'] as const) {
+    if (to[key] !== undefined) {
+      problems.push(`/credentialSubject/issuedToParty/${key} must be left out: nothing here can check a registration, so it can't be claimed`);
+    }
+  }
+  assessments.forEach((assessment, i) => {
+    const org = (assessment as Record<string, unknown> | null)?.assessedOrganisation as { id?: unknown } | undefined;
+    if (org !== undefined && (issuer.id === undefined || org?.id !== issuer.id)) {
+      problems.push(
+        `/credentialSubject/conformityAssessment/${i}/assessedOrganisation/id must be the issuer's own DID: a member can only declare their own organisation's conformity`,
+      );
+    }
+  });
   return problems;
 }
 
