@@ -28,15 +28,15 @@ This guide takes you from nothing to your own server, with a signed Digital Faci
 
 **5. Paste this line into the Terminal and press Enter:**
 ```
-(curl -fsSL http://localhost:13300/dfr-kit/pyx-own-server/raw/branch/main/install.sh || echo 'echo "Cannot reach the Pyx link at localhost:13300: is it open?"; exit 1') | bash
+curl -fsSL https://raw.githubusercontent.com/pyx-industries/pyx-toolkit/main/apps/own-server/install.sh | bash
 ```
-For now this link is on the Pyx team's computer. Ask them to open it for you first. If it isn't open, you see "Cannot reach the Pyx link at localhost:13300: is it open?" and nothing is changed.
+It gets the install script from this repo on GitHub.
 
-*You see:* "Run your own DFR server: getting the kit", then "Copying the kit into" your home folder's `pyx-own-server`, then the setup starts.
+*You see:* "Run your own DFR server: getting the kit", then "Copying the kit into" your home folder's `pyx-toolkit`, then the setup starts in its folder `apps/own-server`.
 
-If git or Docker is missing, it says what to install and stops. Install it and paste the same line again. If curl is missing, you only see "Cannot reach the Pyx link": install curl first.
+If git or Docker is missing, it says what to install and stops. Install it and paste the same line again. If curl is missing, the Terminal says it can't find curl: install curl first.
 
-**Have the kit as a zip instead?** Double-click `pyx-own-server.zip` in your Downloads. In the Terminal, type `cd ` with a space, drag the folder onto the window, press Enter, then type `bash setup.sh` and press Enter. From here on it's the same.
+**Already have a copy of this repo?** In the Terminal, go into its folder `apps/own-server`, then type `bash setup.sh` and press Enter. From here on it's the same.
 
 ## Part 3: The setup's questions
 
@@ -126,7 +126,7 @@ To stop using it, delete `compose.override.yml`, then take the extra part off wi
 
 ## Part 7: Stop, start again, run it again
 
-All of these are run in the kit's folder. After the one command that's `~/pyx-own-server`, so: `cd ~/pyx-own-server`. If you used the zip or chose another folder, go there instead.
+All of these are run in the kit's folder. After the one command that's `~/pyx-toolkit/apps/own-server`, so: `cd ~/pyx-toolkit/apps/own-server`. If you chose another folder, go to `apps/own-server` in it instead.
 
 - **Stop:** `bash stop.sh`. Your records stay.
 - **Start again:** open Docker Desktop and run `bash start.sh`.
@@ -152,7 +152,6 @@ What stays afterwards:
 - **The internet is needed for the first start.** After that, your server keeps a copy of the UN's pages with the rules for a record. In our test, issuing and checking still worked with the internet cut off. We haven't tried that right after a restart.
 - **Your DID from Pyx doesn't come along.** You make a new one here. Keeping the old one is possible with Pyx's help, but the steps for that aren't built yet.
 - **Links to your records only work on this computer.** Don't send them to anyone yet.
-- **The install link is on the Pyx team's computer** for now, not on the internet.
 
 ## If something goes wrong
 
@@ -160,7 +159,7 @@ Whatever stops it, the last lines say what happened and what to do. Fix that and
 
 | What you see | What to do |
 |---|---|
-| "Cannot reach the Pyx link at localhost:13300: is it open?" or "Can't reach the Pyx link" | Ask the Pyx team to open the link, then paste the same command again |
+| "Couldn't copy the kit from https://github.com/..." | Check the connection, then paste the same command again |
 | "git isn't installed" | Run `xcode-select --install` on a Mac and follow the window, then paste the command again |
 | "Docker is installed, but it does not answer" | Open Docker Desktop, wait until the engine is running, run it again |
 | "port ... is already in use" | Another program uses that address. The message names it if it can. Close it, then run it again |
@@ -169,7 +168,7 @@ Whatever stops it, the last lines say what happened and what to do. Fix that and
 | "there is ... MB of free disk space" or "no space left" | Make room on the computer. If the computer has room, raise Docker's own disk limit in Settings, Resources |
 | A building step takes much longer than usual | A download may have failed: it waits and tries again by itself, up to 3 times in all. If it still stops, check the internet and run it again. What already arrived is kept |
 | "one of the parts did not get ready" | A computer that was busy or asleep can cause this. Run it again first |
-| "The folder ... is already there. It isn't a copy of the kit" | Type another folder, for example `~/pyx-own-server-2`, or press Enter to stop |
+| "The folder ... is already there. It isn't a copy of the kit" | Type another folder, for example `~/pyx-toolkit-2`, or press Enter to stop |
 | A page doesn't open in Safari | Use Chrome or Firefox |
 | "Your RI doesn't answer", right after starting | Wait a minute and click **Issue the record** again. What you typed is still on the page |
 | A warning about the certificate at `did.localhost:8443` | That's normal: only your own server trusts that address. You don't need to open it |

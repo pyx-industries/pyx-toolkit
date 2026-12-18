@@ -7,12 +7,12 @@ This kit puts a server of your own on your computer. It signs Digital Facility R
 Open Docker Desktop first. Then paste this into the Terminal and press Enter:
 
 ```
-(curl -fsSL http://localhost:13300/dfr-kit/pyx-own-server/raw/branch/main/install.sh || echo 'echo "Cannot reach the Pyx link at localhost:13300: is it open?"; exit 1') | bash
+curl -fsSL https://raw.githubusercontent.com/pyx-industries/pyx-toolkit/main/apps/own-server/install.sh | bash
 ```
 
-It checks for curl, git and Docker, copies the kit into `~/pyx-own-server` and starts the setup. The setup asks a few questions, builds your server, makes your DID and checks a first record. The first time takes about 15 minutes.
+It checks for curl, git and Docker, copies this repo into `~/pyx-toolkit` and starts the setup in `~/pyx-toolkit/apps/own-server`. The setup asks a few questions, builds your server, makes your DID and checks a first record. The first time takes about 15 minutes.
 
-For now this link is on the Pyx team's computer, so it only works while the Pyx team has it open for you. If you have the kit as a zip instead, unpack it, go into the folder in the Terminal and run `bash setup.sh`.
+If you already have a copy of this repo, go into `apps/own-server` in the Terminal and run `bash setup.sh`.
 
 The whole walk-through, with every question and what to answer, is in [GUIDE.md](GUIDE.md).
 
@@ -36,7 +36,7 @@ Only your own computer can open these.
 
 ## Stop, start, take it off
 
-In the kit's folder (`cd ~/pyx-own-server`, or wherever you unpacked the zip):
+In the kit's folder (`cd ~/pyx-toolkit/apps/own-server`, or wherever your copy is):
 
 ```
 bash stop.sh                # stop; everything is kept

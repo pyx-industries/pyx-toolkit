@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # install.sh: gets the kit and starts its setup. Made to be run as
-#   curl -fsSL <link>/install.sh | bash
-# It checks curl, git and docker, copies the kit into ~/pyx-own-server with git,
-# then runs "bash setup.sh" there. Works with the bash 3.2 that comes with macOS.
+#   curl -fsSL https://raw.githubusercontent.com/pyx-industries/pyx-toolkit/main/apps/own-server/install.sh | bash
+# It checks curl, git and docker, copies the pyx-toolkit repo into ~/pyx-toolkit with git,
+# then runs "bash setup.sh" in its folder apps/own-server.
+# PYX_BRANCH (default main) installs another branch, for testing a change before it is merged. Works with the bash 3.2 that comes with macOS.
 # Everything sits in one function, so bash has read the whole file before anything runs.
 
 pyx_install() {
   set -u
-  local base="${PYX_BASE:-http://localhost:13300}"
-  local url="${PYX_REPO_URL:-$base/dfr-kit/pyx-own-server.git}"
-  local dir="${PYX_DIR:-$HOME/pyx-own-server}"
-  local link="${base#*://}"
+  local url="${PYX_REPO_URL:-https://github.com/pyx-industries/pyx-toolkit.git}"
+  local branch="${PYX_BRANCH:-main}"
+  local dir="${PYX_DIR:-$HOME/pyx-toolkit}"
+  local kit="apps/own-server"
   local tty="" ans missing="" t
 
   # Under curl | bash, the keyboard is /dev/tty, not stdin.
@@ -47,7 +48,9 @@ pyx_install() {
       case "$ans" in
         ""|y|Y|yes|Yes|YES)
           echo "Getting the latest version of the kit ..."
-          if ! GIT_TERMINAL_PROMPT=0 git -C "$dir" pull -q --ff-only; then
+          if ! { GIT_TERMINAL_PROMPT=0 git -C "$dir" fetch -q origin "$branch" &&
+                 { [ "$(git -C "$dir" rev-parse --abbrev-ref HEAD)" = "$branch" ] || git -C "$dir" checkout -q "$branch"; } &&
+                 git -C "$dir" merge -q --ff-only "origin/$branch"; }; then
             echo "Couldn't get the latest version (see above). Going on with the copy that's there."
           fi
           break ;;
@@ -57,7 +60,7 @@ pyx_install() {
     else
       echo "It isn't a copy of the kit, so it stays as it is."
     fi
-    printf "Type another folder to use (for example ~/pyx-own-server-2), or just press Enter to stop: "
+    printf "Type another folder to use (for example ~/pyx-toolkit-2), or just press Enter to stop: "
     ask
     if [ -z "$ans" ]; then
       echo "Stopped. Nothing has been changed."
@@ -72,15 +75,16 @@ pyx_install() {
 
   if [ ! -e "$dir" ]; then
     echo "Copying the kit into $dir ..."
-    if ! GIT_TERMINAL_PROMPT=0 git clone -q "$url" "$dir"; then
+    if ! GIT_TERMINAL_PROMPT=0 git clone -q --branch "$branch" "$url" "$dir"; then
       echo
-      echo "Can't reach the Pyx link at $link: is it open?"
-      echo "Ask the Pyx team to open it, then paste the same command again."
+      echo "Couldn't copy the kit from $url (see above)."
+      echo "Check the connection, then paste the same command again. Nothing else has been changed."
       return 1
     fi
   fi
 
-  cd "$dir" || return 1
+  dir="$dir/$kit"
+  cd "$dir" 2>/dev/null || { echo; echo "There is no $kit in that copy: it isn't the pyx-toolkit repo, or it is too old."; return 1; }
   if [ ! -f setup.sh ] && [ ! -f start.sh ]; then
     echo
     echo "The kit in $dir isn't complete (a copy that stopped halfway?)."
