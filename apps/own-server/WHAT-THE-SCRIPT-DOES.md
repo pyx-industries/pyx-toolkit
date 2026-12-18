@@ -9,7 +9,7 @@ Run as `curl -fsSL .../install.sh | bash`. The whole script is one function, so 
 1. Checks that `curl`, `git` and `docker` are there. On a Mac it runs `git --version`, so the stub that only offers to install the Xcode tools counts as missing. If one is missing it says what to install and stops. Nothing is changed.
 2. Looks at `~/pyx-toolkit` (or `PYX_DIR`):
    - not there: `git clone --branch main https://github.com/pyx-industries/pyx-toolkit.git ~/pyx-toolkit`;
-   - already a clone of this repo: asks "Use it?", then `git fetch` and a fast-forward-only `git merge`, which never overwrites a change of yours;
+   - already a clone of this repo: asks "Use it?", switches to `main` (or `PYX_BRANCH`) if it's on another branch, then `git fetch` and a fast-forward-only `git merge`, which never overwrites a change of yours;
    - something else: leaves it alone and asks for another folder, or stops.
 3. Goes into `~/pyx-toolkit/apps/own-server` and runs `bash setup.sh`, with the keyboard connected.
 
@@ -34,13 +34,13 @@ Run as `curl -fsSL .../install.sh | bash`. The whole script is one function, so 
 2. **Passwords, the first time only.** Makes `MY-PASSWORDS.txt` (mode 600) with your owner username and password and random keys for every part (`openssl rand`). This file is the only copy: without `SIGNER_KEY` and `RI_DATA_KEY` your DID's keys and your records can't be opened again.
 3. **The UN's source code**, the first time only: `git fetch --depth 1` of commit `303573b56df0bf4775941b8d1d6027b00511a005` (RI 0.7.3) from https://github.com/uncefact/tests-untp.git into `src/tests-untp`. It writes the UN's own Dockerfiles for the RI and the playground to `src/`, with lines added that keep the build within Docker's memory, turn off the build tools' telemetry and retry slow downloads.
 4. **Downloads** the ready-made images that aren't there yet, each pinned by digest in `compose.yml`:
-   - `postgres:17-alpine` (the database)
-   - `quay.io/keycloak/keycloak:26.8.3` (the login)
-   - `caddy:2-alpine` (the https server for your DID pages)
-   - `ghcr.io/uncefact/project-vckit:1.2.2` (the signer)
-   - `ghcr.io/uncefact/project-storage-service:4.0.2` (stores the signed records)
+   - `postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428` (the database)
+   - `quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222` (the login)
+   - `caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0` (the https server for your DID pages)
+   - `ghcr.io/uncefact/project-vckit:1.2.2@sha256:2efc4c7074fc0013075d5d11cfcec9d26a65326ff89728a778930beee41a6df6` (the signer)
+   - `ghcr.io/uncefact/project-storage-service:4.0.2@sha256:3ada23d3e44308e91e0812bb8afeb7882123786c4bc29b930123dce1c65b286c` (stores the signed records)
 5. **Builds**, the first time only, the RI (`eject-kit-ri`) and the playground (`eject-kit-playground`) from the UN's source. Their Dockerfiles download their own base images and the npm and pnpm packages in the UN's lock files. This is most of the 15 minutes, and it uses most of Docker's memory and processor. A download that fails is tried again, up to 3 times in all.
-6. **Builds the issuer page** (`eject-kit-issuer`) from `issuer/`, on `node:24-alpine`, with `npm ci` from `issuer/package-lock.json` and the two packages in `issuer/packages/`.
+6. **Builds the issuer page** (`eject-kit-issuer`) from `issuer/`, on `node:24-alpine` (not pinned by digest: the newest Node 24 Alpine image when it's built), with `npm ci` from `issuer/package-lock.json` and the two packages in `issuer/packages/`.
 7. **Starts** everything as the Docker Compose project `eject-kit` and waits until each part says it's healthy, then checks four addresses from this computer.
 
 Each step writes its full output to `logs/`.
@@ -64,7 +64,7 @@ The parts restart by themselves when Docker starts, until you run `bash stop.sh`
 
 ## What's on disk afterwards
 
-- The folder `~/pyx-toolkit`, with in `apps/own-server`: `MY-PASSWORDS.txt`, `.setup-answers`, `logs/`, `src/` (the UN's source) and, if chosen, `compose.override.yml`.
+- The folder `~/pyx-toolkit`, and in it, in `apps/own-server`: `MY-PASSWORDS.txt`, `.setup-answers`, `logs/`, `src/` (the UN's source) and, if chosen, `compose.override.yml`.
 - In Docker: the images above, the three built images, the build cache, and five volumes: `eject-kit_db` (the RI's, the signer's and the login's data, with your DID's keys), `eject-kit_storage` (the signed records), `eject-kit_issuer` (the issuer page's list), `eject-kit_did-ca-private` and `eject-kit_did-ca` (the certificate for your DID pages).
 
 ## How to undo it

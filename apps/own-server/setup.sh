@@ -129,7 +129,7 @@ What happens in the first start, about 15 minutes (9 to 23 in our tests):
   5. Starts every part and waits until each one answers.
   6. Makes your DID, issues an example record and has the RI check it: "Passed".
 
-After the first time, starting again takes about a minute and builds nothing.
+After the first time, starting again takes about a minute: only the small issuer page is rebuilt, from cache.
 Nothing is changed until you answer yes to "Start now?".
 END
 	say ''

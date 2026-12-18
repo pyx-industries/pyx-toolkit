@@ -31,7 +31,9 @@ minutes() { # seconds, in words
 # The bar fills by time against how long the step took in our test runs, and waits at 95% until the step really ends.
 bars=no
 [ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && bars=yes
-step_no=0 steps=3
+step_no=0 steps=3 cols=80
+[ $bars = no ] || cols=$(tput cols 2>/dev/null || echo 80)
+case $cols in '' | *[!0-9]*) cols=80 ;; esac
 usual() { # the step's log name: its usual time in seconds on a laptop
 	case $1 in
 	source.log) echo 30 ;; download.log) echo 240 ;; build-ri.log) echo 540 ;;
@@ -43,7 +45,7 @@ bar() { # seconds so far, usual seconds: [#######-------------]  3:05
 	[ $done -le 19 ] || done=19
 	more=$((20 - done))
 	printf '\r      [%s%s]  %d:%02d%s\033[K' "$(printf '%*s' $done '' | tr ' ' '#')" "$(printf '%*s' $more '' | tr ' ' '-')" \
-		$(($1 / 60)) $(($1 % 60)) "$([ "$1" -le $(($2 * 2)) ] || echo '  (longer than usual, still busy)')"
+		$(($1 / 60)) $(($1 % 60)) "$([ "$1" -le $(($2 * 2)) ] || [ "$cols" -lt 72 ] || echo '  (longer than usual, still busy)')"
 }
 # step "What it does" LOGFILE command... : runs it, writes the details to the log, shows that it's still busy
 step() {

@@ -1,8 +1,8 @@
 # Demo data
 
-`records.json` in this folder holds the sample records the setup can issue for you. When `bash setup.sh` asks "Add sample records?" and you say yes, it issues the first record in the file (the example) and then as many more as you ask for, 1 to 5, in the file's order. Each one is signed by your own server and checked by your RI, like a record you issue on the page.
+`records.json` in this folder holds the sample records the setup can issue for you. The setup always issues the first record in the file: that's the example it checks your server with. When it asks "Add sample records?" and you say yes, it then issues 1 to 5 more, in the file's order. Each one is signed by your own server and checked by your RI, like a record you issue on the page.
 
-Change the file before you answer the setup's questions, or run `bash setup.sh` again afterwards: it issues only the records it hasn't issued before.
+Change the file before you answer the setup's questions. To issue records from it later, run `bash setup.sh --demo-data N` with the number of records after the example, 0 to 5: it issues only the ones it hasn't issued before. A plain `bash setup.sh` again uses the number you chose the first time.
 
 ## The file
 

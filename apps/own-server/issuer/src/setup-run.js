@@ -41,7 +41,7 @@ function args(argv) {
 const DEMO_FILE = new URL('../demo-data/records.json', import.meta.url);
 function fromFile() {
   let text;
-  try { text = readFileSync(DEMO_FILE, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; stop(`demo-data/records.json can't be read: ${e.message}`); }
+  try { text = readFileSync(DEMO_FILE, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; if (e.code === 'EACCES') { console.log("demo-data/records.json can't be read here (the folder isn't readable for other users), so the built-in sample records are used."); return null; } stop(`demo-data/records.json can't be read: ${e.message}`); }
   let list;
   try { list = JSON.parse(text).records; } catch (e) { stop(`demo-data/records.json isn't valid JSON: ${e.message}`); }
   if (!Array.isArray(list) || !list.length) stop('demo-data/records.json needs a list "records" with at least one record.');
