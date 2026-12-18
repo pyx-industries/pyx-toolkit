@@ -110,4 +110,4 @@ footer.pyx :focus-visible { outline-color: #efd765; }
 .pyx-mark img { display: block; height: 2.5rem; width: auto; }
 footer.pyx nav { margin-left: auto; gap: .25rem 1.5rem; }
 footer.pyx nav a { color: #fff; text-decoration: underline; padding: .35rem 0; border: 0; }
-@media (max-width: 44rem) { footer.pyx nav { margin-left: 0; display: flex; } }
+@media (max-width: 44rem) { footer.pyx nav { margin-left: 0; display: flex; order: 0; width: auto; } }
