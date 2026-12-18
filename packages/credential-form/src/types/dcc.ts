@@ -175,11 +175,14 @@ export const DCC_SELF_DECLARATION: CredentialType = {
 
 type Named = { id?: unknown; name?: unknown };
 
+/** The parts of a credential `selfDeclarationProblems` looks at: who issued it, and who it is issued to. */
+export type SelfDeclarationParts = { issuer?: Named; credentialSubject?: { issuedToParty?: Named } };
+
 /**
  * Problems a self-declaration has on top of what `check` finds: it has to be issued to the issuer itself,
  * by the same ID and the same name. Keyed the same way as `check`'s, so the two can be put together.
  */
-export function selfDeclarationProblems(credential: { issuer?: Named; credentialSubject?: { issuedToParty?: Named } }): Record<string, string> {
+export function selfDeclarationProblems(credential: SelfDeclarationParts): Record<string, string> {
   const to = credential.credentialSubject?.issuedToParty ?? {};
   const issuer = credential.issuer ?? {};
   const out: Record<string, string> = {};
