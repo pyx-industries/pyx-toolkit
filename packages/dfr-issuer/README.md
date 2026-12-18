@@ -73,7 +73,7 @@ Kinds so far, all UNTP 0.7.0:
 |---|---|---|---|
 | `dfr` | DigitalFacilityRecord | `dfr-v2.html` | `issueDfr`, own table |
 | `dpp` | DigitalProductPassport | `untp-dpp-v1.html` | |
-| `dcc` | DigitalConformityCredential | `untp-dcc-v1.html` | Self-declarations only: `attestationType: declaration`, `assessorLevel: self`, `assessmentLevel: no-endorsement`, no `authorisation`; otherwise `CredentialRuleError` |
+| `dcc` | DigitalConformityCredential | `untp-dcc-v1.html` | Self-declarations only: `attestationType: declaration`, `assessorLevel: self`, `assessmentLevel: no-endorsement`, no `authorisation` or `trustmark`; otherwise `CredentialRuleError` |
 | `dia` | DigitalIdentityAnchor | `untp-dia-v1.html` | UNTP has a register issue these, after checking the subject controls the DID. This package doesn't check that: don't offer it to members until your app does |
 | `dte` | DigitalTraceabilityEvent | `untp-dte-v1.html` | The subject is a list of at least one event. UNTP 1.0 replaces this format with GS1 EPCIS 2.0 |
 

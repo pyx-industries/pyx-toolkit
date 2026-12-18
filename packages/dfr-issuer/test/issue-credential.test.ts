@@ -473,6 +473,7 @@ describe('issueCredential: DCC, DIA and DTE through the generic path', () => {
       [{ assessorLevel: '3rdParty' }, 'assessorLevel'],
       [{ assessmentLevel: 'scheme-cab' }, 'assessmentLevel'],
       [{ authorisation: [{ type: ['Endorsement'], name: 'Accreditation 123' }] }, 'authorisation'],
+      [{ trustmark: { name: 'Certified by Example Body', imageData: 'iVBORw0KGgo=', mediaType: 'image/png' } }, 'trustmark'],
     ];
     for (const [change, field] of oneWrong) {
       const problems = asPayload({ ...dccSubject(), ...change });

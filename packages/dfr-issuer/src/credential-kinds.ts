@@ -103,8 +103,8 @@ export const DCC_V1_TEMPLATE_DIGEST = 'zQmdYFKFgBqymgQQ9RYjKpJEZkJEavztwDTH3GVpp
  * self`), and that's the only kind a member's own DID can honestly sign: a
  * certificate or a test report has to come from the body that did the
  * assessing, under that body's DID. For the same reason a declaration can't
- * claim anyone's backing: `assessmentLevel` is `no-endorsement` and there's no
- * `authorisation`.
+ * claim anyone's backing: `assessmentLevel` is `no-endorsement`, and there's no
+ * `authorisation` and no `trustmark` (a scheme's or certifier's badge).
  */
 export function dccSelfDeclarationRules(payload: Record<string, unknown>): string[] {
   const subject = (payload.credentialSubject ?? {}) as Record<string, unknown>;
@@ -120,6 +120,9 @@ export function dccSelfDeclarationRules(payload: Record<string, unknown>): strin
   }
   if (Array.isArray(subject.authorisation) ? subject.authorisation.length > 0 : subject.authorisation !== undefined) {
     problems.push(`/credentialSubject/authorisation must be left out: a member's own declaration has no accreditation behind it`);
+  }
+  if (subject.trustmark !== undefined) {
+    problems.push(`/credentialSubject/trustmark must be left out: a trust mark is a scheme's or a certifier's, not a member's own`);
   }
   return problems;
 }
