@@ -6,6 +6,12 @@ UNTP **Digital Facility Record (DFR)** issuer, for **UNTP 0.7.0**. Per-user `did
 
 See [EJECT.md](./EJECT.md) for the per-feature eject documentation (how to self-host this package against your own UNTP RI).
 
+## Where it sits
+
+Pyx Community (the `pyx-community-ta-dash` app) is where members sign in and press Issue. This package is its server side for credentials: it gives each member a DID, has the UNTP Reference Implementation (RI) sign as that member, keeps a row per credential and asks the RI to check it again whenever it's viewed. The member's signing keys stay in their own tenant on the RI; this package never holds a key. The form people fill in is a separate package, [`@pyx-industries/credential-form`](../credential-form), and the two don't depend on each other.
+
+The DFR was the first credential and has its own entry points (`issueDfr`, `loadAndVerifyDfr`). The other UNTP types go through `issueCredential` and `loadAndVerifyCredential` with a credential kind: see [Other credential types](#other-credential-types).
+
 ## What it does
 
 - Provisions a per-user tenant on an UNTP Reference Implementation
@@ -20,6 +26,20 @@ See [EJECT.md](./EJECT.md) for the per-feature eject documentation (how to self-
 
 ```bash
 npm install @pyx-industries/dfr-issuer @pyx-industries/core @pyx-industries/ri-client
+```
+
+It isn't on npm yet. Until it is, pack the three from your copy of this repo and install the files. In the `pyx-toolkit` folder:
+
+```bash
+npm install
+npm run build
+npm pack -w packages/core -w packages/ri-client -w packages/dfr-issuer --pack-destination ..
+```
+
+Then in your app, with its peer dependencies (`@prisma/client` 7 and `fastify` 5):
+
+```bash
+npm install ../pyx-industries-core-0.1.0.tgz ../pyx-industries-ri-client-0.1.0.tgz ../pyx-industries-dfr-issuer-0.1.0.tgz @prisma/client@^7.10.1 fastify@^5
 ```
 
 The package has no ready-made routes. Your app adds its own and calls `issueDfr`, `loadAndVerifyDfr` and `buildDidDocument` from them.
@@ -78,21 +98,86 @@ Kinds so far, UNTP 0.7.0 except the DCR:
 | `dte` | DigitalTraceabilityEvent | `untp-dte-v1.html` | The subject is a list of at least one event. UNTP 1.0 replaces this format with GS1 EPCIS 2.0 |
 | `dcr` | DigitalCorporateRecord | `untp-dcr-v1.html` | **Draft.** UNTP 1.0 working draft schema (`v0.8.0`), signed as version `0.8.0`. It can change before 1.0; `DCR_KIND.draft` says so in words, the row has `draftSchema: true`, and `issueCredential` and `loadAndVerifyCredential` return the words as `draft`. Only the member's own record: `credentialSubject.id` is the issuer's DID, and no `recognitionScope`, `immediateParent`, `ultimateParent` or `subsidiaryRecords`. Even so, a DCR is normally a register's statement: don't offer it to members until it's decided that they may issue their own |
 
+### What the server refuses
+
+`issueCredential` checks the payload it built, with the issuer set from the member's own DID, before it signs anything or saves a row. It makes sure the member has a DID first, so a refused credential can still leave a new DID behind.
+
+| Thrown | When |
+|---|---|
+| `CredentialSchemaError` | The payload doesn't meet the kind's UNTP schema. `errors` has ajv's list |
+| `CredentialRuleError` | The payload meets the schema but breaks the kind's own `rules`. `problems` has one sentence per rule, with the path. Today that's the DCC (`dccSelfDeclarationRules`), the DCR (`dcrOwnRecordRules`) and a DTE with no events |
+| `UseIssueDfrError` | You asked `issueCredential` for a DFR |
+
+So in a route:
+
+```ts
+try {
+  const { issuedCredential, draft } = await issueCredential({ prisma, riClient, user, appPublicUrl, config, kind, credentialName, subject });
+  return reply.send({ id: issuedCredential.id, draft });
+} catch (err) {
+  if (err instanceof CredentialSchemaError) return reply.code(422).send({ errors: err.errors });
+  if (err instanceof CredentialRuleError) return reply.code(422).send({ problems: err.problems });
+  throw err;
+}
+```
+
+Run the same checks in the browser if you like ([`@pyx-industries/credential-form`](../credential-form) has them for the DCC), but the server's are the ones that hold. A DCR about another company passes the form's `check`; only `dcrOwnRecordRules` here turns it down.
+
+### Which kinds your app offers
+
+Every kind is in `CREDENTIAL_KINDS`, and `credentialKind('dia')` finds the DIA as readily as the DPP. Nothing in this package switches a kind off. So keep your own list of the kinds members may use, and check the key from a request against it before you call `credentialKind`:
+
+- **DIA:** leave it off. UNTP has a register issue it after checking who controls the DID, and this package checks nothing about that.
+- **DCR:** opt in only once you've decided members may issue their own, knowing it's on the UNTP 1.0 working draft. Rows are marked `draftSchema: true`, and `issueCredential` and `loadAndVerifyCredential` return the kind's `draft` words, so show them next to the record.
+
+Pyx Community's draft for these types (ta-dash #74) does it with a setting: a type is off until `CREDENTIAL_TYPES` lists it.
+
 A kind can carry `rules` of its own on top of the schema (checked before signing, `CredentialRuleError`). `CredentialRuleError` and `CredentialSchemaError` both extend `CredentialRefusedError`. Catch that one to handle those two the same way, since trying again won't help with either. `CredentialNameRequiredError` and `UseIssueDfrError` aren't part of it, so catch them on their own. A kind can also carry a `subjectName` for the stored row. The schemas and templates are copies from `@pyx-industries/credential-form` (pyx-toolkit #13; the DCR's, and the DCC template's "ID" label, from #51), which also has the form that builds each subject. `@context` and the issuer's `type` come from each kind's schema, so a 1.0 draft kind gets its own.
 
 ## Env vars
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DFR_ISSUER_ENABLED` | `false` | Gate flag — set to `true` after your own security review |
-| `DFR_DID_HOST` | (none; required) | `did:web:<DFR_DID_HOST>:users:<slug>` — your DID host |
+| `DFR_ISSUER_ENABLED` | `false` | Gate flag: set to `true` after your own security review |
+| `DFR_DID_HOST` | (none; required) | `did:web:<DFR_DID_HOST>:users:<slug>`: your DID host |
 | `DFR_ALIAS_SLUG_PREFIX` | (empty) | Non-prod prefix for minted aliases (dev/staging only) |
 
 Plus the usual `@pyx-industries/ri-client` env surface (`RI_BASE_URL`, `RI_AUTH_MODE`, `RI_OIDC_*`) and `@pyx-industries/core` config.
 
 ## Prisma fragment
 
-Owns two models — `UserDid` (DID registry per user, cached public key JWK) and `IssuedDfr` (per-DFR library-record snapshot). The fragment lives at `prisma/dfr.prisma` and is composed into consumer apps' Prisma schema via `@pyx-industries/core`'s compose-schema CLI.
+Owns three models: `UserDid` (each member's DID, with the cached public key), `IssuedDfr` (one row per DFR, with the RI's library record) and `IssuedCredential` (the same for every other kind, with `kind`, `untpVersion` and `draftSchema`). The fragment lives at `prisma/dfr.prisma`. Copy it into your app's Prisma schema folder with `@pyx-industries/core`'s command, run in your app after installing:
+
+```bash
+npx pyx-compose-schema
+```
+
+It writes `prisma/schema/_from_pyx_dfr-issuer_dfr.prisma` (and core's fragment) next to your own files. Then make a migration as usual.
+
+### The `draftSchema` column
+
+`IssuedCredential.draftSchema` (`draft_schema`, default false) is new with the DCR. An app that made the `issued_credential` table before it needs this migration:
+
+```sql
+ALTER TABLE "issued_credential" ADD COLUMN "draft_schema" BOOLEAN NOT NULL DEFAULT false;
+```
+
+That's what `prisma migrate diff` gives between the fragment before and after. Rows already there get `false`, which is right: none of them was signed on a draft. In Pyx Community, ta-dash #69 creates the table and hasn't been merged, so the column can go into its migration (`20261219090000_issued_credential`) instead of a second one.
+
+## Run the tests
+
+From the `pyx-toolkit` folder:
+
+```bash
+npm install
+npm run build
+npm test -w packages/dfr-issuer
+npm run typecheck -w packages/dfr-issuer
+```
+
+They need no database and no outside network: `@pyx-industries/ri-mock` stands in for the RI on `127.0.0.1`. `pretest` regenerates the Prisma client from `prisma/dev-schema`, which `prepare-dev-schema.mjs` builds from core's fragment and this one.
+
+Two tests are skipped unless you set them up. `test/real-ri.test.ts` runs only when `RI_E2E_BASE_URL` is a `localhost` or `127.0.0.1` address and `RI_E2E_TOKEN` is set (see the top of that file). `test/schema-validate.test.ts` also checks the RI's own DFR example when the RI's source (`tests-untp`) is checked out at the path at the top of that file.
 
 ## Eject / self-host
 
