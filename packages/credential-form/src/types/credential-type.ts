@@ -6,6 +6,11 @@ export interface CredentialType {
   credentialType: string;
   /** The UNTP version the schema is from. */
   version: string;
+  /**
+   * Set when the schema isn't from a released UNTP version, and says so in a sentence. Show it to people
+   * filling in the form, because a credential made from a draft may not match the released version.
+   */
+  draft?: string;
   title: string;
   about: string;
   schema: JsonSchema;

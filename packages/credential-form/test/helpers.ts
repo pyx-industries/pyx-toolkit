@@ -75,7 +75,7 @@ export function said(at: string, value: string): string {
 const FOR_MACHINES = /\/(type|schemeId|schemeName|mediaType|linkType|digestMultibase|imageData|countryCode)$|\/(metric|conformityTopic)\/id$|\/(performanceClaim|conformityAssessment)\/id$|\/(productCategory|materialType|industryCategory)\/definition$|^\/id$/;
 
 /** The checks every type should pass. `inWords` names the codes its template turns into words. */
-export function checkType(type: Type, inWords: RegExp) {
+export function checkType(type: Type, inWords: RegExp, fewest = 30) {
   it('has our own words for every field, and no words for fields that are not there', () => {
     expect(withoutWords(type)).toEqual([]);
     expect(leftOverWords(type)).toEqual([]);
@@ -85,7 +85,7 @@ export function checkType(type: Type, inWords: RegExp) {
     const page = render(type, everything);
     const all = values(everything.credentialSubject);
     it('is a valid credential', () => {
-      expect(all.length).toBeGreaterThan(30);
+      expect(all.length).toBeGreaterThan(fewest);
       expect(check(type.schema, everything)).toEqual({});
     });
     it('shows everything in "All details"', () => expect(all.filter(([, v]) => !page.whole.includes(v))).toEqual([]));

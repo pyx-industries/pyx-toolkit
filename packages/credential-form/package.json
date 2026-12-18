@@ -1,7 +1,7 @@
 {
   "name": "@pyx-industries/credential-form",
   "version": "0.0.0",
-  "description": "A React form that builds itself from a UNTP credential schema. Ready for the five UNTP 0.7.0 types: DPP, DFR, DCC, DTE and DIA.",
+  "description": "A React form that builds itself from a UNTP credential schema. Ready for the five UNTP 0.7.0 types: DPP, DFR, DCC, DTE and DIA, plus a DCC self-declaration and a draft DCR from UNTP 1.0.",
   "keywords": [
     "untp",
     "pyx",

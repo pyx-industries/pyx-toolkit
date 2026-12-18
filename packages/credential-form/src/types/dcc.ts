@@ -114,3 +114,76 @@ export const DCC: CredentialType = {
     }),
   },
 };
+
+/**
+ * What a self-declaration fixes. UNTP calls it a first-party declaration (ConformityCredential.md, "From
+ * Self-Declaration to Certification"); `self` is the 0.7.0 schema's code for a first-party assessor. Nobody
+ * backs the assessor, so there's no endorsement.
+ */
+export const SELF_DECLARED = { attestationType: 'declaration', assessorLevel: 'self', assessmentLevel: 'no-endorsement' } as const;
+
+/**
+ * Parts that only an outside party can stand behind: who authorised the assessor, a certificate, a trust
+ * mark and the assessor's confirmation of what it looked at. A self-declaration has none of them.
+ */
+export const NOT_SELF_DECLARED = {
+  ConformityAttestation: ['authorisation', 'conformityCertificate', 'trustmark'],
+  ProductVerification: ['idVerifiedByCAB'],
+  FacilityVerification: ['idVerifiedByCAB'],
+} as const;
+
+/**
+ * The DCC schema with the self-declaration's three codes fixed, so the form fills them in and the check
+ * refuses any other, and without the parts in NOT_SELF_DECLARED. Those parts are closed to extra fields,
+ * so the check refuses them too.
+ */
+function lockedSchema(): JsonSchema {
+  const locked = structuredClone(DCC.schema);
+  const subject = locked.$defs!.ConformityAttestation!.properties!;
+  for (const [key, value] of Object.entries(SELF_DECLARED)) subject[key] = { ...subject[key], const: value, default: value, readOnly: true } as JsonSchema;
+  for (const [def, keys] of Object.entries(NOT_SELF_DECLARED)) {
+    const part = locked.$defs![def]!;
+    for (const key of keys) delete part.properties![key];
+    part.additionalProperties = false;
+  }
+  return locked;
+}
+
+const leftOut = (path: string) =>
+  path in SELF_DECLARED ||
+  NOT_SELF_DECLARED.ConformityAttestation.some((key) => path === key || path.startsWith(`${key}.`)) ||
+  path.endsWith('.idVerifiedByCAB');
+
+/**
+ * A DCC in which an organisation states for itself that it meets a set of rules. It can't be made to look
+ * like a certificate or a third party's report: the kind, who assessed it and who backs that are fixed, and
+ * it has no place for an authorisation, a certificate, a trust mark or an assessor's confirmation.
+ * The organisation it is issued to has to be the issuer; `selfDeclarationProblems` checks that.
+ */
+export const DCC_SELF_DECLARATION: CredentialType = {
+  ...DCC,
+  title: 'Self-declared conformity',
+  about: 'Says that your organisation meets a set of rules, in your own words. Nobody else has checked it.',
+  schema: lockedSchema(),
+  wording: {
+    ...Object.fromEntries(Object.entries(DCC.wording).filter(([path]) => !leftOut(path))),
+    '': { order: ['name', 'issuedToParty', 'referenceScheme', 'description', 'conformityAssessment', 'referenceProfile', 'auditableEvidence', 'profileScore'] },
+    name: { label: 'Title', help: 'What you are declaring.', example: 'Declaration of recycled wool content' },
+    issuedToParty: { label: 'Your organisation', help: 'You, as the issuer. The same ID and name.', order: nameFirst },
+  },
+};
+
+type Named = { id?: unknown; name?: unknown };
+
+/**
+ * Problems a self-declaration has on top of what `check` finds: it has to be issued to the issuer itself,
+ * by the same ID and the same name. Keyed the same way as `check`'s, so the two can be put together.
+ */
+export function selfDeclarationProblems(credential: { issuer?: Named; credentialSubject?: { issuedToParty?: Named } }): Record<string, string> {
+  const to = credential.credentialSubject?.issuedToParty ?? {};
+  const issuer = credential.issuer ?? {};
+  const out: Record<string, string> = {};
+  if (to.id === undefined || to.id !== issuer.id) out['credentialSubject/issuedToParty/id'] = "For a self-declaration this has to be your own ID, the same as the issuer's.";
+  if (to.name === undefined || to.name !== issuer.name) out['credentialSubject/issuedToParty/name'] = "For a self-declaration this has to be your own name, the same as the issuer's.";
+  return out;
+}

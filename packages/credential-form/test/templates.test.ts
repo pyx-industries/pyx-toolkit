@@ -1,6 +1,6 @@
-/** What all five display templates have to get right. */
+/** What every display template has to get right. */
 import { describe, expect, it } from 'vitest';
-import { TYPES, type CredentialType } from '../src/types/index.js';
+import { DRAFT_TYPES, TYPES, type CredentialType } from '../src/types/index.js';
 import { render, said } from './helpers.js';
 
 const page = (type: CredentialType, credential: object) => {
@@ -9,7 +9,7 @@ const page = (type: CredentialType, credential: object) => {
 };
 const everyDay = Array.from({ length: 366 }, (_, i) => new Date(Date.UTC(2028, 0, 1 + i)).toISOString());
 
-describe.each(Object.entries(TYPES))('%s', (_key, type) => {
+describe.each(Object.entries({ ...TYPES, ...DRAFT_TYPES }))('%s', (_key, type) => {
   it('puts every day of the year in words', () => {
     for (const validFrom of everyDay) expect(page(type, { validFrom, issuer: {} }).text).toContain(`Valid from ${said('', validFrom)} at 00:00 UTC `);
   });

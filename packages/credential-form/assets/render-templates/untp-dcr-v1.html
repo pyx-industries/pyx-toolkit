@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{credentialSubject.name}} - Digital Corporate Record (draft)</title>
+<style>
+  body { font-family: Roboto, system-ui, sans-serif; margin: 0; background: #f6f6f8; color: #091433; }
+  .doc { max-width: 760px; margin: 2rem auto; background: #fff; border: 1px solid #e5e5ea; border-radius: 6px; overflow: hidden; }
+  header { background: #091433; color: #d2bb2d; padding: 1rem 1.5rem; display: flex; align-items: center; gap: 1rem; }
+  header .lockup { display: flex; flex-direction: column; }
+  header .brand { font-weight: 700; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  header .kind { font-size: 1rem; margin-top: 0.25rem; color: #efd765; }
+  .content { padding: 1.5rem; }
+  h1 { margin: 0 0 0.15rem; font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
+  .cred-name { color: #091433aa; font-size: 0.9rem; margin-bottom: 0.75rem; }
+  .badge { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; margin-bottom: 1rem; }
+  .badge.verified { background: #3fca9020; color: #1b8054; }
+  .badge.unverified { background: #efefef; color: #091433aa; }
+  dl { margin: 0; }
+  .field { display: grid; grid-template-columns: 180px 1fr; gap: 1rem; padding: 0.75rem 0; border-top: 1px solid #efefef; }
+  .field:first-child { border-top: none; }
+  .field dt { font-size: 0.75rem; color: #091433aa; letter-spacing: 0.04em; text-transform: uppercase; }
+  .field dd { margin: 0; font-size: 0.95rem; word-break: break-word; }
+  .field dd address { font-style: normal; line-height: 1.4; }
+  .section { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #efefef; }
+  .section h2 { margin: 0 0 0.5rem; font-size: 0.85rem; letter-spacing: 0.04em; text-transform: uppercase; color: #091433aa; }
+  .section h3 { margin: 0.75rem 0 0.25rem; font-size: 0.9rem; color: #091433; font-weight: 600; }
+  .section ul { margin: 0; padding-left: 1.25rem; }
+  .section li { margin: 0.2rem 0; font-size: 0.9rem; }
+  .section ul.chip-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .section ul.chip-list li { background: #091433; color: #efd765; padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.8rem; }
+  .section ul.chip-list code { background: transparent; color: #efd76599; padding: 0; margin-left: 0.3rem; font-size: 0.7rem; }
+  .first-cap::first-letter { text-transform: uppercase; }
+  .first-cap { display: block; }
+  .muted { color: #091433aa; }
+  .field dd, .claim, td { line-height: 1.65; }
+  details.all { margin-top: 1.5rem; border: 1px solid #e5e5ea; border-radius: 6px; }
+  details.all summary { padding: 0.75rem 1rem; cursor: pointer; font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #091433aa; }
+  details.all .tree { padding: 0 1rem 1rem; font-size: 0.85rem; }
+  .tree .row { padding: 0.3rem 0; border-top: 1px solid #efefef; }
+  .tree .key { color: #091433aa; font-family: ui-monospace, Consolas, monospace; font-size: 0.78rem; }
+  .tree .val { overflow-wrap: anywhere; }
+  .tree .row .row { margin-left: 0.9rem; }
+  .tree .item + .item { margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed #d8d8de; }
+  @media (max-width: 520px) { .doc { margin: 0; border-radius: 0; } .field { grid-template-columns: 1fr; gap: 0.2rem; } }
+  @media print { body { background: #fff; } .doc { margin: 0; border: none; } }
+  code:empty { display: none; }
+  code { background: #f6f6f8; padding: 0.15rem 0.4rem; border-radius: 3px; font-size: 0.85rem; }
+  footer { padding: 1rem 1.5rem; background: #f6f6f8; border-top: 1px solid #efefef; font-size: 0.75rem; color: #091433aa; }
+  footer a { color: inherit; text-decoration: underline; word-break: break-all; }
+  .draft { background: #fff6d6; color: #5c4a00; border: 1px solid #efd765; border-radius: 4px; padding: 0.5rem 0.75rem; font-size: 0.8rem; margin-bottom: 1rem; }
+</style>
+</head>
+<body>
+{{#*inline "value"}}{{#if this.[0]}}{{#each this}}<div class="item">{{> value this}}</div>{{else}}{{this}}{{/each}}{{else}}{{#each this}}<div class="row"><div class="key">{{@key}}</div><div class="val">{{> value this}}</div></div>{{else}}{{this}}{{/each}}{{/if}}{{/inline}}
+{{!-- Dates in words, read letter by letter, because a template can't bring its own code. `on` is a date or a time from the credential. --}}
+{{#*inline "word"}}{{lookup . code}}{{/inline}}
+{{#*inline "day"}}{{> word code=on.[8] [1]="1" [2]="2" [3]="3"}}{{on.[9]}}{{/inline}}
+{{#*inline "month"}}{{#if (lookup . on.[5])}}{{> word code=on.[6] [0]="October" [1]="November" [2]="December"}}{{else}}{{> word code=on.[6] [1]="January" [2]="February" [3]="March" [4]="April" [5]="May" [6]="June" [7]="July" [8]="August" [9]="September"}}{{/if}}{{/inline}}
+{{#*inline "date"}}{{#if on}}{{> day}} {{> month [1]="yes"}} {{on.[0]}}{{on.[1]}}{{on.[2]}}{{on.[3]}}{{/if}}{{/inline}}
+{{#*inline "zone"}}UTC{{#if (lookup . on.[19])}}{{on.[19]}}{{on.[20]}}{{on.[21]}}{{on.[22]}}{{on.[23]}}{{on.[24]}}{{else}}{{#if (lookup . on.[23])}}{{on.[23]}}{{on.[24]}}{{on.[25]}}{{on.[26]}}{{on.[27]}}{{on.[28]}}{{/if}}{{/if}}{{/inline}}
+{{#*inline "when"}}{{#if on}}{{> date}} <span class="muted">at {{on.[11]}}{{on.[12]}}:{{on.[14]}}{{on.[15]}} {{> zone [+]="yes" [-]="yes"}}</span>{{/if}}{{/inline}}
+{{#*inline "party"}}{{#if name}}{{name}}<br>{{/if}}<code>{{id}}</code>{{#if registeredId}}<br><span class="muted">{{registeredId}}{{#with idScheme}} on {{name}} <code>{{id}}</code>{{/with}}</span>{{/if}}{{/inline}}
+  <main class="doc">
+    <header>
+      <div class="lockup">
+        <div class="brand">UNTP</div>
+        <div class="kind">Digital Corporate Record (draft)</div>
+      </div>
+    </header>
+    {{!-- notice --}}
+    <div class="content">
+      <h1>{{credentialSubject.name}}</h1>
+      <div class="cred-name">{{name}}</div>
+      <div class="draft">Made with the UNTP 1.0 working draft of the Digital Corporate Record. The final 1.0 version may differ. The organisation states this about itself.</div>
+
+      <dl>
+        <div class="field">
+          <dt>Registration number</dt>
+          <dd>{{credentialSubject.registeredId}}</dd>
+        </div>
+        {{#with credentialSubject.idScheme}}
+        <div class="field">
+          <dt>Register</dt>
+          <dd>{{name}}<br><code>{{id}}</code></dd>
+        </div>
+        {{/with}}
+        {{#with credentialSubject.registrationCountry}}
+        <div class="field">
+          <dt>Registered in</dt>
+          <dd>{{#if countryName}}{{countryName}} &middot; {{/if}}{{countryCode}}</dd>
+        </div>
+        {{/with}}
+        <div class="field">
+          <dt>ID</dt>
+          <dd><code>{{credentialSubject.id}}</code></dd>
+        </div>
+        {{#if credentialSubject.description}}
+        <div class="field">
+          <dt>About</dt>
+          <dd>{{credentialSubject.description}}</dd>
+        </div>
+        {{/if}}
+        {{#if credentialSubject.foundingDate}}
+        <div class="field">
+          <dt>Founded</dt>
+          <dd>{{> date on=credentialSubject.foundingDate}}</dd>
+        </div>
+        {{/if}}
+        {{#with credentialSubject.partyAddress}}
+        <div class="field">
+          <dt>Address</dt>
+          <dd><address>{{streetAddress}}<br>{{addressLocality}} {{addressRegion}} {{postalCode}}{{#with addressCountry}}<br>{{#if countryName}}{{countryName}}{{else}}{{countryCode}}{{/if}}{{/with}}</address></dd>
+        </div>
+        {{/with}}
+        {{#if credentialSubject.organisationWebsite}}
+        <div class="field">
+          <dt>Website</dt>
+          <dd><code>{{credentialSubject.organisationWebsite}}</code></dd>
+        </div>
+        {{/if}}
+        {{#if credentialSubject.industryCategory.length}}
+        <div class="field">
+          <dt>What it does</dt>
+          <dd>{{#each credentialSubject.industryCategory}}<div>{{name}} <code>{{code}}</code>{{#if id}} <code>{{id}}</code>{{/if}}{{#with idScheme}}<br><span class="muted">{{name}} <code>{{id}}</code></span>{{/with}}</div>{{/each}}</dd>
+        </div>
+        {{/if}}
+        {{#if credentialSubject.recognitionScope.length}}
+        <div class="field">
+          <dt>Recognised as</dt>
+          <dd>{{#each credentialSubject.recognitionScope}}<div>{{name}} <code>{{id}}</code></div>{{/each}}</dd>
+        </div>
+        {{/if}}
+        {{#if credentialSubject.alsoKnownAs.length}}
+        <div class="field">
+          <dt>Also registered as</dt>
+          <dd>{{#each credentialSubject.alsoKnownAs}}<div>{{> party}}</div>{{/each}}</dd>
+        </div>
+        {{/if}}
+        {{#with credentialSubject.immediateParent}}
+        <div class="field">
+          <dt>Parent company</dt>
+          <dd>{{> party}}</dd>
+        </div>
+        {{/with}}
+        {{#with credentialSubject.ultimateParent}}
+        <div class="field">
+          <dt>Ultimate parent</dt>
+          <dd>{{> party}}</dd>
+        </div>
+        {{/with}}
+        {{#if credentialSubject.subsidiaryRecords.length}}
+        <div class="field">
+          <dt>Subsidiaries</dt>
+          <dd>{{#each credentialSubject.subsidiaryRecords}}<div>{{> party}}</div>{{/each}}</dd>
+        </div>
+        {{/if}}
+        {{#if credentialSubject.relatedFacility.length}}
+        <div class="field">
+          <dt>Facilities</dt>
+          <dd>{{#each credentialSubject.relatedFacility}}<div>{{> party}}</div>{{/each}}</dd>
+        </div>
+        {{/if}}
+        <div class="field">
+          <dt>Issuer</dt>
+          <dd>{{#if issuer.name}}{{issuer.name}}<br>{{/if}}<code>{{issuer.id}}</code></dd>
+        </div>
+        <div class="field">
+          <dt>Valid from</dt>
+          <dd>{{> when on=validFrom}}</dd>
+        </div>
+        {{#if validUntil}}
+        <div class="field">
+          <dt>Valid until</dt>
+          <dd>{{> when on=validUntil}}</dd>
+        </div>
+        {{/if}}
+      </dl>
+
+      <details class="all">
+        <summary>All details</summary>
+        <div class="tree">
+          {{#each credentialSubject}}<div class="row"><div class="key">{{@key}}</div><div class="val">{{> value this}}</div></div>{{/each}}
+        </div>
+      </details>
+    </div>
+    <footer>
+      This page shows what the credential says. It doesn't check it. To make sure it's genuine, open the
+      credential in a UNTP verifier. Template untp-dcr-v1.
+    </footer>
+  </main>
+</body>
+</html>
