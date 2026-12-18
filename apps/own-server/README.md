@@ -14,7 +14,7 @@ It checks for curl, git and Docker, copies this repo into `~/pyx-toolkit` and st
 
 If you already have a copy of this repo, go into `apps/own-server` in the Terminal and run `bash setup.sh`.
 
-The whole walk-through, with every question and what to answer, is in [GUIDE.md](GUIDE.md).
+The whole walk-through, with every question and what to answer, is in [GUIDE.md](GUIDE.md). To check exactly what the command does before you run it (each step, what it downloads, which ports it opens and how to undo it), read [WHAT-THE-SCRIPT-DOES.md](WHAT-THE-SCRIPT-DOES.md).
 
 ## Prerequisites
 
