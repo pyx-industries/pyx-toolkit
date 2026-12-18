@@ -32,6 +32,16 @@ services:
         	handle @public {
         		reverse_proxy {$$COMMUNITY_UPSTREAM} {
         			header_up Host vckit-api:3332
+        			# A fresh connection for every request: the link to the test copy can drop an idle
+        			# connection without saying so, and a request sent into it would hang for minutes.
+        			# A test copy that doesn't answer within seconds is asked again on a new connection.
+        			transport http {
+        				keepalive off
+        				dial_timeout 5s
+        				response_header_timeout 10s
+        			}
+        			lb_try_duration 20s
+        			lb_try_interval 1s
         		}
         	}
         	handle {

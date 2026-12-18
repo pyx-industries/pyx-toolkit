@@ -89,8 +89,11 @@ export function outcome(record) {
   // The first entry of a record issued here only says that the RI signed it. Nobody has checked it yet.
   if (native && v.generation < 2) return { kind: 'none', label: 'Not checked yet', checks: [] };
   if (v.state === 'pending') {
-    if (Date.now() - Date.parse(v.requestedAt) < 120_000) return { kind: 'busy', label: 'Checking now', checks: [] };
-    return { kind: 'noresult', label: 'No result yet', checks: [], why: "it hasn't answered for more than two minutes. The part of it that does the checks (ri-worker) may be stopped. Run ./start.sh again, then press \"Check again\"." };
+    const waited = Date.now() - Date.parse(v.requestedAt);
+    if (waited < 120_000) return { kind: 'busy', label: 'Checking now', checks: [] };
+    // Pending this long usually means a page the check needs (a DID page or a status list) was slow, and the RI is trying again by itself.
+    if (waited < 600_000) return { kind: 'noresult', label: 'No result yet', checks: [], why: 'your RI is still checking it. A page the check needs answered slowly, so the RI tries again by itself. Press "Check again" in a minute.' };
+    return { kind: 'noresult', label: 'No result yet', checks: [], why: "your RI hasn't finished this check in ten minutes. Press \"Check again\". If it still says this, run bash start.sh: it starts any part that has stopped and changes nothing else." };
   }
   const checks = Object.entries(CHECKS).filter(([k]) => !(native && ['retrieval', 'decryption', 'digest'].includes(k))).map(([k, says]) => { const result = v.checks?.[k] ?? 'not_run'; return { key: k, what: says[result], result }; }).filter((c) => c.key !== 'decryption' || c.result !== 'not_run');
   const at = v.completedAt ?? v.requestedAt, bad = checks.filter((c) => c.result === 'fail'), skipped = checks.filter((c) => c.result === 'not_run');
