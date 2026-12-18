@@ -89,11 +89,11 @@ check 'a v-prefixed Compose version is read' "$(lib ubuntu "$vprefix" prereq_mis
 p=$(lib ubuntu "$all" 'prereq_plan apt git curl openssl docker compose')
 contains "apt plan adds Docker's repository for Ubuntu" "$p" 'download.docker.com/linux/ubuntu'
 contains 'apt plan installs the Compose plugin' "$p" 'docker-compose-plugin'
-contains 'apt plan installs the missing tools' "$p" 'ca-certificates curl git curl openssl'
+contains 'apt plan installs the missing tools, curl once' "$p" 'apt-get install -y ca-certificates curl git openssl'
 contains 'apt plan starts Docker' "$p" 'systemctl enable --now docker'
 p=$(lib debian "$all" 'prereq_plan apt git')
 check 'apt plan for git alone is two lines' "$p" 'apt-get update
-apt-get install -y git'
+DEBIAN_FRONTEND=noninteractive apt-get install -y git'
 lacks 'apt plan for git alone leaves Docker alone' "$p" docker
 p=$(lib debian "$all" 'prereq_plan apt docker compose')
 contains "apt plan for Debian uses Docker's Debian repository" "$p" 'download.docker.com/linux/debian'
@@ -127,7 +127,7 @@ contains 'and says how to let it install' "$out" '--install-prereqs yes'
 out=$(cd "$kit" && PATH=$nogit PYX_OS_RELEASE=$work/ubuntu PYX_DRY_RUN=1 bash setup.sh --yes --install-prereqs yes 2>&1)
 rc=$?
 check 'setup --install-prereqs yes in a dry run ends cleanly' "$rc" 0
-contains 'and shows the numbered commands' "$out" '[2] apt-get install -y git'
+contains 'and shows the numbered commands' "$out" '[2] DEBIAN_FRONTEND=noninteractive apt-get install -y git'
 out=$(cd "$kit" && PATH=$nogit PYX_OS_RELEASE=$work/alpine bash setup.sh --yes --install-prereqs yes 2>&1)
 rc=$?
 check 'on an unknown Linux it stops' "$rc" 1

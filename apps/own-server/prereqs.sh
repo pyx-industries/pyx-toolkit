@@ -75,17 +75,20 @@ prereq_plan() {
 		if [ $docker = yes ]; then
 			# Docker's own repository: Debian's and older Ubuntus' packages don't have Compose 2.22.
 			repo=$(prereq_docker_repo)
+			# shellcheck disable=SC2086 # one name a word, on purpose; curl is in the line below already
+			tools=$(printf '%s\n' $tools | grep -vx curl | tr '\n' ' ')
+			tools=${tools% }
 			echo 'apt-get update'
-			echo "apt-get install -y ca-certificates curl$tools"
+			echo "DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl${tools:+ $tools}"
 			echo 'install -m 0755 -d /etc/apt/keyrings'
 			echo "curl -fsSL https://download.docker.com/linux/$repo/gpg -o /etc/apt/keyrings/docker.asc"
 			echo 'chmod a+r /etc/apt/keyrings/docker.asc'
 			echo "echo \"deb [arch=\$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$repo \$(. /etc/os-release && echo \"\${UBUNTU_CODENAME:-\$VERSION_CODENAME}\") stable\" > /etc/apt/sources.list.d/docker.list"
 			echo 'apt-get update'
-			echo 'apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin'
+			echo 'DEBIAN_FRONTEND=noninteractive apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin'
 		elif [ -n "$tools" ]; then
 			echo 'apt-get update'
-			echo "apt-get install -y$tools"
+			echo "DEBIAN_FRONTEND=noninteractive apt-get install -y$tools"
 		fi ;;
 	dnf)
 		# Fedora's own packages: moby-engine is Docker's engine, docker-compose is Compose 2.
