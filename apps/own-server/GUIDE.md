@@ -86,7 +86,7 @@ Only your own computer can open these. The kit also uses the ports 8080, 3334 an
 
 ## Part 5: Issue a record, and check it in the playground
 
-**19. Click Issue a record.** Fill in the form, or click **Fill in an example** to try it out. Then click **Issue the record**. A record stays in your library: you can't delete or cancel it on this page yet.
+**19. Click Issue a record.** Fill in the form. To try it out, press Alt+Shift+D (Option+Shift+D on a Mac): that fills the empty boxes with an example, for testing. Then click **Issue the record**. A record stays in your library: you can't delete or cancel it on this page yet.
 *You see:* "The record is signed and in your library". After a few seconds, "The check" says "Passed" with four points, or what's wrong.
 
 **20. Open your record** and scroll to "Check it in your playground". Click **Open in your playground**. It opens in a new tab, and the address of the record is copied for you.

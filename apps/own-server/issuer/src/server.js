@@ -7,7 +7,7 @@ import { LoginError } from './login.js';
 import { explain, outcome, RiProblem } from './ri.js';
 import { fetchRecord, FetchRefused, MAX_BYTES } from './fetch-guard.js';
 import { details, didPage, NotARecord, readRecord, unlock } from './record.js';
-import { example, readForm, toInput } from './form.js';
+import { readForm, toInput } from './form.js';
 import * as pages from './pages.js';
 
 const asset = (name, type) => ({ body: readFileSync(new URL(`../public/${name}`, import.meta.url)), type });
@@ -199,7 +199,7 @@ export function createApp(config, { store, login, ri, log = console.log }) {
         const d = store.did();
         if (!d) return go('/did?first');
         const base = { who, organisation: store.organisation().name, did: d.did };
-        if (get) return page('Issue a facility record', pages.issue({ ...base, press: randomUUID(), values: url.searchParams.has('example') ? example : {} }));
+        if (get) return page('Issue a facility record', pages.issue({ ...base, press: randomUUID(), values: {} }));
         const { values, errors } = readForm(Object.fromEntries(form)), press = String(form.get('press') ?? '');
         if (Object.keys(errors).length || !/^[\w-]{36}$/.test(press)) return page('Issue a facility record', pages.issue({ ...base, press: /^[\w-]{36}$/.test(press) ? press : randomUUID(), values, errors }), { status: 422 });
         // The same press with the same contents is the same record, however often it arrives.
