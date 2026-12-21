@@ -13,7 +13,8 @@ Each UNTP deployment feature ships as its own `@pyx-industries/*` package. Consu
 | [`@pyx-industries/core`](./packages/core) | scaffold | Shared base. Today it holds the `UserProfile` Prisma fragment and the `pyx-compose-schema` command; more moves in only when a second package needs it. Peer dependency of `ri-client` and `dfr-issuer`. |
 | [`@pyx-industries/ri-client`](./packages/ri-client) | scaffold | UNTP Reference Implementation HTTP client. Used by every Issuer feature and the Verifier class. |
 | [`@pyx-industries/ri-mock`](./packages/ri-mock) | scaffold | Mock Reference Implementation for tests and local demos. In-memory, real Ed25519 signing, no OIDC. |
-| [`@pyx-industries/dfr-issuer`](./packages/dfr-issuer) | scaffold | Digital Facility Record issuer. First worked Issuer-class package per ARC-001-EJM-v1.0. |
+| [`@pyx-industries/dfr-issuer`](./packages/dfr-issuer) | scaffold | Digital Facility Record and multi-type UNTP credential issuer. First worked Issuer-class package per ARC-001-EJM-v1.0. |
+| [`@pyx-industries/credential-form`](./packages/credential-form) | first version, not on npm yet | React form that builds itself from a UNTP schema, for all five credential types. Try it in [`apps/example-form`](./apps/example-form). |
 
 Future packages (per `ARC-001-ROAD-v1.0`): `@pyx-industries/dcr-issuer`, `@pyx-industries/dpp-issuer`, `@pyx-industries/dcc-issuer`, `@pyx-industries/dia-issuer`, `@pyx-industries/verifier`, `@pyx-industries/cvc-authoring`, `@pyx-industries/extension-authoring`, `@pyx-industries/idr-streamer`, `@pyx-industries/credential-graph`.
 

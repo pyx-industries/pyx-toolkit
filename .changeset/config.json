@@ -7,5 +7,5 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["example-issuer"]
+  "ignore": ["example-issuer", "example-form"]
 }
