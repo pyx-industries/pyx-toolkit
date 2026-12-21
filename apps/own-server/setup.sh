@@ -4,8 +4,11 @@
 # Written for bash 3.2, the version that comes with a Mac.
 #
 # Without questions (for tests):
-#   bash setup.sh --yes --org NAME --username NAME --demo-data N --community-test no
+#   bash setup.sh --yes --org NAME --username NAME --demo-data N --community-test no [--install-prereqs yes]
 #   The owner password comes from PYX_OWNER_PASSWORD, or a random one is made.
+#   --install-prereqs yes lets it install what's missing on Linux (git, curl, openssl, Docker, Compose) with sudo;
+#   without it, --yes stops and lists what it would install. PYX_DRY_RUN=1 only shows those commands, and stops before the setup questions
+#   even when nothing is missing.
 set -u
 cd "$(dirname "$0")" || exit 1
 
@@ -17,9 +20,11 @@ NEED_DISK_MB=20000
 DEMO_HELP=https://github.com/pyx-industries/pyx-toolkit/blob/main/apps/own-server/demo-data/README.md
 UNTP_COMMIT=$(sed -n 's/^UNTP_COMMIT=\([0-9a-f]*\).*/\1/p' start.sh)
 
-yes_mode=no org='' username='' demo='' community='' password=''
+yes_mode=no org='' username='' demo='' community='' password='' install_prereqs=''
+# For tests only: another start script, so the setup's own steps can be tried without building the server.
+START_SH=${PYX_START_SH:-start.sh}
 usage() {
-	echo 'Use: bash setup.sh [--yes] [--org NAME] [--username NAME] [--demo-data 0-5] [--community-test yes|no]'
+	echo 'Use: bash setup.sh [--yes] [--org NAME] [--username NAME] [--demo-data 0-5] [--community-test yes|no] [--install-prereqs yes|no]'
 	exit 2
 }
 while [ $# -gt 0 ]; do
@@ -29,6 +34,7 @@ while [ $# -gt 0 ]; do
 	--username) [ $# -ge 2 ] || usage; username=$2; shift ;;
 	--demo-data) [ $# -ge 2 ] || usage; demo=$2; shift ;;
 	--community-test) [ $# -ge 2 ] || usage; community=$2; shift ;;
+	--install-prereqs) [ $# -ge 2 ] || usage; install_prereqs=$2; shift ;;
 	-h | --help) usage ;;
 	*) echo "Unknown option: $1"; usage ;;
 	esac
@@ -139,19 +145,76 @@ fi
 
 # ---- 2. Checks: the same as bash start.sh does, before any question
 screen 'Checking this computer'
-command -v docker >/dev/null 2>&1 || stop_with 'Docker is not installed.' \
-	'Install Docker Desktop from https://www.docker.com/products/docker-desktop/ and open it once.'
+. ./prereqs.sh
+missing=$(prereq_missing | tr '\n' ' ')
+missing=${missing% }
+if [ -n "$missing" ]; then
+	family=$(prereq_family)
+	say "  Missing: $missing"
+	if [ "$family" = unknown ]; then
+		# A Mac, or a Linux this setup can't install on: say what to get, as before.
+		case " $missing " in *" docker "* | *" compose "*)
+			stop_with 'Docker (with Compose 2.22 or later) is not installed.' \
+				'Install Docker Desktop from https://www.docker.com/products/docker-desktop/ and open it once.' \
+				'On Linux: Docker Engine with the Compose plugin, from https://docs.docker.com/engine/install/' ;;
+		esac
+		stop_with "$missing not installed." 'On a Mac, this command installs them: xcode-select --install' \
+			"On Linux, install them with your system's package manager."
+	fi
+	# shellcheck disable=SC2086 # one name a word, on purpose
+	plan=$(prereq_plan "$family" $missing)
+	root=$(prereq_as_root)
+	say ''
+	say "This setup can install them for you. It would run these commands${root:+ with sudo}, in this order:"
+	say ''
+	printf '%s\n' "$plan" | sed 's/^/    /'
+	say ''
+	[ -z "$root" ] || say 'sudo asks for your own computer password. It goes to sudo only: this setup never sees it.'
+	case $install_prereqs in
+	yes) answer=yes ;;
+	no) answer=no ;;
+	*) if [ $yes_mode = yes ]; then answer=no; else yes_no 'Install them now?' no; fi ;;
+	esac
+	if [ "$answer" != yes ]; then
+		stop_with "$missing not installed." 'Install them yourself with the commands above, or run bash setup.sh again and answer yes.' \
+			'Without questions: bash setup.sh --yes --install-prereqs yes'
+	fi
+	say ''
+	printf '%s\n' "$plan" | prereq_install || stop_with 'installing what was missing did not finish.' \
+		'The line above it shows which command failed. Fix that, then run bash setup.sh again.'
+	if [ "${PYX_DRY_RUN:-0}" = 1 ]; then
+		say ''
+		say 'PYX_DRY_RUN=1: nothing was run. Stopping here.'
+		exit 0
+	fi
+	missing=$(prereq_missing | tr '\n' ' ')
+	missing=${missing% }
+	[ -z "$missing" ] || stop_with "$missing still missing after installing." 'The output above says why.'
+	say '  OK  installed what was missing'
+fi
+if [ "${PYX_DRY_RUN:-0}" = 1 ]; then
+	say ''
+	say 'PYX_DRY_RUN=1: nothing is missing, and nothing was changed. Stopping here.'
+	exit 0
+fi
 say '  OK  Docker is installed'
-docker info >/dev/null 2>&1 || stop_with 'Docker is installed, but it does not answer.' \
-	'Open Docker Desktop and wait until it says that the engine is running.'
+case $(prereq_docker_problem) in
+ok) ;;
+permission)
+	stop_with "your user can't use Docker yet." \
+		"If the setup has just added you to the docker group, sign out and in again (or run: newgrp docker)," \
+		'then run bash setup.sh again. Otherwise: sudo usermod -aG docker $USER, then sign out and in.' ;;
+not-running)
+	stop_with 'Docker is installed, but it does not answer.' \
+		'On a Mac: open Docker Desktop and wait until it says that the engine is running.' \
+		'On Linux: sudo systemctl start docker' ;;
+*)
+	stop_with 'Docker is installed, but it does not answer.' \
+		'Run: docker info   to see why. On a Mac, open Docker Desktop and wait until the engine is running.' ;;
+esac
 say '  OK  Docker answers'
-docker compose version >/dev/null 2>&1 || stop_with 'this Docker has no "docker compose".' \
-	'Update Docker Desktop to a recent version.'
-say '  OK  docker compose'
-for tool in git curl openssl; do
-	command -v $tool >/dev/null 2>&1 || stop_with "$tool is not installed." 'On a Mac, this command installs it: xcode-select --install'
-	say "  OK  $tool"
-done
+say "  OK  docker compose $(docker compose version --short 2>/dev/null)"
+for tool in git curl openssl; do say "  OK  $tool"; done
 memory=$(($(docker info --format '{{.MemTotal}}') / 1048576))
 [ "$memory" -ge $NEED_MEMORY_MB ] || stop_with "Docker may use $memory MB of memory, and this needs at least $NEED_MEMORY_MB MB." \
 	'Docker Desktop: Settings, Resources, set Memory to 4 GB or more, then Apply & restart.'
@@ -292,7 +355,7 @@ fi
 
 # ---- 8. Build and start: start.sh does the work, with its own progress lines
 screen 'Building and starting'
-PYX_OWNER_USERNAME=$username PYX_OWNER_PASSWORD=$password bash start.sh
+PYX_OWNER_USERNAME=$username PYX_OWNER_PASSWORD=$password bash "$START_SH"
 result=$?
 password=''
 if [ $result -ne 0 ]; then
@@ -336,6 +399,20 @@ cat <<END
   Take it all off this computer      bash remove-everything.sh
 
 Keep a copy of $PASSWORDS somewhere safe: without it your DID's keys can't be opened.
+END
+
+# ---- 11. Bringing a record over from the Pyx community (the exit)
+screen 'Bring a record over from the Pyx community'
+cat <<'END'
+A record you issued on the Pyx community can come with you to this server:
+  1. On the community site, open Credentials, then My credentials, then the record.
+     Press Download (.json). The file lands in your Downloads folder.
+  2. Here, open http://localhost:4200 and sign in.
+  3. Press "Bring over a record", choose that .json file, then "Bring it over".
+  4. After a few seconds it says "Brought over", with the check underneath.
+     The record is in your Library from then on.
+What the check can and can't say about a record from somewhere else: GUIDE.md in this folder,
+Part 6, "Bring over your records from Pyx".
 END
 if [ $yes_mode = no ]; then
 	opener=''

@@ -1,12 +1,13 @@
 # What the install script does
 
-The README gives one line to paste. This page is for anyone who wants to know exactly what that line does before running it. Every step below is in the scripts in this folder, and you can read them first: `install.sh`, `setup.sh`, `start.sh`, `stop.sh` and `remove-everything.sh`. None of them asks for sudo, and nothing is installed outside Docker and the folder the script makes.
+The README gives one line to paste. This page is for anyone who wants to know exactly what that line does before running it. Every step below is in the scripts in this folder, and you can read them first: `install.sh`, `setup.sh`, `start.sh`, `stop.sh` and `remove-everything.sh`. Nothing is installed outside Docker and the folder the script makes, with one exception: on Linux, if something the kit needs is missing, the setup offers to install it with your system's package manager (step 2 below). It shows every command first and runs nothing as root unless you answer yes.
 
 ## 1. `install.sh`: get the kit
 
 Run as `curl -fsSL .../install.sh | bash`. The whole script is one function, so bash has read all of it before anything runs. A download cut off halfway runs nothing.
 
 1. Checks that `curl`, `git` and `docker` are there. On a Mac it runs `git --version`, so the stub that only offers to install the Xcode tools counts as missing. If one is missing it says what to install and stops. Nothing is changed.
+   On Linux it only needs `curl` and `git` here (the setup deals with Docker). If `git` is missing on Debian, Ubuntu, Fedora or Arch, it shows the one command that installs it and asks "Install git now?" (default no). Only a yes runs it, with `sudo` unless you're root.
 2. Looks at `~/pyx-toolkit` (or `PYX_DIR`):
    - not there: `git clone --branch main https://github.com/pyx-industries/pyx-toolkit.git ~/pyx-toolkit`;
    - already a clone of this repo: asks "Use it?", `git fetch`, switches to `main` (or `PYX_BRANCH`) if it's on another branch, then a fast-forward-only `git merge`, which never overwrites a change of yours;
@@ -18,7 +19,13 @@ Run as `curl -fsSL .../install.sh | bash`. The whole script is one function, so 
 ## 2. `setup.sh`: questions, then the start
 
 1. **Welcome.** Says what the first start does and asks "Go on?". No changes yet.
-2. **Checks.** The same checks as `start.sh`: Docker installed, running and with `docker compose`; `git`, `curl` and `openssl`; at least 3500 MB of memory for Docker; 20 GB of free disk (only before the first build); and that ports 4200, 3003, 8080, 3334, 4000 and 8443 on 127.0.0.1 are free. If a port is busy it names the program (`lsof`) and waits. It installs nothing.
+2. **Checks.** The same checks as `start.sh`: Docker installed, running and with `docker compose` 2.22 or later; `git`, `curl` and `openssl`; at least 3500 MB of memory for Docker; 20 GB of free disk (only before the first build); and that ports 4200, 3003, 8080, 3334, 4000 and 8443 on 127.0.0.1 are free. If a port is busy it names the program (`lsof`) and waits.
+   **If something is missing, on Linux** (Debian, Ubuntu and their kind, Fedora, Arch; the checks are in `prereqs.sh`): it lists the commands that would install it and asks "Install them now?" (default no). Only a yes runs them, one at a time, each shown first, with `sudo` unless you're root. `sudo` asks for your computer password itself; the setup never sees it. Without questions, it installs only with `--install-prereqs yes`, and `PYX_DRY_RUN=1` shows the commands without running any. What the commands do:
+   - **Debian, Ubuntu:** `apt-get install` for the missing tools. For Docker, it adds Docker's own package repository (its signing key goes in `/etc/apt/keyrings/docker.asc`, the repository line in `/etc/apt/sources.list.d/docker.list`) and installs `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin` and `docker-compose-plugin`. Debian's own packages and older Ubuntus' don't have Compose 2.22. If Docker is there already and only Compose is missing or too old, it installs just `docker-compose-plugin` from that repository and leaves the system's own Docker packages as they are.
+   - **Fedora:** `dnf install` of the missing tools, and Fedora's own `moby-engine` and `docker-compose` for Docker.
+   - **Arch:** `pacman -S --needed` of the missing tools, `docker` and `docker-compose`.
+   - **After installing Docker:** `systemctl enable --now docker` (where systemd runs), and `usermod -aG docker <you>` so `docker` works without `sudo`. That counts from your next sign-in, so the setup then asks you to sign out and in (or run `newgrp docker`) and run it again.
+   - **On a Mac, or another Linux:** it installs nothing. It says what to install and stops, as before.
 3. **Questions.** Organisation name, username, password (at least 8 characters, typed twice, never shown), whether to use the community test copy (default no), and whether to add 1 to 5 sample records from `demo-data/records.json` (default no).
 4. **Confirm.** A summary, and "Start now?". Answering no leaves everything as it was.
 5. **Writes** `.setup-answers` (the answers, never the password, plus what `docker system df` showed before the first build) and, only if you chose the community test copy, `compose.override.yml` (a copy of `extras/community-test.yml`).
@@ -72,3 +79,4 @@ The parts restart by themselves when Docker starts, until you run `bash stop.sh`
 1. `bash stop.sh` stops it and keeps everything.
 2. `bash remove-everything.sh` lists what it will remove and does nothing until you type `yes`. Then it removes the `eject-kit` containers, the five volumes (your records and your DID's keys with them), its network and the images it built or downloaded, each by its own name. If Docker had no images and no build cache before this kit (from `.setup-answers`), it then offers, with a second yes, to clear Docker's build cache and the images that are left. Otherwise it leaves those alone, because some may not be the kit's.
 3. What stays: the folder. Delete `~/pyx-toolkit` yourself when you no longer need `MY-PASSWORDS.txt`. If you said no to the second question, Docker's build cache stays too: `docker system df` shows it, and `docker builder prune` clears it (that includes the cache of anything else you built).
+4. Also left in place, if the setup installed them for you on Linux: Docker and the other packages it installed, Docker's package source on Debian and Ubuntu (`/etc/apt/sources.list.d/docker.list` and its key, `/etc/apt/keyrings/docker.asc`), and your place in the `docker` group. Other programs may use Docker, so the kit doesn't remove them. To remove them yourself on Debian or Ubuntu: `sudo apt-get remove docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin`, then `sudo rm /etc/apt/sources.list.d/docker.list /etc/apt/keyrings/docker.asc`, and `sudo gpasswd -d $USER docker`.
