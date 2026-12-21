@@ -56,3 +56,50 @@ export { renderFieldsFromVc } from './render-fields.js';
 // Schema validation
 export { validateDfr070 } from './schema-validate.js';
 export type { SchemaValidationResult } from './schema-validate.js';
+
+// Credential kinds: issuing and verifying other UNTP types (DPP, DCC, DIA, DTE, and the DCR on the UNTP 1.0 draft) the
+// same way as the DFR. DFRs keep the entry points above.
+export {
+  CREDENTIAL_KINDS,
+  DFR_KIND,
+  DPP_KIND,
+  DPP_V1_TEMPLATE_URL_PATH,
+  DPP_V1_TEMPLATE_DIGEST,
+  DPP_V2_TEMPLATE_URL_PATH,
+  DPP_V2_TEMPLATE_DIGEST,
+  DCC_KIND,
+  DCC_V1_TEMPLATE_URL_PATH,
+  DCC_V1_TEMPLATE_DIGEST,
+  DCC_V2_TEMPLATE_URL_PATH,
+  DCC_V2_TEMPLATE_DIGEST,
+  dccSelfDeclarationRules,
+  DIA_KIND,
+  DIA_V1_TEMPLATE_URL_PATH,
+  DIA_V1_TEMPLATE_DIGEST,
+  DTE_KIND,
+  DTE_V1_TEMPLATE_URL_PATH,
+  DTE_V1_TEMPLATE_DIGEST,
+  DTE_V2_TEMPLATE_URL_PATH,
+  DTE_V2_TEMPLATE_DIGEST,
+  DCR_KIND,
+  DCR_V1_TEMPLATE_URL_PATH,
+  DCR_V1_TEMPLATE_DIGEST,
+  dcrOwnRecordRules,
+  credentialKind,
+  renderMethodFor,
+  kindTemplates,
+  validateCredential,
+} from './credential-kinds.js';
+export type { CredentialKind, CredentialSubject, KindTemplate, RenderMethod } from './credential-kinds.js';
+export {
+  issueCredential,
+  buildCredentialPayload,
+  CredentialSchemaError,
+  CredentialRuleError,
+  CredentialRefusedError,
+  UseIssueDfrError,
+} from './issue-credential.js';
+export type { IssueCredentialDeps, IssueCredentialResult } from './issue-credential.js';
+export { loadAndVerifyCredential } from './verify-credential.js';
+export type { VerifiedCredential } from './verify-credential.js';
+export { validateAgainst } from './schema-validate.js';
