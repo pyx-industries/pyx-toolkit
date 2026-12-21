@@ -1,5 +1,5 @@
 /**
- * Validates a candidate DFR payload against the vendored UNTP 0.7.0
+ * Validates a candidate payload against the vendored UNTP 0.7.0
  * DigitalFacilityRecord JSON Schema (see `./schema/untp-dfr-0.7.0.json`).
  *
  * Use at tests to catch drift before a payload hits the RI; the RI itself
@@ -32,11 +32,15 @@ const addFormats: AddFormatsFn = (AddFormatsNS as unknown as { default: AddForma
 const ajv = new Ajv({ allErrors: true, strict: false });
 addFormats(ajv);
 
-let validator: ValidateFunction | null = null;
+const validators = new WeakMap<object, ValidateFunction>();
 
-function getValidator(): ValidateFunction {
-  if (!validator) validator = ajv.compile(schema);
-  return validator as ValidateFunction;
+function getValidator(forSchema: object = schema): ValidateFunction {
+  let v = validators.get(forSchema);
+  if (!v) {
+    v = ajv.compile(forSchema);
+    validators.set(forSchema, v);
+  }
+  return v;
 }
 
 export interface SchemaValidationResult {
@@ -46,7 +50,15 @@ export interface SchemaValidationResult {
 
 /** Validate against the UNTP 0.7.0 DFR schema. Non-throwing. */
 export function validateDfr070(payload: unknown): SchemaValidationResult {
-  const validate = getValidator();
+  return validateAgainst(schema, payload);
+}
+
+/**
+ * Validate against any UNTP credential schema (each credential kind carries
+ * its own; see `credential-kinds.ts`). Compiled once per schema. Non-throwing.
+ */
+export function validateAgainst(forSchema: object, payload: unknown): SchemaValidationResult {
+  const validate = getValidator(forSchema);
   const valid = validate(payload);
   return { valid: valid as boolean, errors: validate.errors ?? null };
 }

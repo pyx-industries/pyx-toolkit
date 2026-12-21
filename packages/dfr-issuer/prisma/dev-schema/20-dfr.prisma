@@ -1,5 +1,5 @@
 // @pyx/dfr-issuer — Prisma fragment.
-// Owns: UserDid, IssuedDfr, UserDidKind.
+// Owns: UserDid, IssuedDfr, IssuedCredential, UserDidKind.
 // Cross-package relation: UserDid.user → @pyx/core's UserProfile.
 //
 // Placeholder from the Prisma multi-file schema spike (2026-12-10). The
@@ -29,7 +29,8 @@ model UserDid {
   createdAt    DateTime    @default(now()) @map("created_at")
   rotatedAt    DateTime?   @map("rotated_at")
 
-  issuedDfrs   IssuedDfr[]
+  issuedDfrs        IssuedDfr[]
+  issuedCredentials IssuedCredential[]
 
   @@index([userId, isActive])
   @@map("user_did")
@@ -55,4 +56,37 @@ model IssuedDfr {
 
   @@index([userDidId, createdAt(sort: Desc)])
   @@map("issued_dfr")
+}
+
+/// Signed credential of any other kind (DPP first) issued under a UserDid. DFRs
+/// stay in IssuedDfr so the rows already issued don't move. Same life as an
+/// IssuedDfr row: written before signing, finished with the library record.
+model IssuedCredential {
+  id             String    @id @default(cuid())
+  userDidId      String    @map("user_did_id")
+  userDid        UserDid   @relation(fields: [userDidId], references: [id], onDelete: Cascade)
+  /// The kind's short name, e.g. "dpp". Says which schema and template apply.
+  kind           String
+  /// UNTP's name for the type, e.g. "DigitalProductPassport", as sent to the RI.
+  credentialType String    @map("credential_type")
+  /// The UNTP version the payload follows, e.g. "0.7.0".
+  untpVersion    String    @map("untp_version")
+  /// True when that version's schema was a draft (the DCR, on the UNTP 1.0
+  /// working draft), so pages can say the credential may not match the release.
+  draftSchema    Boolean   @default(false) @map("draft_schema")
+  credentialId   String?   @unique @map("credential_id")
+  /// The ID in the address signed into the credential (its `id`). With no
+  /// credentialId yet, issuing hasn't finished: leave the row out of lists.
+  signedId       String?   @unique @map("signed_id")
+  libraryRecord  Json      @map("library_record")
+  internalName   String?   @map("internal_name")
+  credentialName String    @map("credential_name")
+  /// The subject's own name (product name for a DPP), for lists.
+  subjectName    String?   @map("subject_name")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  revokedAt      DateTime? @map("revoked_at")
+
+  @@index([userDidId, createdAt(sort: Desc)])
+  @@index([kind, createdAt(sort: Desc)])
+  @@map("issued_credential")
 }
