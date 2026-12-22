@@ -180,7 +180,7 @@ cat >"$fake/docker" <<EOF
 case "\$*" in
 "compose version --short") echo 2.29.1 ;;
 "compose version") echo 'Docker Compose version v2.29.1' ;;
-"info --format {{.MemTotal}}") echo 8589934592 ;;
+"info --format {{.MemTotal}}") echo \${FAKE_MEM:-8589934592} ;;
 info) echo ok ;;
 "ps -q --filter"*) echo abc123 ;;
 *" run "*) printf 'MSYS_NO_PATHCONV=%s ARGS=%s\n' "\${MSYS_NO_PATHCONV:-}" "\$*" >>"$work/docker-run" ;;
@@ -202,6 +202,8 @@ check 'setup in Git Bash runs to the end' "$?" 0
 run=$(cat "$work/docker-run" 2>/dev/null)
 contains 'the demo data goes to Docker as C:/' "$run" '-v C:/Users/test/kit/demo-data:/app/demo-data:ro'
 contains "with Git Bash's path changing off" "$run" 'MSYS_NO_PATHCONV=1'
+out=$(FAKE_MEM=2147483648 setup_run MINGW64_NT-10.0)
+contains 'too little memory says where Windows sets it' "$out" '.wslconfig'
 out=$(setup_run Linux)
 run=$(cat "$work/docker-run" 2>/dev/null)
 contains 'on Linux the demo data folder is as before' "$run" "-v $kit/demo-data:/app/demo-data:ro"

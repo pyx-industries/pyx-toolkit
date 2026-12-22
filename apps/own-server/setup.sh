@@ -228,7 +228,8 @@ say "  OK  docker compose $(docker compose version --short 2>/dev/null)"
 for tool in git curl openssl; do say "  OK  $tool"; done
 memory=$(($(docker info --format '{{.MemTotal}}') / 1048576))
 [ "$memory" -ge $NEED_MEMORY_MB ] || stop_with "Docker may use $memory MB of memory, and this needs at least $NEED_MEMORY_MB MB." \
-	'Docker Desktop: Settings, Resources, set Memory to 4 GB or more, then Apply & restart.'
+	'Docker Desktop: Settings, Resources, set Memory to 4 GB or more, then Apply & restart.' \
+		'Docker Desktop on Windows takes its memory from WSL: in %UserProfile%\.wslconfig put [wsl2] and memory=6GB, run wsl --shutdown, open Docker Desktop.'
 say "  OK  Docker may use $memory MB of memory"
 if ! docker image inspect "eject-kit-ri:$UNTP_COMMIT" "eject-kit-playground:$UNTP_COMMIT" >/dev/null 2>&1; then
 	free=$(df -Pk . | awk 'NR==2 {print int($4 / 1024)}')

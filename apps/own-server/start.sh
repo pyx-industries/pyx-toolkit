@@ -96,7 +96,8 @@ done
 memory=$(($(docker info --format '{{.MemTotal}}') / 1048576))
 if [ "$memory" -lt $NEED_MEMORY_MB ]; then
 	stop_with "Docker may use $memory MB of memory, and this needs at least $NEED_MEMORY_MB MB." \
-		'Docker Desktop: Settings, Resources, set Memory to 4 GB or more, then Apply & restart.'
+		'Docker Desktop: Settings, Resources, set Memory to 4 GB or more, then Apply & restart.' \
+		'Docker Desktop on Windows takes its memory from WSL: in %UserProfile%\.wslconfig put [wsl2] and memory=6GB, run wsl --shutdown, open Docker Desktop.'
 fi
 
 built=no
