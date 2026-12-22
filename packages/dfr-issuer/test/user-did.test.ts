@@ -157,8 +157,9 @@ describe('buildDidDocument', () => {
       // The published key verifies a JWS the RI signs under this DID
       // (F-05f: fetch the library record → storage artifact → JWS).
       const issuance = await riClient.issueCredential({
-        credentialPayload: { type: ['VerifiableCredential'], credentialSubject: { ok: true } },
+        credentialPayload: { type: ['VerifiableCredential'], issuer: { id: row.did }, credentialSubject: { ok: true } },
         credentialType: 'DigitalFacilityRecord',
+        version: '0.7.0',
       });
       const library = await riClient.getLibraryRecord(issuance.credentialId);
       const artifactRes = await fetch(library.storageUri!);

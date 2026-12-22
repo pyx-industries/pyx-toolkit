@@ -209,6 +209,7 @@ describe('loadAndVerifyDfr — end-to-end smoke', () => {
     const other = await riClient.issueCredential({
       credentialPayload: { ...stored.credentialPayload, name: 'Another one' },
       credentialType: 'DigitalFacilityRecord',
+      version: '0.7.0',
     });
     stored.jws = mock.store.credentials.get(other.credentialId)!.jws; // valid, ours, but not what was issued here
     expect(await trustOf(made)).toMatchObject({ status: 'unverified', label: 'Not valid' });

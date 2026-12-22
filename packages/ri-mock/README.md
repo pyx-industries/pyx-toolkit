@@ -12,7 +12,7 @@ Mirrors the UNTP Reference Implementation (`tests-untp`) HTTP shape closely enou
 - **Dev loops** — run a Fastify server locally that accepts DFR issuance + DID minting without needing Zitadel or Postgres.
 - **CI** — bring up the mock in `example-issuer`'s dogfood eject-test target.
 
-**Answers like the real RI.** `test/real-ri-contract.test.ts` compares the mock's answers with answers recorded from the real RI v0.7.3 (`test/fixtures/real-ri-v0.7.3.json`), for every call `@pyx-industries/ri-client` makes: the same keys, the same kinds of value, and the same codes and type names. A library record says `DFR`, not `DigitalFacilityRecord`, as the real RI does. Issuing needs a `credentialType`, as on the real RI. What the mock still does its own way: the `x-tenant-id` header instead of a login, a DID address made from the alias as it is, and a stored file served by the mock itself.
+**Answers like the real RI.** `test/real-ri-contract.test.ts` compares the mock's answers with answers recorded from the real RI v0.7.3 (`test/fixtures/real-ri-v0.7.3.json`), for every call `@pyx-industries/ri-client` makes: the same keys, the same kinds of value, and the same codes and type names. A library record says `DFR`, not `DigitalFacilityRecord`, as the real RI does. Issuing needs a `credentialType`, a `version` and the payload's own `issuer`, as on the real RI (`test/refusals.test.ts`). What the mock still does its own way: the `x-tenant-id` header instead of a login, a DID address made from the alias as it is, and a stored file served by the mock itself.
 
 **NOT for production**: no persistence, no OIDC, no real tenant isolation. Use the real `tests-untp` for anything approaching production.
 

@@ -149,10 +149,16 @@ export function listDids(store: MockRiStore, tenantId: string): DidRecord[] {
 
 /** Removes a tenant's DID and its key. Credentials it signed stay, and no longer verify. */
 export function deleteDid(store: MockRiStore, tenantId: string, didId: string): boolean {
-  if (!findDidById(store, tenantId, didId)) return false;
+  const record = findDidById(store, tenantId, didId);
+  if (!record) return false;
+  // Like the real RI: the default DID can't be deleted while it is the default.
+  if (record.isDefault) {
+    throw new IssueRefusedError(
+      'Cannot delete a DID currently flagged isDefault - clear the flag via the update endpoint first',
+    );
+  }
   store.dids.delete(didId);
   store.privateKeys.delete(didId);
-  if (store.defaultDid.get(tenantId) === didId) store.defaultDid.delete(tenantId);
   return true;
 }
 
@@ -165,9 +171,9 @@ function payloadIssuer(payload: Record<string, unknown>): string | undefined {
 }
 
 /**
- * Sign a credential payload under the DID it names (`issuer.id`, or the
- * payload's own issuer), else the tenant's default DID, else the tenant's
- * first DID: the mock's stand-in for the real RI's system DID. Returns a
+ * Sign a credential payload under the DID its own `issuer` names, as the
+ * real RI v0.7.3 does: without one, or with a DID that is not the tenant's
+ * or cannot issue yet, it refuses with the real RI's codes. Returns a
  * compact JWS. Real crypto — the public key JWK in the DID record verifies
  * this signature. Like the real RI, the signed credential gets a
  * `credentialStatus` entry on the issuer's revocation list.
@@ -180,19 +186,30 @@ export async function issueCredential(
   if (typeof req.credentialType !== 'string' || !req.credentialType.trim()) {
     throw new IssueRefusedError('credentialType: is required');
   }
-  const wanted = req.issuer?.id ?? payloadIssuer(req.credentialPayload);
-  let didRecord: DidRecord | null;
-  if (wanted) {
-    didRecord = [...store.dids.values()].find((d) => d.did === wanted && d.tenantId === tenantId) ?? null;
-    if (!didRecord) {
-      throw new IssueRefusedError(
-        `Issuer DID "${wanted}" is not registered to your tenant. You can only issue credentials with a DID that belongs to your tenant or the system default DID.`,
-        'ISSUER_DID_NOT_REGISTERED',
-      );
-    }
-  } else {
-    didRecord = getDefaultDid(store, tenantId) ?? listDids(store, tenantId)[0] ?? null;
-    if (!didRecord) throw new IssueRefusedError('No DID to sign with: make one first.');
+  if (typeof req.version !== 'string' || !req.version.trim()) {
+    throw new IssueRefusedError('version: is required');
+  }
+  if ('credentialStatus' in req.credentialPayload) {
+    throw new IssueRefusedError(
+      "credentialPayload.credentialStatus: The reference implementation mints and manages the credential's status entries; remove credentialStatus from the payload.",
+      'CREDENTIAL_STATUS_NOT_ACCEPTED',
+    );
+  }
+  // Like the real RI: the payload's own issuer, and nothing else, says who signs.
+  const wanted = payloadIssuer(req.credentialPayload);
+  if (!wanted) throw new IssueRefusedError('credentialPayload.issuer.id is required', 'ISSUER_DID_REQUIRED');
+  const didRecord = [...store.dids.values()].find((d) => d.did === wanted && d.tenantId === tenantId);
+  if (!didRecord) {
+    throw new IssueRefusedError(
+      `Issuer DID "${wanted}" is not registered to your tenant. You can only issue credentials with a DID that belongs to your tenant or the system default DID.`,
+      'ISSUER_DID_NOT_REGISTERED',
+    );
+  }
+  if (didRecord.status !== 'ACTIVE' && didRecord.status !== 'VERIFIED') {
+    throw new IssueRefusedError(
+      `Issuer DID "${wanted}" has status ${didRecord.status} and cannot issue credentials. A DID can issue only when its status is ACTIVE or VERIFIED. For a self-managed DID, host its DID document and verify the DID with POST /api/v1/dids/{id}/verify.`,
+      'ISSUER_DID_NOT_ISSUABLE',
+    );
   }
 
   const privateJwk = store.privateKeys.get(didRecord.id);

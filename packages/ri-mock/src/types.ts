@@ -56,9 +56,8 @@ export interface CreateDidRequest {
 /** Minimal credential payload shape — the full DFR payload is UNTP-spec. */
 export interface IssueCredentialRequest {
   /**
-   * DID to sign under: a mock-only shortcut. The real RI reads
-   * `credentialPayload.issuer` (as the mock does too when this is absent),
-   * and without either uses the tenant's default DID.
+   * Ignored, as on the real RI: the signer is `credentialPayload.issuer`.
+   * Older RI clients send it, so it is still accepted.
    */
   issuer?: { id: string };
   /** Opaque credential body. Mock does not validate the UNTP schema. */
@@ -68,7 +67,7 @@ export interface IssueCredentialRequest {
    * real RI. The library record answers with its short name (DFR).
    */
   credentialType?: string;
-  /** Data-model version — real RI requires. Mock just records it. */
+  /** Data-model version, such as 0.7.0. Required, as on the real RI. */
   version?: string;
   /** Storage encryption flag (ignored by mock; always-unencrypted is simpler). */
   storageOptions?: { encrypt?: boolean };

@@ -113,7 +113,12 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     const tenantId = requireTenantId(req.headers);
     if (!tenantId) return reply.code(401).send({ error: 'missing_tenant' });
     const { id } = req.params as { id: string };
-    if (!deleteDid(store, tenantId, id)) return reply.code(404).send({ error: 'DID not found' });
+    try {
+      if (!deleteDid(store, tenantId, id)) return reply.code(404).send({ error: 'DID not found' });
+    } catch (err) {
+      if (!(err instanceof IssueRefusedError)) throw err;
+      return reply.code(400).send({ error: err.message });
+    }
     return reply.code(204).send();
   });
 

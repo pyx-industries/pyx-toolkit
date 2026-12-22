@@ -65,9 +65,11 @@ describe('RI client <-> mock RI (end-to-end)', () => {
     const issuance = await client.issueCredential({
       credentialPayload: {
         type: ['VerifiableCredential', 'DigitalFacilityRecord'],
+        issuer: { id: did.did },
         credentialSubject: { name: "Alice's farm" },
       },
       credentialType: 'DigitalFacilityRecord',
+      version: '0.7.0',
     });
     expect(issuance.credentialId).toMatch(/^[0-9a-f-]{36}$/);
 
@@ -90,11 +92,12 @@ describe('RI client <-> mock RI (end-to-end)', () => {
 
   it('gives back the same credential for the same idempotency key', async () => {
     const client = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 'user-alice' } });
-    await client.createManagedDid({ alias: 'example.com:users:alice' });
+    const did = await client.createManagedDid({ alias: 'example.com:users:alice' });
     const issue = (name: string, idempotencyKey?: string) =>
       client.issueCredential({
-        credentialPayload: { name },
+        credentialPayload: { name, issuer: { id: did.did } },
         credentialType: 'DigitalFacilityRecord',
+        version: '0.7.0',
         ...(idempotencyKey ? { idempotencyKey } : {}),
       });
     const { credentialId } = await issue('A', 'key-1');
