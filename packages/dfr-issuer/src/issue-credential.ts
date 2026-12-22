@@ -77,6 +77,39 @@ export interface IssueCredentialDeps {
   subject: CredentialSubject;
   /** See `IssueDfrDeps.retryKey`. Defaults to the kind, names and subject. */
   retryKey?: string;
+  /**
+   * The schemas the credential says it meets, as W3C `credentialSchema` entries: for a credential
+   * with an extension, UNTP's schema and the extension's. Left out of the credential when empty.
+   * The payload is still checked against `kind.schema` here; these are only named in it.
+   */
+  credentialSchema?: CredentialSchemaRef[] | undefined;
+}
+
+/** One W3C `credentialSchema` entry: a JSON Schema at a plain https address. */
+export interface CredentialSchemaRef {
+  id: string;
+  type: 'JsonSchema';
+}
+
+/** Refuses anything but https JSON Schema entries, each once. Throws: a caller's mistake, not a member's. */
+function credentialSchemaPart(refs: CredentialSchemaRef[] | undefined): { credentialSchema?: CredentialSchemaRef[] } {
+  if (refs === undefined || refs.length === 0) return {};
+  const ids = new Set<string>();
+  for (const ref of refs) {
+    const keys = ref && typeof ref === 'object' ? Object.keys(ref).sort().join(',') : '';
+    let https = false;
+    try {
+      const url = new URL(ref.id);
+      https = url.protocol === 'https:' && url.href === ref.id && !url.username && !url.password;
+    } catch {
+      https = false;
+    }
+    if (keys !== 'id,type' || ref.type !== 'JsonSchema' || !https || ids.has(ref.id)) {
+      throw new TypeError('credentialSchema takes https JsonSchema entries, each once');
+    }
+    ids.add(ref.id);
+  }
+  return { credentialSchema: refs.map((ref) => ({ id: ref.id, type: ref.type })) };
 }
 
 export interface IssueCredentialResult {
@@ -111,6 +144,8 @@ export function buildCredentialPayload(args: {
   credentialName: string;
   subject: CredentialSubject;
   issuedAt?: Date;
+  /** See `IssueCredentialDeps.credentialSchema`. */
+  credentialSchema?: CredentialSchemaRef[] | undefined;
 }): Record<string, unknown> {
   const base = args.appPublicUrl.replace(/\/$/, '');
   const schema = args.kind.schema as SchemaShape;
@@ -124,6 +159,7 @@ export function buildCredentialPayload(args: {
     name: args.credentialName,
     credentialSubject: args.subject,
     renderMethod: [renderMethodFor(args.kind, args.appPublicUrl)],
+    ...credentialSchemaPart(args.credentialSchema),
   };
 }
 
@@ -155,6 +191,7 @@ export async function issueCredential(deps: IssueCredentialDeps): Promise<IssueC
     appPublicUrl: deps.appPublicUrl,
     credentialName,
     subject: deps.subject,
+    credentialSchema: deps.credentialSchema,
   });
   const checked = validateCredential(kind, newPayload);
   if (!checked.valid) throw new CredentialSchemaError(kind, checked.errors ?? []);

@@ -176,6 +176,51 @@ describe('issueCredential: a DPP through the generic path', () => {
     expect(await loadAndVerifyCredential(prisma, 'dcc', result.issuedCredential.id, APP_URL, riClient)).toBeNull();
   });
 
+  it("names the schemas it is given in credentialSchema, an extension's next to UNTP's, and none when given none", async () => {
+    const schemas = [
+      { id: 'https://untp.unece.org/artefacts/schema/v0.7.0/dpp/DigitalProductPassport.json', type: 'JsonSchema' as const },
+      { id: 'https://ext.example.org/livestock/0.1.0/schema.json', type: 'JsonSchema' as const },
+    ];
+    const { prisma } = makePrismaStub();
+    const riClient = client();
+    const result = await issueCredential({
+      prisma, riClient, user, appPublicUrl: APP_URL, config, kind: DPP_KIND,
+      credentialName: 'Yarn passport', subject: dppSubject(), credentialSchema: schemas,
+    });
+    expect(result.payload.credentialSchema).toEqual(schemas);
+    // Still the DPP schema's to check, and still signed and verified.
+    expect(validateCredential(DPP_KIND, result.payload)).toEqual({ valid: true, errors: null });
+    const verified = await loadAndVerifyCredential(prisma, 'dpp', result.issuedCredential.id, APP_URL, riClient);
+    expect(verified?.trust).toEqual({ status: 'verified', label: 'Signature verified' });
+    expect(verified?.claims?.credentialSchema).toEqual(schemas);
+
+    const plain = await issueCredential({
+      prisma, riClient, user, appPublicUrl: APP_URL, config, kind: DPP_KIND,
+      credentialName: 'Another passport', subject: { ...dppSubject(), id: 'https://example.com/products/yarn-3' },
+    });
+    expect(plain.payload).not.toHaveProperty('credentialSchema');
+    const empty = buildCredentialPayload({
+      kind: DPP_KIND, credentialId: '63cb6a15-43c0-4f39-a498-361bf124ff2b', issuerDid: 'did:web:example.com', issuerName: 'A',
+      appPublicUrl: APP_URL, credentialName: 'N', subject: dppSubject(), credentialSchema: [],
+    });
+    expect(empty).not.toHaveProperty('credentialSchema');
+  });
+
+  it.each([
+    ['an http address', [{ id: 'http://ext.example.org/s.json', type: 'JsonSchema' }]],
+    ['something that is not an address', [{ id: 'schema.json', type: 'JsonSchema' }]],
+    ['another type', [{ id: 'https://ext.example.org/s.json', type: 'ShaclValidator2017' }]],
+    ['a part more', [{ id: 'https://ext.example.org/s.json', type: 'JsonSchema', digestSRI: 'x' }]],
+    ['the same schema twice', [{ id: 'https://ext.example.org/s.json', type: 'JsonSchema' }, { id: 'https://ext.example.org/s.json', type: 'JsonSchema' }]],
+  ])('refuses a credentialSchema with %s, before anything is signed', async (_name, refs) => {
+    const { prisma, rows } = makePrismaStub();
+    await expect(issueCredential({
+      prisma, riClient: client(), user, appPublicUrl: APP_URL, config, kind: DPP_KIND,
+      credentialName: 'Yarn passport', subject: dppSubject(), credentialSchema: refs as never,
+    })).rejects.toThrow(TypeError);
+    expect(rows).toHaveLength(0);
+  });
+
   it('vouches only for a signed credential of the right kind', async () => {
     const { prisma } = makePrismaStub();
     const riClient = client();
