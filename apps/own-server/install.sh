@@ -24,8 +24,11 @@ pyx_install() {
   echo "Run your own DFR server: getting the kit"
   echo
 
-  local linux=no pm="" cmd=""
-  [ "$(uname -s)" = Linux ] && linux=yes
+  local linux=no windows=no pm="" cmd="" crlf
+  case "${PYX_UNAME:-$(uname -s)}" in
+    Linux) linux=yes ;;
+    MINGW* | MSYS* | CYGWIN*) windows=yes ;;
+  esac
   for t in curl git docker; do
     # On Linux, setup.sh installs Docker if it's missing, so only the Mac needs it here.
     [ "$t" = docker ] && [ $linux = yes ] && continue
@@ -55,7 +58,8 @@ pyx_install() {
   if [ -n "$missing" ]; then
     for t in $missing; do
       case "$t" in
-        git)    echo "git isn't installed. On a Mac, run:  xcode-select --install  and follow the window that opens." ;;
+        git)    if [ $windows = yes ]; then echo "git isn't installed. Install Git for Windows from https://git-scm.com/download/win and run this in its Git Bash."
+                else echo "git isn't installed. On a Mac, run:  xcode-select --install  and follow the window that opens."; fi ;;
         docker) echo "Docker isn't installed. Install Docker Desktop from https://www.docker.com/products/docker-desktop/ and start it once." ;;
         curl)   echo "curl isn't installed. Install it, for example with your system's package manager." ;;
       esac
@@ -104,7 +108,8 @@ pyx_install() {
 
   if [ ! -e "$dir" ]; then
     echo "Copying the kit into $dir ..."
-    if ! GIT_TERMINAL_PROMPT=0 git clone -q --branch "$branch" "$url" "$dir"; then
+    # core.autocrlf false: Git for Windows would otherwise write the scripts with Windows line ends, and bash can't run those.
+    if ! GIT_TERMINAL_PROMPT=0 git clone -q -c core.autocrlf=false -c core.eol=lf --branch "$branch" "$url" "$dir"; then
       echo
       echo "Couldn't copy the kit from $url (see above)."
       echo "Check the connection, then paste the same command again. Nothing else has been changed."
@@ -125,6 +130,22 @@ pyx_install() {
     echo "setup.sh not here yet: this copy of the kit is older than the one-command setup."
     echo "You can start it the older way:  cd \"$dir\" && bash start.sh"
     return 3
+  fi
+
+  # A copy made earlier by Git for Windows may have Windows line ends (CRLF): bash would stop on every line.
+  crlf=""
+  for t in setup.sh start.sh prereqs.sh stop.sh remove-everything.sh config/did-https/start.sh config/postgres/databases.sh; do
+    [ -f "$t" ] && grep -q "$(printf '\r')\$" "$t" 2>/dev/null && crlf="$crlf $t"
+  done
+  if [ -n "$crlf" ]; then
+    echo
+    echo "The kit's files have Windows line ends, so bash can't run them:$crlf"
+    echo "Git for Windows wrote them that way. These two lines write them again with the right line ends"
+    echo "(your passwords and records are kept; changes you made to the kit's own files are not):"
+    echo "    git -C \"${dir%/"$kit"}\" config core.autocrlf false"
+    echo "    git -C \"${dir%/"$kit"}\" rm -q -r --cached . && git -C \"${dir%/"$kit"}\" reset -q --hard"
+    echo "Then paste the same command again."
+    return 1
   fi
 
   echo "Starting the setup in $dir"

@@ -146,21 +146,32 @@ fi
 # ---- 2. Checks: the same as bash start.sh does, before any question
 screen 'Checking this computer'
 . ./prereqs.sh
+system=$(prereq_system)
 missing=$(prereq_missing | tr '\n' ' ')
 missing=${missing% }
 if [ -n "$missing" ]; then
 	family=$(prereq_family)
 	say "  Missing: $missing"
 	if [ "$family" = unknown ]; then
-		# A Mac, or a Linux this setup can't install on: say what to get, as before.
+		# A Mac, Windows, or a Linux this setup can't install on: say what to get, as before.
 		case " $missing " in *" docker "* | *" compose "*)
 			stop_with 'Docker (with Compose 2.22 or later) is not installed.' \
 				'Install Docker Desktop from https://www.docker.com/products/docker-desktop/ and open it once.' \
 				'On Linux: Docker Engine with the Compose plugin, from https://docs.docker.com/engine/install/' ;;
 		esac
+		[ "$system" != windows ] || stop_with "$missing not installed." \
+			'On Windows, Git for Windows brings git, curl and openssl: https://git-scm.com/download/win' \
+			'Run this setup in its Git Bash.'
 		stop_with "$missing not installed." 'On a Mac, this command installs them: xcode-select --install' \
 			"On Linux, install them with your system's package manager."
 	fi
+	# Linux inside Windows: Docker Desktop on Windows is the usual way, and then Docker isn't installed in here.
+	if [ "$system" = wsl ]; then case " $missing " in *" docker "* | *" compose "*)
+		say ''
+		say '  This is Linux inside Windows (WSL). If Docker Desktop is on Windows, answer no and use it instead:'
+		say '  in Docker Desktop, Settings, Resources, WSL integration, switch it on for this Linux, then run bash setup.sh again.'
+		say '  Is Docker Desktop on and still missing here? Start Docker Desktop first.' ;;
+	esac; fi
 	# shellcheck disable=SC2086 # one name a word, on purpose
 	plan=$(prereq_plan "$family" $missing)
 	root=$(prereq_as_root)
@@ -206,11 +217,11 @@ permission)
 		'then run bash setup.sh again. Otherwise: sudo usermod -aG docker $USER, then sign out and in.' ;;
 not-running)
 	stop_with 'Docker is installed, but it does not answer.' \
-		'On a Mac: open Docker Desktop and wait until it says that the engine is running.' \
+		'On a Mac or Windows: open Docker Desktop and wait until it says that the engine is running.' \
 		'On Linux: sudo systemctl start docker' ;;
 *)
 	stop_with 'Docker is installed, but it does not answer.' \
-		'Run: docker info   to see why. On a Mac, open Docker Desktop and wait until the engine is running.' ;;
+		'Run: docker info   to see why. On a Mac or Windows, open Docker Desktop and wait until the engine is running.' ;;
 esac
 say '  OK  Docker answers'
 say "  OK  docker compose $(docker compose version --short 2>/dev/null)"
@@ -370,7 +381,10 @@ if [ -f issuer/src/setup-run.js ]; then
 	kit() { UNTP_COMMIT=$UNTP_COMMIT docker compose --env-file "$PASSWORDS" -p eject-kit "$@"; }
 	mkdir -p logs
 	kit stop issuer >/dev/null 2>&1
-	kit run --rm --no-deps -T -v "$PWD/demo-data:/app/demo-data:ro" issuer node src/setup-run.js --org "$org" --demo "$demo" 2>>logs/setup-run.log
+	# In Git Bash, Docker gets the folder as C:/Users/..., and MSYS_NO_PATHCONV stops Git Bash from turning
+	# /app/demo-data into a Windows path too. Elsewhere both change nothing.
+	MSYS_NO_PATHCONV=1 kit run --rm --no-deps -T -v "$(prereq_host_path "$PWD/demo-data"):/app/demo-data:ro" \
+		issuer node src/setup-run.js --org "$org" --demo "$demo" 2>>logs/setup-run.log
 	rc=$?
 	kit start issuer >/dev/null 2>&1
 	i=0 healthy=no
@@ -415,8 +429,7 @@ What the check can and can't say about a record from somewhere else: GUIDE.md in
 Part 6, "Bring over your records from Pyx".
 END
 if [ $yes_mode = no ]; then
-	opener=''
-	if command -v open >/dev/null 2>&1 && [ "$(uname)" = Darwin ]; then opener=open; elif command -v xdg-open >/dev/null 2>&1; then opener=xdg-open; fi
+	opener=$(prereq_opener)
 	if [ -n "$opener" ]; then
 		say ''
 		yes_no 'Open http://localhost:4200 in your browser now?' yes

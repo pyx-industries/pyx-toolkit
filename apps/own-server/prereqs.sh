@@ -143,12 +143,61 @@ prereq_install() {
 }
 
 # Why "docker info" fails: permission (not in the docker group yet), not running, or something else.
+# On Windows a stopped Docker Desktop says "error during connect" and names its pipe (//./pipe/docker...).
 prereq_docker_problem() {
 	local out
 	out=$(docker info 2>&1 >/dev/null) && { echo ok; return; }
 	case $out in
 	*"permission denied"*) echo permission ;;
 	*"Cannot connect"* | *"Is the docker daemon running"* | *"connect: no such file"*) echo not-running ;;
+	*"error during connect"* | *"pipe/docker"*) echo not-running ;;
 	*) echo other ;;
 	esac
+}
+
+# What kind of computer: mac, linux, wsl (Linux inside Windows), windows (Git Bash, MSYS2 or Cygwin) or other.
+# For tests: PYX_UNAME stands in for uname -s, PYX_PROC_VERSION for /proc/version.
+prereq_system() {
+	case ${PYX_UNAME:-$(uname -s)} in
+	Darwin) echo mac ;;
+	MINGW* | MSYS* | CYGWIN*) echo windows ;;
+	Linux)
+		if grep -qi microsoft "${PYX_PROC_VERSION:-/proc/version}" 2>/dev/null; then echo wsl; else echo linux; fi ;;
+	*) echo other ;;
+	esac
+}
+
+# A folder in the form Docker wants after -v. In Git Bash $PWD is /c/Users/..., which Docker Desktop
+# can't use: there it's C:/Users/... Everywhere else the folder stays as it is.
+prereq_host_path() {
+	local p=''
+	if [ "$(prereq_system)" = windows ]; then
+		p=$(cygpath -m "$1" 2>/dev/null) || p=''
+		[ -n "$p" ] || p=$(cd "$1" 2>/dev/null && pwd -W 2>/dev/null) || p=''
+	fi
+	printf '%s\n' "${p:-$1}"
+}
+
+# The command that opens an address in the browser, or nothing: open on a Mac, explorer.exe on Windows
+# and in WSL (it hands the address to the Windows browser), xdg-open on other Linux.
+prereq_opener() {
+	case $(prereq_system) in
+	mac) command -v open >/dev/null 2>&1 && echo open ;;
+	windows | wsl)
+		if command -v explorer.exe >/dev/null 2>&1; then echo explorer.exe
+		elif command -v xdg-open >/dev/null 2>&1; then echo xdg-open; fi ;;
+	*) command -v xdg-open >/dev/null 2>&1 && echo xdg-open ;;
+	esac
+	return 0
+}
+
+# Files that have Windows line ends (a CR before the newline), one name a line. Nothing when all is well.
+# prereq_crlf_files FILE...
+prereq_crlf_files() {
+	local f cr
+	cr=$(printf '\r')
+	for f in "$@"; do
+		[ -f "$f" ] && grep -q "$cr\$" "$f" 2>/dev/null && echo "$f"
+	done
+	return 0
 }
