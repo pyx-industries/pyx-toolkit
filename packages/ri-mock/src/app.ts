@@ -4,9 +4,11 @@ import type { MockRiStore } from './state.js';
 import {
   createStore,
   createDid,
+  deleteDid,
   findDidById,
   listDids,
   issueCredential,
+  IssueRefusedError,
   toLibraryRecord,
   toStorageArtifact,
   verifyCredential,
@@ -29,6 +31,18 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
   const store = opts.store ?? createStore();
   const app = Fastify({ logger: opts.logger ?? false });
 
+  // An empty JSON body is no body, as on the real RI: the RI client sends its
+  // JSON content type on a DELETE too.
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
+    if (body === '') return done(null, undefined);
+    try {
+      done(null, JSON.parse(body as string));
+    } catch (err) {
+      (err as { statusCode?: number }).statusCode = 400;
+      done(err as Error, undefined);
+    }
+  });
+
   // Attach the store so routes (and tests) can reach it.
   app.decorate('store', store);
 
@@ -45,7 +59,8 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     store.privateKeys.clear();
     store.credentials.clear();
     store.idempotencyKeys.clear();
-    return { ok: true, cleared: ['dids', 'defaultDid', 'privateKeys', 'credentials', 'idempotencyKeys'] };
+    store.statusLists.clear();
+    return { ok: true, cleared: ['dids', 'defaultDid', 'privateKeys', 'credentials', 'idempotencyKeys', 'statusLists'] };
   });
 
   // Tenant resolver. In the real RI this comes from withTenantAuth +
@@ -60,24 +75,25 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     const tenantId = requireTenantId(req.headers);
     if (!tenantId) return reply.code(401).send({ error: 'missing_tenant', message: 'x-tenant-id header required' });
 
+    // Errors are `{ error }` only, as the real RI answers them.
     const body = req.body as Partial<CreateDidRequest>;
     if (!body || typeof body !== 'object') {
-      return reply.code(400).send({ error: 'invalid_body' });
+      return reply.code(400).send({ error: 'Request body must be a JSON object' });
     }
     if (!body.type || !DID_TYPES.includes(body.type)) {
-      return reply.code(400).send({ error: 'invalid_type', expected: DID_TYPES });
+      return reply.code(400).send({ error: `type: must be one of ${DID_TYPES.join(', ')}` });
     }
     if (!body.method || !DID_METHODS.includes(body.method)) {
-      return reply.code(400).send({ error: 'invalid_method', expected: DID_METHODS });
+      return reply.code(400).send({ error: `method: must be one of ${DID_METHODS.join(', ')}` });
     }
     if (!body.alias || typeof body.alias !== 'string') {
-      return reply.code(400).send({ error: 'invalid_alias' });
+      return reply.code(400).send({ error: 'alias: is required' });
     }
 
     // Conflict check: duplicate alias within tenant.
     const existing = listDids(store, tenantId).find((d) => d.alias === body.alias);
     if (existing) {
-      return reply.code(409).send({ error: 'did_exists', message: `alias "${body.alias}" already registered`, did: existing.did });
+      return reply.code(409).send({ error: `A DID with alias "${body.alias}" already exists on this service instance` });
     }
 
     const record = await createDid(store, tenantId, body as CreateDidRequest);
@@ -89,14 +105,30 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     if (!tenantId) return reply.code(401).send({ error: 'missing_tenant' });
     const { id } = req.params as { id: string };
     const record = findDidById(store, tenantId, id);
-    if (!record) return reply.code(404).send({ error: 'not_found' });
+    if (!record) return reply.code(404).send({ error: 'DID not found' });
     return shown(record);
   });
 
+  app.delete('/api/v1/dids/:id', async (req, reply) => {
+    const tenantId = requireTenantId(req.headers);
+    if (!tenantId) return reply.code(401).send({ error: 'missing_tenant' });
+    const { id } = req.params as { id: string };
+    if (!deleteDid(store, tenantId, id)) return reply.code(404).send({ error: 'DID not found' });
+    return reply.code(204).send();
+  });
+
+  // Paged like the real RI: 20 at a time unless `limit` says otherwise.
   app.get('/api/v1/dids', async (req, reply) => {
     const tenantId = requireTenantId(req.headers);
     if (!tenantId) return reply.code(401).send({ error: 'missing_tenant' });
-    return { data: listDids(store, tenantId).map(shown) };
+    const query = req.query as { limit?: string; offset?: string };
+    const limit = Math.max(1, Number.parseInt(query.limit ?? '', 10) || 20);
+    const offset = Math.max(0, Number.parseInt(query.offset ?? '', 10) || 0);
+    const all = listDids(store, tenantId);
+    return {
+      data: all.slice(offset, offset + limit).map(shown),
+      pagination: { total: all.length, limit, offset, hasMore: offset + limit < all.length },
+    };
   });
 
   app.post('/api/v1/credentials', async (req, reply) => {
@@ -104,7 +136,7 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     if (!tenantId) return reply.code(401).send({ error: 'missing_tenant' });
     const body = req.body as Partial<IssueCredentialRequest>;
     if (!body || !body.credentialPayload || typeof body.credentialPayload !== 'object') {
-      return reply.code(400).send({ error: 'invalid_credential_payload' });
+      return reply.code(400).send({ error: 'credentialPayload: is required' });
     }
     // Like the real RI: the same key and body give back the same credential.
     const key = req.headers['idempotency-key'] && `${tenantId} ${req.headers['idempotency-key']}`;
@@ -121,20 +153,24 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
       // The full artifact is reachable via GET /api/v1/library/{id}.
       return reply.code(201).send({ credentialId: record.id });
     } catch (err) {
-      return reply.code(400).send({ error: 'issue_failed', message: (err as Error).message });
+      if (!(err instanceof IssueRefusedError)) throw err;
+      return reply.code(400).send({ error: err.message, ...(err.code ? { code: err.code } : {}) });
     }
   });
 
   // Public, like the real one: no tenant needed.
   app.post('/api/v1/credentials/verify', async (req, reply) => {
     const { uri, digestMultibase } = (req.body ?? {}) as { uri?: unknown; digestMultibase?: unknown };
+    if (typeof uri !== 'string' || !uri) return reply.code(400).send({ error: 'uri: is required' });
     const id = typeof uri === 'string' ? /\/__mock-storage\/([^/]+)\.json$/.exec(uri)?.[1] : undefined;
     const record = id && store.credentials.get(id);
     if (!record) return reply.code(502).send({ error: 'Failed to fetch credential', code: 'UPSTREAM_ERROR' });
     if (digestMultibase !== undefined && digestMultibase !== toLibraryRecord(record, '').digestMultibase) {
       return reply.code(422).send({ error: 'Credential digest does not match the expected digest', code: 'DIGEST_MISMATCH' });
     }
-    return { ...(await verifyCredential(store, record)), decodedCredential: decodeJwt(record.jws) };
+    const { verified, error } = await verifyCredential(store, record);
+    // Like the real RI: what was fetched, what it says, and why it failed.
+    return { verified, credential: toStorageArtifact(record), decodedCredential: decodeJwt(record.jws), ...(error ? { error } : {}) };
   });
 
   // Library record — maps to the real RI's GET /api/v1/library/{id}.
@@ -145,7 +181,7 @@ export function buildMockRi(opts: { store?: MockRiStore; logger?: boolean } = {}
     const { id } = req.params as { id: string };
     const record = store.credentials.get(id);
     if (!record || record.tenantId !== tenantId) {
-      return reply.code(404).send({ error: 'not_found' });
+      return reply.code(404).send({ error: 'No such credential record.', code: 'NOT_FOUND' });
     }
     // Resolve the mock's own base URL so the storage URI points back here.
     // Use the Host header (includes the port) rather than req.hostname.

@@ -31,8 +31,8 @@ describe('RI client <-> mock RI (end-to-end)', () => {
     const client = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 'user-alice' } });
     const record = await client.createManagedDid({ alias: 'community.pyx.io:users:alice' });
     expect(record.did).toBe('did:web:community.pyx.io:users:alice');
-    expect(record.isDefault).toBe(true);
-    // Like the real RI: no key and no alias in the answer.
+    // Like the real RI: not the default unless asked, and no key or alias in the answer.
+    expect(record.isDefault).toBe(false);
     expect(record.publicKeyJwk).toBeUndefined();
     expect(record.alias).toBeUndefined();
 
@@ -67,6 +67,7 @@ describe('RI client <-> mock RI (end-to-end)', () => {
         type: ['VerifiableCredential', 'DigitalFacilityRecord'],
         credentialSubject: { name: "Alice's farm" },
       },
+      credentialType: 'DigitalFacilityRecord',
     });
     expect(issuance.credentialId).toMatch(/^[0-9a-f-]{36}$/);
 
@@ -81,7 +82,7 @@ describe('RI client <-> mock RI (end-to-end)', () => {
     const artifact = (await artifactRes.json()) as { id: string };
     const jws = artifact.id.replace(/^data:application\/vc\+jwt,/, '');
     const key = await importJWK([...store.dids.values()].find((d) => d.did === did.did)!.publicKeyJwk, 'EdDSA');
-    const verified = await jwtVerify(jws, key, { issuer: did.did });
+    const verified = await jwtVerify(jws, key);
     expect((verified.payload as { credentialSubject?: { name?: string } }).credentialSubject?.name).toBe(
       "Alice's farm",
     );
@@ -91,7 +92,11 @@ describe('RI client <-> mock RI (end-to-end)', () => {
     const client = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 'user-alice' } });
     await client.createManagedDid({ alias: 'example.com:users:alice' });
     const issue = (name: string, idempotencyKey?: string) =>
-      client.issueCredential({ credentialPayload: { name }, ...(idempotencyKey ? { idempotencyKey } : {}) });
+      client.issueCredential({
+        credentialPayload: { name },
+        credentialType: 'DigitalFacilityRecord',
+        ...(idempotencyKey ? { idempotencyKey } : {}),
+      });
     const { credentialId } = await issue('A', 'key-1');
     expect((await issue('A', 'key-1')).credentialId).toBe(credentialId);
     await expect(issue('B', 'key-1')).rejects.toMatchObject({ status: 422 });

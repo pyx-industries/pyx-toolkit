@@ -20,6 +20,10 @@ export interface Ed25519PublicJwk {
   x: string;
 }
 
+/**
+ * A DID as the mock keeps it. The real RI's answers leave out `alias` and
+ * `publicKeyJwk`; the mock keeps them only for its own use and its tests.
+ */
 export interface DidRecord {
   id: string;
   tenantId: string;
@@ -27,6 +31,7 @@ export interface DidRecord {
   type: DidType;
   method: DidMethod;
   alias: string;
+  /** Hex of the raw public key, as the real RI's signer names it. */
   keyId: string;
   name: string | null;
   description: string | null;
@@ -34,6 +39,8 @@ export interface DidRecord {
   status: DidStatus;
   publicKeyJwk: Ed25519PublicJwk;
   createdAt: string;
+  updatedAt: string;
+  serviceInstanceId: string;
 }
 
 export interface CreateDidRequest {
@@ -48,11 +55,18 @@ export interface CreateDidRequest {
 
 /** Minimal credential payload shape — the full DFR payload is UNTP-spec. */
 export interface IssueCredentialRequest {
-  /** DID to sign under. If omitted, the tenant's default DID is used. */
+  /**
+   * DID to sign under: a mock-only shortcut. The real RI reads
+   * `credentialPayload.issuer` (as the mock does too when this is absent),
+   * and without either uses the tenant's default DID.
+   */
   issuer?: { id: string };
   /** Opaque credential body. Mock does not validate the UNTP schema. */
   credentialPayload: Record<string, unknown>;
-  /** Credential type — real RI requires. Mock just records it. */
+  /**
+   * The full type name, such as DigitalFacilityRecord. Required, as on the
+   * real RI. The library record answers with its short name (DFR).
+   */
   credentialType?: string;
   /** Data-model version — real RI requires. Mock just records it. */
   version?: string;
@@ -64,27 +78,46 @@ export interface IssuedCredentialRecord {
   id: string;
   tenantId: string;
   issuerDid: string;
-  /** Compact JWS (header.payload.signature) over the credential payload. */
+  /** Compact JWS (header.payload.signature) over the credential payload with its `credentialStatus`. */
   jws: string;
+  /** The payload as it was sent, without the `credentialStatus` the signed one has. */
   credentialPayload: Record<string, unknown>;
   credentialType?: string;
   version?: string;
+  /** The short type name the real RI stores, such as DFR; null for a type that is not a UNTP core type. */
+  coreCredentialType: CoreCredentialType | null;
+  /** Where the credential sits on its issuer's revocation list. */
+  statusList: { url: string; index: number };
   /** Set by tests to see what a revoked credential looks like. */
   revoked?: boolean;
   createdAt: string;
 }
 
 /**
- * Library-record response shape matching real RI v0.7.x
- * `GET /api/v1/library/{id}`. Mock emits a synthetic "verified" record
- * pointing at an in-process storage URI.
+ * The UNTP core credential types: the short name the real RI stores and
+ * answers with, and the full name it takes as `credentialType` when issuing.
+ */
+export const CORE_CREDENTIAL_TYPES = {
+  DPP: 'DigitalProductPassport',
+  DCC: 'DigitalConformityCredential',
+  DFR: 'DigitalFacilityRecord',
+  DTE: 'DigitalTraceabilityEvent',
+  DIA: 'DigitalIdentityAnchor',
+} as const;
+export type CoreCredentialType = keyof typeof CORE_CREDENTIAL_TYPES;
+
+/**
+ * Library-record response shape matching real RI v0.7.3
+ * `GET /api/v1/library/{id}`, key for key. Mock emits a synthetic
+ * "verified" record pointing at an in-process storage URI.
  */
 export interface LibraryRecord {
   id: string;
   origin: 'native';
   credential: {
     name: string | null;
-    credentialType: string;
+    /** The short name, as the real RI answers: DFR, not DigitalFacilityRecord. */
+    credentialType: CoreCredentialType | null;
     issuerName: string | null;
     issuerDid: string;
     subjectName: string | null;
@@ -92,11 +125,31 @@ export interface LibraryRecord {
     validFrom: string | null;
     validUntil: string | null;
   };
+  tags: string[];
+  tagVersion: number;
+  annotations: null;
   encrypted: false;
   hasKey: false;
   storageUri: string;
   decryptionKey: null;
   digestMultibase: string;
+  sourceUrl: null;
+  sourceDigest: null;
+  resolverUri: null;
+  facilityId: null;
+  productId: null;
+  organisationId: null;
+  lifecycle: 'unknown';
+  currencyStatus: 'current';
+  detailsStatus: 'EXTRACTED';
+  detailsError: null;
+  capabilities: {
+    taggable: true;
+    deletable: true;
+    verifiable: true;
+    annotatable: false;
+    statusManageable: true;
+  };
   issuedAt: string;
   createdAt: string;
   updatedAt: string;
@@ -119,8 +172,17 @@ export interface LibraryRecord {
   status: {
     capture: 'CAPTURED';
     statusCaptureError: null;
-    entries: [];
+    entries: Array<{
+      entryId: string;
+      statusPurpose: 'revocation';
+      statusListCredential: string;
+      statusListIndex: string;
+      value: null;
+      pending: null;
+      version: 1;
+      observedAt: null;
+      valueChangedAt: null;
+    }>;
   };
-  revokedAt: string | null;
   warnings: [];
 }

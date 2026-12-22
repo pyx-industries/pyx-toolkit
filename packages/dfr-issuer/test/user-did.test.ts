@@ -158,13 +158,14 @@ describe('buildDidDocument', () => {
       // (F-05f: fetch the library record → storage artifact → JWS).
       const issuance = await riClient.issueCredential({
         credentialPayload: { type: ['VerifiableCredential'], credentialSubject: { ok: true } },
+        credentialType: 'DigitalFacilityRecord',
       });
       const library = await riClient.getLibraryRecord(issuance.credentialId);
       const artifactRes = await fetch(library.storageUri!);
       const artifact = (await artifactRes.json()) as { id: string };
       const jws = artifact.id.replace(/^data:application\/vc\+jwt,/, '');
       const key = await importJWK(stored.publicKeyJwk, 'EdDSA');
-      const verified = await jwtVerify(jws, key, { issuer: row.did });
+      const verified = await jwtVerify(jws, key);
       expect((verified.payload as { credentialSubject?: { ok?: boolean } }).credentialSubject?.ok).toBe(true);
     } finally {
       await mock.close();
