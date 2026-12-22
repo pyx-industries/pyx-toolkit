@@ -1,8 +1,15 @@
 import metrics from './lists/untp-performance-metrics.json' with { type: 'json' };
 import topics from './lists/untp-conformity-topics.json' with { type: 'json' };
 
-/** Countries by ISO 3166-1 code, named by the browser or Node. These codes are reserved or regional, not countries. */
-const NOT_COUNTRIES = new Set('AC AN BU CP CQ CS DD DG DY EA EU EZ FX HV IC NH NT QO QU RH SU TA TP UK UN VD XA XB XK YD YU ZR ZZ'.split(' '));
+/**
+ * Countries by ISO 3166-1 code, named by the browser or Node. These codes are reserved or regional, not countries.
+ * The second line is codes ISO retired that Firefox still names after a current country (CT as Kiribati, JT as
+ * U.S. Outlying Islands); listing them would put that country in twice, under the wrong code first.
+ */
+const NOT_COUNTRIES = new Set(
+  ('AC AN BU CP CQ CS DD DG DY EA EU EZ FX HV IC NH NT QO QU RH SU TA TP UK UN VD XA XB XK YD YU ZR ZZ ' +
+    'CT FQ JT MI NQ PC PU PZ WK').split(' '),
+);
 const names = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
 const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 
