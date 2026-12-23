@@ -179,7 +179,7 @@ describe('loadAndVerifyDfr — end-to-end smoke', () => {
     const made = await issueOne();
     expect((await trustOf(made)).status).toBe('verified');
     mock.store.credentials.get(made.issuedDfr.credentialId!)!.revoked = true;
-    expect(await trustOf(made)).toEqual({ status: 'unverified', label: 'Not valid', reason: 'The credential has been revoked' });
+    expect(await trustOf(made)).toEqual({ status: 'unverified', label: 'Not valid', reason: 'revoked: The credential was revoked by the issuer' });
   });
 
   it('a credential that was changed is not verified', async () => {
@@ -206,7 +206,11 @@ describe('loadAndVerifyDfr — end-to-end smoke', () => {
     const made = await issueOne();
     const riClient = createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 'cu-alice' } });
     const stored = mock.store.credentials.get(made.issuedDfr.credentialId!)!;
-    const other = await riClient.issueCredential({ credentialPayload: { ...stored.credentialPayload, name: 'Another one' } });
+    const other = await riClient.issueCredential({
+      credentialPayload: { ...stored.credentialPayload, name: 'Another one' },
+      credentialType: 'DigitalFacilityRecord',
+      version: '0.7.0',
+    });
     stored.jws = mock.store.credentials.get(other.credentialId)!.jws; // valid, ours, but not what was issued here
     expect(await trustOf(made)).toMatchObject({ status: 'unverified', label: 'Not valid' });
   });

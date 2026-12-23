@@ -1,0 +1,678 @@
+{
+  "about": "Answers recorded from a local copy of the real UNTP Reference Implementation v0.7.3 on 22 Dec 2026, with made-up test data only. Each entry names its recording. Changed from the recording: the DID list keeps 2 of its 16 entries (pagination as recorded), and the alias in the 409 call reads example.test.",
+  "answers": {
+    "did.create.201": {
+      "source": "review/post-launch/pl-3-evidence/turn-2/clean-2/calls.json [0]",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/dids",
+        "body": {
+          "type": "MANAGED",
+          "method": "DID_WEB",
+          "alias": "maker",
+          "name": "Community DID"
+        }
+      },
+      "status": 201,
+      "answer": {
+        "id": "cmxy15zzq000qmw01jjm9eede",
+        "tenantId": "cmxy15zyg000mmw01wtie7e8w",
+        "did": "did:web:vckit.pl3.test:maker",
+        "type": "MANAGED",
+        "method": "DID_WEB",
+        "name": "Community DID",
+        "description": null,
+        "keyId": "edc7c2daccfefecc10b5a96e2596f0e732c821dedb06dc7092528fd01739bcb5",
+        "status": "ACTIVE",
+        "isDefault": false,
+        "createdAt": "2026-12-22T01:33:56.727Z",
+        "updatedAt": "2026-12-22T01:33:56.727Z",
+        "serviceInstanceId": "cblr5402swrgad9ai1cxqe5c3"
+      }
+    },
+    "did.create.409": {
+      "source": "review/post-launch/pl-3-evidence/turn-2/clean-2/calls.json [75]",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/dids",
+        "body": {
+          "type": "SELF_MANAGED",
+          "method": "DID_WEB",
+          "alias": "example.test",
+          "name": "example.test"
+        }
+      },
+      "status": 409,
+      "answer": {
+        "error": "A DID with alias \"example.test\" already exists on this service instance"
+      }
+    },
+    "did.list.200": {
+      "source": "review/post-launch/pl-3-evidence/turn-2/clean-2/calls.json [92]",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/dids"
+      },
+      "status": 200,
+      "answer": {
+        "data": [
+          {
+            "id": "cmxy15zzq000qmw01jjm9eede",
+            "tenantId": "cmxy15zyg000mmw01wtie7e8w",
+            "did": "did:web:vckit.pl3.test:maker",
+            "type": "MANAGED",
+            "method": "DID_WEB",
+            "name": "Community DID",
+            "description": null,
+            "keyId": "edc7c2daccfefecc10b5a96e2596f0e732c821dedb06dc7092528fd01739bcb5",
+            "status": "ACTIVE",
+            "isDefault": false,
+            "createdAt": "2026-12-22T01:33:56.727Z",
+            "updatedAt": "2026-12-22T01:33:56.727Z",
+            "serviceInstanceId": "cblr5402swrgad9ai1cxqe5c3"
+          },
+          {
+            "id": "cmxy167bs002amw0169rjppvf",
+            "tenantId": "cmxy15zyg000mmw01wtie7e8w",
+            "did": "did:web:idonly.test",
+            "type": "SELF_MANAGED",
+            "method": "DID_WEB",
+            "name": "idonly.test",
+            "description": null,
+            "keyId": "14be2d65c4f81151304daff32cc87068db393ccc33692eb3fc33080503068caa",
+            "status": "VERIFIED",
+            "isDefault": false,
+            "createdAt": "2026-12-22T01:34:06.233Z",
+            "updatedAt": "2026-12-22T01:34:06.282Z",
+            "serviceInstanceId": "cblr5402swrgad9ai1cxqe5c3"
+          }
+        ],
+        "pagination": {
+          "total": 16,
+          "limit": 50,
+          "offset": 0,
+          "hasMore": false
+        }
+      }
+    },
+    "did.get.200": {
+      "source": "review/post-launch/pl-3-evidence/turn-2/clean-2/calls.json [57]",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/dids/{id}"
+      },
+      "status": 200,
+      "answer": {
+        "id": "cmxy1601b000smw01os6ekls1",
+        "tenantId": "cmxy15zyg000mmw01wtie7e8w",
+        "did": "did:web:maker.test",
+        "type": "SELF_MANAGED",
+        "method": "DID_WEB",
+        "name": "maker.test",
+        "description": null,
+        "keyId": "f594b35f2320460952fa2d276f6f690b5f17e480f224d55872394e9681e1c264",
+        "status": "VERIFIED",
+        "isDefault": false,
+        "createdAt": "2026-12-22T01:33:56.783Z",
+        "updatedAt": "2026-12-22T01:34:05.583Z",
+        "serviceInstanceId": "cblr5402swrgad9ai1cxqe5c3"
+      }
+    },
+    "did.get.404": {
+      "source": "review/post-launch/pl-3-evidence/turn-2/clean-2/calls.json [40]",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/dids/{id}"
+      },
+      "status": 404,
+      "answer": {
+        "error": "DID not found"
+      }
+    },
+    "did.delete.204": {
+      "source": "review/post-launch/pl-3-evidence/turn-2/clean-2/calls.json [81]",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/v1/dids/{id}"
+      },
+      "status": 204,
+      "answer": ""
+    },
+    "did.delete.404": {
+      "source": "review/post-launch/pl-3-evidence/turn-2/clean-2/calls.json [79]",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/v1/dids/{id}"
+      },
+      "status": 404,
+      "answer": {
+        "error": "DID not found"
+      }
+    },
+    "credential.issue.201": {
+      "source": "review/post-launch/pl-3-evidence/turn-2/clean-2/calls.json [7]",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/credentials",
+        "body": {
+          "credentialPayload": {
+            "type": [
+              "DigitalFacilityRecord",
+              "VerifiableCredential"
+            ],
+            "@context": [
+              "https://www.w3.org/ns/credentials/v2",
+              "https://vocabulary.uncefact.org/untp/0.7.0/context/"
+            ],
+            "id": "https://community.example.com/credentials/dfr/bb3a0124-2c3a-4e35-acb6-0b419c24df5a",
+            "issuer": {
+              "type": [
+                "CredentialIssuer"
+              ],
+              "id": "did:web:maker.test",
+              "name": "Maker Example"
+            },
+            "validFrom": "2026-12-22T01:33:57.397Z",
+            "name": "Signed with my own domain",
+            "credentialSubject": {
+              "type": [
+                "Facility"
+              ],
+              "id": "https://maker.test/facilities/b6f139c5-9df0-40c8-9ca5-cbe344d130c8",
+              "name": "Signed with my own domain",
+              "countryOfOperation": {
+                "countryCode": "AU"
+              },
+              "processCategory": [
+                {
+                  "code": "011",
+                  "name": "Cereals",
+                  "schemeId": "https://unstats.un.org/unsd/classifications/Econ/cpc",
+                  "schemeName": "CPC"
+                }
+              ],
+              "locationInformation": {},
+              "address": {
+                "streetAddress": "1 Example Street",
+                "postalCode": "2000",
+                "addressLocality": "Sydney",
+                "addressRegion": "NSW",
+                "addressCountry": {
+                  "countryCode": "AU"
+                }
+              }
+            },
+            "renderMethod": [
+              {
+                "type": [
+                  "RenderTemplate2024"
+                ],
+                "name": "Pyx DFR v2",
+                "url": "https://community.example.com/.well-known/render-templates/dfr-v2.html",
+                "digestMultibase": "zQmTXERWMejJBywpTgnPPqm37HSfdF3Ks5QNj4rk7EfHhVC",
+                "mediaType": "text/html"
+              }
+            ]
+          },
+          "credentialType": "DigitalFacilityRecord",
+          "version": "0.7.0",
+          "storageOptions": {
+            "encrypt": false
+          }
+        }
+      },
+      "status": 201,
+      "answer": {
+        "credentialId": "cmxy160no000ymw01ovebyzfh"
+      }
+    },
+    "credential.issue.400.not-registered": {
+      "source": "review/post-launch/pl-3-evidence/turn-2/clean-2/calls.json [39]",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/credentials",
+        "body": {
+          "credentialPayload": {
+            "type": [
+              "DigitalFacilityRecord",
+              "VerifiableCredential"
+            ],
+            "@context": [
+              "https://www.w3.org/ns/credentials/v2",
+              "https://vocabulary.uncefact.org/untp/0.7.0/context/"
+            ],
+            "id": "https://community.example.com/credentials/dfr/8a1b9258-6966-4907-9e54-819d907b6091",
+            "issuer": {
+              "type": [
+                "CredentialIssuer"
+              ],
+              "id": "did:web:maker.test",
+              "name": "Maker Example"
+            },
+            "validFrom": "2026-12-22T01:34:05.684Z",
+            "name": "Test record",
+            "credentialSubject": {
+              "type": [
+                "Facility"
+              ],
+              "id": "https://maker.test/facilities/00e12e10-3c27-4465-b26a-9e9297dbc779",
+              "name": "Test record",
+              "countryOfOperation": {
+                "countryCode": "AU"
+              },
+              "processCategory": [
+                {
+                  "code": "011",
+                  "name": "Cereals",
+                  "schemeId": "https://unstats.un.org/unsd/classifications/Econ/cpc",
+                  "schemeName": "CPC"
+                }
+              ],
+              "locationInformation": {},
+              "address": {
+                "streetAddress": "1 Example Street",
+                "postalCode": "2000",
+                "addressLocality": "Sydney",
+                "addressRegion": "NSW",
+                "addressCountry": {
+                  "countryCode": "AU"
+                }
+              }
+            },
+            "renderMethod": [
+              {
+                "type": [
+                  "RenderTemplate2024"
+                ],
+                "name": "Pyx DFR v2",
+                "url": "https://community.example.com/.well-known/render-templates/dfr-v2.html",
+                "digestMultibase": "zQmTXERWMejJBywpTgnPPqm37HSfdF3Ks5QNj4rk7EfHhVC",
+                "mediaType": "text/html"
+              }
+            ]
+          },
+          "credentialType": "DigitalFacilityRecord",
+          "version": "0.7.0",
+          "storageOptions": {
+            "encrypt": false
+          }
+        }
+      },
+      "status": 400,
+      "answer": {
+        "error": "Issuer DID \"did:web:maker.test\" is not registered to your tenant. You can only issue credentials with a DID that belongs to your tenant or the system default DID.",
+        "code": "ISSUER_DID_NOT_REGISTERED"
+      }
+    },
+    "library.get.404": {
+      "source": "review/post-launch/pl-3-evidence/turn-2/clean-2/calls.json [96]",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/library/{id}"
+      },
+      "status": 404,
+      "answer": {
+        "error": "No such credential record.",
+        "code": "NOT_FOUND"
+      }
+    },
+    "verify.200.verified": {
+      "source": "review/post-launch/pl-3-evidence/turn-2/clean-2/calls.json [10]",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/credentials/verify",
+        "body": {
+          "uri": "http://storage:3334/api/v4/public-data/7a1b33dd-c021-454d-ac61-e7d298817d07.json"
+        }
+      },
+      "status": 200,
+      "answer": {
+        "verified": true,
+        "credential": {
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2"
+          ],
+          "type": "EnvelopedVerifiableCredential",
+          "id": "data:application/vc+jwt,eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDp3ZWI6bWFrZXIudGVzdCNmNTk0YjM1ZjIzMjA0NjA5NTJmYTJkMjc2ZjZmNjkwYjVmMTdlNDgwZjIyNGQ1NTg3MjM5NGU5NjgxZTFjMjY0LUpzb25XZWJLZXkta2V5LTAiLCJjdHkiOiJ2YyIsInR5cCI6InZjK2p3dCJ9.eyJ0eXBlIjpbIlZlcmlmaWFibGVDcmVkZW50aWFsIiwiRGlnaXRhbEZhY2lsaXR5UmVjb3JkIl0sIkBjb250ZXh0IjpbImh0dHBzOi8vd3d3LnczLm9yZy9ucy9jcmVkZW50aWFscy92MiIsImh0dHBzOi8vdm9jYWJ1bGFyeS51bmNlZmFjdC5vcmcvdW50cC8wLjcuMC9jb250ZXh0LyJdLCJpZCI6Imh0dHBzOi8vY29tbXVuaXR5LmV4YW1wbGUuY29tL2NyZWRlbnRpYWxzL2Rmci9iYjNhMDEyNC0yYzNhLTRlMzUtYWNiNi0wYjQxOWMyNGRmNWEiLCJpc3N1ZXIiOnsidHlwZSI6WyJDcmVkZW50aWFsSXNzdWVyIl0sImlkIjoiZGlkOndlYjptYWtlci50ZXN0IiwibmFtZSI6Ik1ha2VyIEV4YW1wbGUifSwidmFsaWRGcm9tIjoiMjAyNi0xMi0yMlQwMTozMzo1Ny4zOTdaIiwibmFtZSI6IlNpZ25lZCB3aXRoIG15IG93biBkb21haW4iLCJjcmVkZW50aWFsU3ViamVjdCI6eyJ0eXBlIjpbIkZhY2lsaXR5Il0sImlkIjoiaHR0cHM6Ly9tYWtlci50ZXN0L2ZhY2lsaXRpZXMvYjZmMTM5YzUtOWRmMC00MGM4LTljYTUtY2JlMzQ0ZDEzMGM4IiwibmFtZSI6IlNpZ25lZCB3aXRoIG15IG93biBkb21haW4iLCJjb3VudHJ5T2ZPcGVyYXRpb24iOnsiY291bnRyeUNvZGUiOiJBVSJ9LCJwcm9jZXNzQ2F0ZWdvcnkiOlt7ImNvZGUiOiIwMTEiLCJuYW1lIjoiQ2VyZWFscyIsInNjaGVtZUlkIjoiaHR0cHM6Ly91bnN0YXRzLnVuLm9yZy91bnNkL2NsYXNzaWZpY2F0aW9ucy9FY29uL2NwYyIsInNjaGVtZU5hbWUiOiJDUEMifV0sImxvY2F0aW9uSW5mb3JtYXRpb24iOnt9LCJhZGRyZXNzIjp7InN0cmVldEFkZHJlc3MiOiIxIEV4YW1wbGUgU3RyZWV0IiwicG9zdGFsQ29kZSI6IjIwMDAiLCJhZGRyZXNzTG9jYWxpdHkiOiJTeWRuZXkiLCJhZGRyZXNzUmVnaW9uIjoiTlNXIiwiYWRkcmVzc0NvdW50cnkiOnsiY291bnRyeUNvZGUiOiJBVSJ9fX0sInJlbmRlck1ldGhvZCI6W3sidHlwZSI6WyJSZW5kZXJUZW1wbGF0ZTIwMjQiXSwibmFtZSI6IlB5eCBERlIgdjIiLCJ1cmwiOiJodHRwczovL2NvbW11bml0eS5leGFtcGxlLmNvbS8ud2VsbC1rbm93bi9yZW5kZXItdGVtcGxhdGVzL2Rmci12Mi5odG1sIiwiZGlnZXN0TXVsdGliYXNlIjoielFtVFhFUldNZWpKQnl3cFRnblBQcW0zN0hTZmRGM0tzNVFOajRyazdFZkhoVkMiLCJtZWRpYVR5cGUiOiJ0ZXh0L2h0bWwifV0sImNyZWRlbnRpYWxTdGF0dXMiOnsiaWQiOiJodHRwczovL3Zja2l0LnBsMy50ZXN0L2NyZWRlbnRpYWxzL3N0YXR1cy9iaXRzdHJpbmctc3RhdHVzLWxpc3QvMyMwIiwidHlwZSI6IkJpdHN0cmluZ1N0YXR1c0xpc3RFbnRyeSIsInN0YXR1c1B1cnBvc2UiOiJyZXZvY2F0aW9uIiwic3RhdHVzTGlzdEluZGV4IjowLCJzdGF0dXNMaXN0Q3JlZGVudGlhbCI6Imh0dHBzOi8vdmNraXQucGwzLnRlc3QvY3JlZGVudGlhbHMvc3RhdHVzL2JpdHN0cmluZy1zdGF0dXMtbGlzdC8zIn19.47IDp7TN8Mi8vRxNOsvfhwqdUCnDkE2MejPUqKeVCdrsZjWKDf3Of-VGj7sf31HeY9xsQGMJDUefVyRrF5vyAQ"
+        },
+        "decodedCredential": {
+          "type": [
+            "VerifiableCredential",
+            "DigitalFacilityRecord"
+          ],
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://vocabulary.uncefact.org/untp/0.7.0/context/"
+          ],
+          "id": "https://community.example.com/credentials/dfr/bb3a0124-2c3a-4e35-acb6-0b419c24df5a",
+          "issuer": {
+            "type": [
+              "CredentialIssuer"
+            ],
+            "id": "did:web:maker.test",
+            "name": "Maker Example"
+          },
+          "validFrom": "2026-12-22T01:33:57.397Z",
+          "name": "Signed with my own domain",
+          "credentialSubject": {
+            "type": [
+              "Facility"
+            ],
+            "id": "https://maker.test/facilities/b6f139c5-9df0-40c8-9ca5-cbe344d130c8",
+            "name": "Signed with my own domain",
+            "countryOfOperation": {
+              "countryCode": "AU"
+            },
+            "processCategory": [
+              {
+                "code": "011",
+                "name": "Cereals",
+                "schemeId": "https://unstats.un.org/unsd/classifications/Econ/cpc",
+                "schemeName": "CPC"
+              }
+            ],
+            "locationInformation": {},
+            "address": {
+              "streetAddress": "1 Example Street",
+              "postalCode": "2000",
+              "addressLocality": "Sydney",
+              "addressRegion": "NSW",
+              "addressCountry": {
+                "countryCode": "AU"
+              }
+            }
+          },
+          "renderMethod": [
+            {
+              "type": [
+                "RenderTemplate2024"
+              ],
+              "name": "Pyx DFR v2",
+              "url": "https://community.example.com/.well-known/render-templates/dfr-v2.html",
+              "digestMultibase": "zQmTXERWMejJBywpTgnPPqm37HSfdF3Ks5QNj4rk7EfHhVC",
+              "mediaType": "text/html"
+            }
+          ],
+          "credentialStatus": {
+            "id": "https://vckit.pl3.test/credentials/status/bitstring-status-list/3#0",
+            "type": "BitstringStatusListEntry",
+            "statusPurpose": "revocation",
+            "statusListIndex": 0,
+            "statusListCredential": "https://vckit.pl3.test/credentials/status/bitstring-status-list/3"
+          }
+        }
+      }
+    },
+    "verify.200.not-verified": {
+      "source": "review/post-launch/pl-3-evidence/turn-2/clean-2/calls.json [56]",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/credentials/verify",
+        "body": {
+          "uri": "http://storage:3334/api/v4/public-data/7a1b33dd-c021-454d-ac61-e7d298817d07.json"
+        }
+      },
+      "status": 200,
+      "answer": {
+        "verified": false,
+        "credential": {
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2"
+          ],
+          "type": "EnvelopedVerifiableCredential",
+          "id": "data:application/vc+jwt,eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDp3ZWI6bWFrZXIudGVzdCNmNTk0YjM1ZjIzMjA0NjA5NTJmYTJkMjc2ZjZmNjkwYjVmMTdlNDgwZjIyNGQ1NTg3MjM5NGU5NjgxZTFjMjY0LUpzb25XZWJLZXkta2V5LTAiLCJjdHkiOiJ2YyIsInR5cCI6InZjK2p3dCJ9.eyJ0eXBlIjpbIlZlcmlmaWFibGVDcmVkZW50aWFsIiwiRGlnaXRhbEZhY2lsaXR5UmVjb3JkIl0sIkBjb250ZXh0IjpbImh0dHBzOi8vd3d3LnczLm9yZy9ucy9jcmVkZW50aWFscy92MiIsImh0dHBzOi8vdm9jYWJ1bGFyeS51bmNlZmFjdC5vcmcvdW50cC8wLjcuMC9jb250ZXh0LyJdLCJpZCI6Imh0dHBzOi8vY29tbXVuaXR5LmV4YW1wbGUuY29tL2NyZWRlbnRpYWxzL2Rmci9iYjNhMDEyNC0yYzNhLTRlMzUtYWNiNi0wYjQxOWMyNGRmNWEiLCJpc3N1ZXIiOnsidHlwZSI6WyJDcmVkZW50aWFsSXNzdWVyIl0sImlkIjoiZGlkOndlYjptYWtlci50ZXN0IiwibmFtZSI6Ik1ha2VyIEV4YW1wbGUifSwidmFsaWRGcm9tIjoiMjAyNi0xMi0yMlQwMTozMzo1Ny4zOTdaIiwibmFtZSI6IlNpZ25lZCB3aXRoIG15IG93biBkb21haW4iLCJjcmVkZW50aWFsU3ViamVjdCI6eyJ0eXBlIjpbIkZhY2lsaXR5Il0sImlkIjoiaHR0cHM6Ly9tYWtlci50ZXN0L2ZhY2lsaXRpZXMvYjZmMTM5YzUtOWRmMC00MGM4LTljYTUtY2JlMzQ0ZDEzMGM4IiwibmFtZSI6IlNpZ25lZCB3aXRoIG15IG93biBkb21haW4iLCJjb3VudHJ5T2ZPcGVyYXRpb24iOnsiY291bnRyeUNvZGUiOiJBVSJ9LCJwcm9jZXNzQ2F0ZWdvcnkiOlt7ImNvZGUiOiIwMTEiLCJuYW1lIjoiQ2VyZWFscyIsInNjaGVtZUlkIjoiaHR0cHM6Ly91bnN0YXRzLnVuLm9yZy91bnNkL2NsYXNzaWZpY2F0aW9ucy9FY29uL2NwYyIsInNjaGVtZU5hbWUiOiJDUEMifV0sImxvY2F0aW9uSW5mb3JtYXRpb24iOnt9LCJhZGRyZXNzIjp7InN0cmVldEFkZHJlc3MiOiIxIEV4YW1wbGUgU3RyZWV0IiwicG9zdGFsQ29kZSI6IjIwMDAiLCJhZGRyZXNzTG9jYWxpdHkiOiJTeWRuZXkiLCJhZGRyZXNzUmVnaW9uIjoiTlNXIiwiYWRkcmVzc0NvdW50cnkiOnsiY291bnRyeUNvZGUiOiJBVSJ9fX0sInJlbmRlck1ldGhvZCI6W3sidHlwZSI6WyJSZW5kZXJUZW1wbGF0ZTIwMjQiXSwibmFtZSI6IlB5eCBERlIgdjIiLCJ1cmwiOiJodHRwczovL2NvbW11bml0eS5leGFtcGxlLmNvbS8ud2VsbC1rbm93bi9yZW5kZXItdGVtcGxhdGVzL2Rmci12Mi5odG1sIiwiZGlnZXN0TXVsdGliYXNlIjoielFtVFhFUldNZWpKQnl3cFRnblBQcW0zN0hTZmRGM0tzNVFOajRyazdFZkhoVkMiLCJtZWRpYVR5cGUiOiJ0ZXh0L2h0bWwifV0sImNyZWRlbnRpYWxTdGF0dXMiOnsiaWQiOiJodHRwczovL3Zja2l0LnBsMy50ZXN0L2NyZWRlbnRpYWxzL3N0YXR1cy9iaXRzdHJpbmctc3RhdHVzLWxpc3QvMyMwIiwidHlwZSI6IkJpdHN0cmluZ1N0YXR1c0xpc3RFbnRyeSIsInN0YXR1c1B1cnBvc2UiOiJyZXZvY2F0aW9uIiwic3RhdHVzTGlzdEluZGV4IjowLCJzdGF0dXNMaXN0Q3JlZGVudGlhbCI6Imh0dHBzOi8vdmNraXQucGwzLnRlc3QvY3JlZGVudGlhbHMvc3RhdHVzL2JpdHN0cmluZy1zdGF0dXMtbGlzdC8zIn19.47IDp7TN8Mi8vRxNOsvfhwqdUCnDkE2MejPUqKeVCdrsZjWKDf3Of-VGj7sf31HeY9xsQGMJDUefVyRrF5vyAQ"
+        },
+        "decodedCredential": {
+          "type": [
+            "VerifiableCredential",
+            "DigitalFacilityRecord"
+          ],
+          "@context": [
+            "https://www.w3.org/ns/credentials/v2",
+            "https://vocabulary.uncefact.org/untp/0.7.0/context/"
+          ],
+          "id": "https://community.example.com/credentials/dfr/bb3a0124-2c3a-4e35-acb6-0b419c24df5a",
+          "issuer": {
+            "type": [
+              "CredentialIssuer"
+            ],
+            "id": "did:web:maker.test",
+            "name": "Maker Example"
+          },
+          "validFrom": "2026-12-22T01:33:57.397Z",
+          "name": "Signed with my own domain",
+          "credentialSubject": {
+            "type": [
+              "Facility"
+            ],
+            "id": "https://maker.test/facilities/b6f139c5-9df0-40c8-9ca5-cbe344d130c8",
+            "name": "Signed with my own domain",
+            "countryOfOperation": {
+              "countryCode": "AU"
+            },
+            "processCategory": [
+              {
+                "code": "011",
+                "name": "Cereals",
+                "schemeId": "https://unstats.un.org/unsd/classifications/Econ/cpc",
+                "schemeName": "CPC"
+              }
+            ],
+            "locationInformation": {},
+            "address": {
+              "streetAddress": "1 Example Street",
+              "postalCode": "2000",
+              "addressLocality": "Sydney",
+              "addressRegion": "NSW",
+              "addressCountry": {
+                "countryCode": "AU"
+              }
+            }
+          },
+          "renderMethod": [
+            {
+              "type": [
+                "RenderTemplate2024"
+              ],
+              "name": "Pyx DFR v2",
+              "url": "https://community.example.com/.well-known/render-templates/dfr-v2.html",
+              "digestMultibase": "zQmTXERWMejJBywpTgnPPqm37HSfdF3Ks5QNj4rk7EfHhVC",
+              "mediaType": "text/html"
+            }
+          ],
+          "credentialStatus": {
+            "id": "https://vckit.pl3.test/credentials/status/bitstring-status-list/3#0",
+            "type": "BitstringStatusListEntry",
+            "statusPurpose": "revocation",
+            "statusListIndex": 0,
+            "statusListCredential": "https://vckit.pl3.test/credentials/status/bitstring-status-list/3"
+          }
+        },
+        "error": {
+          "type": "integrity",
+          "message": "Could not resolve DID or find verification methods"
+        }
+      }
+    },
+    "verify.400": {
+      "source": "review/post-launch/pl-3-evidence/turn-1/broken-a/calls.json [10]",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/credentials/verify",
+        "body": {}
+      },
+      "status": 400,
+      "answer": {
+        "error": "uri: is required"
+      }
+    },
+    "library.get.200.dfr": {
+      "source": "pl-19 local/pl-19-picker 896af64, apps/api/test/fixtures/real-ri-records.json (dfr.library_record)",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/library/{id}"
+      },
+      "status": 200,
+      "answer": {
+        "id": "cmxy1ci7l0008pf01h1vn3gny",
+        "tags": [],
+        "hasKey": false,
+        "origin": "native",
+        "status": {
+          "capture": "CAPTURED",
+          "entries": [
+            {
+              "value": null,
+              "entryId": "cmxy1ci7x0009pf01n99b90pk",
+              "pending": null,
+              "version": 1,
+              "observedAt": null,
+              "statusPurpose": "revocation",
+              "valueChangedAt": null,
+              "statusListIndex": "0",
+              "statusListCredential": "https://vckit.pl19.test/credentials/status/bitstring-status-list/1"
+            }
+          ],
+          "statusCaptureError": null
+        },
+        "issuedAt": "2026-12-22T01:38:57.159Z",
+        "warnings": [],
+        "createdAt": "2026-12-22T01:39:00.271Z",
+        "encrypted": false,
+        "lifecycle": "unknown",
+        "productId": null,
+        "sourceUrl": null,
+        "updatedAt": "2026-12-22T01:39:00.271Z",
+        "credential": {
+          "name": "Example Facility Record (test)",
+          "issuerDid": "did:web:vckit.pl19.test:communitypyxiousersmia",
+          "subjectId": "http://127.0.0.1:47902/facilities/646a04af-9a63-4f02-9d97-16ac34fb9182",
+          "validFrom": "2026-12-22T01:38:57.159Z",
+          "issuerName": "Mia Example",
+          "validUntil": null,
+          "subjectName": "Sunny Acres Farm (example)",
+          "credentialType": "DFR"
+        },
+        "facilityId": null,
+        "storageUri": "http://storage:3334/api/v4/public-data/bfc2bb24-d017-4f95-b28b-3141e06dad98.json",
+        "tagVersion": 1,
+        "annotations": null,
+        "resolverUri": null,
+        "capabilities": {
+          "taggable": true,
+          "deletable": true,
+          "verifiable": true,
+          "annotatable": false,
+          "statusManageable": true
+        },
+        "detailsError": null,
+        "sourceDigest": null,
+        "verification": {
+          "state": "complete",
+          "checks": {
+            "proof": "pass",
+            "digest": "not_run",
+            "status": "not_run",
+            "temporal": "not_run",
+            "retrieval": "not_run",
+            "decryption": "not_run",
+            "schemaConformance": "not_run"
+          },
+          "summary": "verified",
+          "generation": 1,
+          "completedAt": "2026-12-22T01:39:00.271Z",
+          "requestedAt": "2026-12-22T01:39:00.271Z"
+        },
+        "decryptionKey": null,
+        "detailsStatus": "EXTRACTED",
+        "currencyStatus": "current",
+        "organisationId": null,
+        "digestMultibase": "zQmVJCqvzuYXdd3XbvjDTxmDq1zA4adLHnyBEy467TpseFG"
+      }
+    },
+    "library.get.200.dpp": {
+      "source": "pl-19 local/pl-19-picker 896af64, apps/api/test/fixtures/real-ri-records.json (dpp.library_record)",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/library/{id}"
+      },
+      "status": 200,
+      "answer": {
+        "id": "cmxy1cnkx000dpf013uj36ruo",
+        "tags": [],
+        "hasKey": false,
+        "origin": "native",
+        "status": {
+          "capture": "CAPTURED",
+          "entries": [
+            {
+              "value": null,
+              "entryId": "cmxy1cnl0000epf01hqdg84e9",
+              "pending": null,
+              "version": 1,
+              "observedAt": null,
+              "statusPurpose": "revocation",
+              "valueChangedAt": null,
+              "statusListIndex": "1",
+              "statusListCredential": "https://vckit.pl19.test/credentials/status/bitstring-status-list/1"
+            }
+          ],
+          "statusCaptureError": null
+        },
+        "issuedAt": "2026-12-22T01:39:04.503Z",
+        "warnings": [],
+        "createdAt": "2026-12-22T01:39:07.232Z",
+        "encrypted": false,
+        "lifecycle": "unknown",
+        "productId": null,
+        "sourceUrl": null,
+        "updatedAt": "2026-12-22T01:39:07.232Z",
+        "credential": {
+          "name": "Rolled oats passport (example)",
+          "issuerDid": "did:web:vckit.pl19.test:communitypyxiousersmia",
+          "subjectId": "https://example.com/products/launch-test-2",
+          "validFrom": "2026-12-22T01:39:04.503Z",
+          "issuerName": "Mia Example",
+          "validUntil": null,
+          "subjectName": "Rolled oats (example)",
+          "credentialType": "DPP"
+        },
+        "facilityId": null,
+        "storageUri": "http://storage:3334/api/v4/public-data/dbcfb5fb-ba67-4258-be0a-0f924bade016.json",
+        "tagVersion": 1,
+        "annotations": null,
+        "resolverUri": null,
+        "capabilities": {
+          "taggable": true,
+          "deletable": true,
+          "verifiable": true,
+          "annotatable": false,
+          "statusManageable": true
+        },
+        "detailsError": null,
+        "sourceDigest": null,
+        "verification": {
+          "state": "complete",
+          "checks": {
+            "proof": "pass",
+            "digest": "not_run",
+            "status": "not_run",
+            "temporal": "not_run",
+            "retrieval": "not_run",
+            "decryption": "not_run",
+            "schemaConformance": "not_run"
+          },
+          "summary": "verified",
+          "generation": 1,
+          "completedAt": "2026-12-22T01:39:07.232Z",
+          "requestedAt": "2026-12-22T01:39:07.232Z"
+        },
+        "decryptionKey": null,
+        "detailsStatus": "EXTRACTED",
+        "currencyStatus": "current",
+        "organisationId": null,
+        "digestMultibase": "zQmZUCiNmaRUyH669S1k5ZznEfBvirsBq19bFC9fYq1W5aL"
+      }
+    }
+  }
+}
