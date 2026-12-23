@@ -312,6 +312,22 @@ describe('issueCredential: a DPP through the generic path', () => {
     expect(rows).toHaveLength(1);
     expect(second.issuedCredential.credentialId).toBe(second.credentialId);
   });
+
+  it('signs a new credential on a retry that names other schemas, instead of finishing the old one', async () => {
+    const { prisma, rows } = makePrismaStub();
+    const riClient = client();
+    vi.spyOn(riClient, 'getLibraryRecord').mockRejectedValueOnce(new Error('network'));
+    const a = { id: 'https://untp.unece.org/artefacts/schema/v0.7.0/dpp/DigitalProductPassport.json', type: 'JsonSchema' as const };
+    const b = { id: 'https://ext.example.org/livestock/0.1.0/schema.json', type: 'JsonSchema' as const };
+    const deps = {
+      prisma, riClient, user, appPublicUrl: APP_URL, config,
+      kind: DPP_KIND, credentialName: 'Yarn passport', subject: dppSubject(),
+    };
+    await expect(issueCredential({ ...deps, credentialSchema: [a] })).rejects.toThrow('network');
+    const second = await issueCredential({ ...deps, credentialSchema: [a, b] });
+    expect(second.payload.credentialSchema).toEqual([a, b]);
+    expect(rows).toHaveLength(2);
+  });
 });
 
 /** SHA-256 multihash of a template in base58btc, the way the RI's viewer compares it. */

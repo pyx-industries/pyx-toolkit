@@ -75,7 +75,7 @@ export interface IssueCredentialDeps {
   internalName?: string;
   /** `credentialSubject`, shaped by the kind's schema: an object, or a list of events for a DTE. */
   subject: CredentialSubject;
-  /** See `IssueDfrDeps.retryKey`. Defaults to the kind, names and subject. */
+  /** See `IssueDfrDeps.retryKey`. Defaults to the kind, names, subject and the schemas named in `credentialSchema`. */
   retryKey?: string;
   /**
    * The schemas the credential says it meets, as W3C `credentialSchema` entries: for a credential
@@ -236,7 +236,16 @@ export async function issueCredential(deps: IssueCredentialDeps): Promise<IssueC
     userDid,
     signedId,
     newPayload,
-    retryKey: deps.retryKey ?? JSON.stringify([kind.key, credentialName, deps.internalName ?? '', deps.subject]),
+    retryKey:
+      deps.retryKey ??
+      JSON.stringify([
+        kind.key,
+        credentialName,
+        deps.internalName ?? '',
+        deps.subject,
+        // Only when given, so the key of a credential without schemas stays as it was.
+        ...(deps.credentialSchema?.length ? [deps.credentialSchema] : []),
+      ]),
   });
 
   return { issuedCredential: row, payload, credentialId, libraryRecord, draft: kind.draft ?? null };
