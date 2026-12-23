@@ -3,7 +3,11 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import Handlebars from 'handlebars';
-import { buildMockRi } from '@pyx-industries/ri-mock';
+import { buildMockRi, CORE_CREDENTIAL_TYPES } from '@pyx-industries/ri-mock';
+
+/** The short type name the RI's library record shows for a full UNTP core type name; null for any other type. */
+const shortTypeOf = (name: string) =>
+  (Object.keys(CORE_CREDENTIAL_TYPES) as (keyof typeof CORE_CREDENTIAL_TYPES)[]).find((code) => CORE_CREDENTIAL_TYPES[code] === name) ?? null;
 import type { FastifyInstance } from 'fastify';
 import type { PrismaClient, UserDid, IssuedCredential, UserProfile } from '@prisma/client';
 import { createRiClient } from '@pyx-industries/ri-client';
@@ -145,7 +149,7 @@ describe('issueCredential: a DPP through the generic path', () => {
     expect(result.issuedCredential.draftSchema).toBe(false);
 
     // The RI was asked for a DPP 0.7.0, and the payload meets the DPP schema.
-    expect(result.libraryRecord.credential.credentialType).toBe('DigitalProductPassport');
+    expect(result.libraryRecord.credential.credentialType).toBe('DPP');
     expect(result.payload.type).toEqual(['DigitalProductPassport', 'VerifiableCredential']);
     expect(validateCredential(DPP_KIND, result.payload)).toEqual({ valid: true, errors: null });
     expect(result.payload.id).toMatch(/^http:\/\/localhost:3000\/credentials\/dpp\/[0-9a-f-]{36}$/);
@@ -222,7 +226,8 @@ describe('issueCredential: a DPP through the generic path', () => {
       kind: other, credentialName: 'Other', subject: { name: 'thing' },
     });
     expect(spy.mock.calls[0]![0]).toMatchObject({ credentialType: 'SomeOtherCredential', version: '9.9.9' });
-    expect(result.libraryRecord.credential.credentialType).toBe('SomeOtherCredential');
+    // Not a core UNTP type, so the library record names no short type.
+    expect(result.libraryRecord.credential.credentialType).toBeNull();
     expect(result.payload.type).toEqual(['SomeOtherCredential', 'VerifiableCredential']);
     expect(result.payload.id).toMatch(/\/credentials\/xyz\//);
     expect(result.issuedCredential.kind).toBe('xyz');
@@ -427,7 +432,7 @@ describe('issueCredential: DCC, DIA, DTE and DCR through the generic path', () =
       });
 
       expect(sign.mock.calls[0]![0]).toMatchObject({ credentialType: c.kind.credentialType, version: c.version ?? '0.7.0' });
-      expect(result.libraryRecord.credential.credentialType).toBe(c.kind.credentialType);
+      expect(result.libraryRecord.credential.credentialType).toBe(shortTypeOf(c.kind.credentialType));
       expect(result.payload.type).toEqual([c.kind.credentialType, 'VerifiableCredential']);
       expect(validateCredential(c.kind, result.payload)).toEqual({ valid: true, errors: null });
       expect(result.payload.id).toMatch(new RegExp(`^http://localhost:3000/credentials/${c.kind.key}/[0-9a-f-]{36}$`));
