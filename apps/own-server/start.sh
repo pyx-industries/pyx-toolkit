@@ -89,13 +89,15 @@ docker info >/dev/null 2>&1 || stop_with 'Docker is installed, but it does not a
 docker compose version >/dev/null 2>&1 || stop_with 'this Docker has no "docker compose".' \
 	'Update Docker Desktop to a recent version.'
 for tool in git curl openssl; do
-	command -v $tool >/dev/null 2>&1 || stop_with "$tool is not installed." 'On a Mac, this command installs it: xcode-select --install'
+	command -v $tool >/dev/null 2>&1 || stop_with "$tool is not installed." 'On a Mac, this command installs it: xcode-select --install' \
+		'On Windows, Git for Windows brings it (https://git-scm.com/download/win): run this in its Git Bash.'
 done
 
 memory=$(($(docker info --format '{{.MemTotal}}') / 1048576))
 if [ "$memory" -lt $NEED_MEMORY_MB ]; then
 	stop_with "Docker may use $memory MB of memory, and this needs at least $NEED_MEMORY_MB MB." \
-		'Docker Desktop: Settings, Resources, set Memory to 4 GB or more, then Apply & restart.'
+		'Docker Desktop: Settings, Resources, set Memory to 4 GB or more, then Apply & restart.' \
+		'Docker Desktop on Windows takes its memory from WSL: in %UserProfile%\.wslconfig put [wsl2] and memory=6GB, run wsl --shutdown, open Docker Desktop.'
 fi
 
 built=no
@@ -160,11 +162,18 @@ if [ ! -f "$PASSWORDS" ]; then
 fi
 
 # ---- 3. The parts that have to be built here, because nobody publishes them ready-made
+# Line ends stay as they are in the UN's repo (core.autocrlf false). Git for Windows would otherwise check its
+# shell scripts out with CRLF, and the RI's container could not start its docker-entrypoint.sh. A copy made
+# before that setting gets every file written again (the index is removed, so checkout rewrites them all).
 fetch_source() {
-	if [ "$(git -C "$SOURCE" rev-parse HEAD 2>/dev/null)" = $UNTP_COMMIT ] && [ -z "$(git -C "$SOURCE" status --porcelain 2>/dev/null)" ]; then return 0; fi
+	if [ "$(git -C "$SOURCE" rev-parse HEAD 2>/dev/null)" = $UNTP_COMMIT ] && [ "$(git -C "$SOURCE" config --get core.autocrlf 2>/dev/null)" = false ] &&
+		[ -z "$(git -C "$SOURCE" status --porcelain 2>/dev/null)" ]; then return 0; fi
 	mkdir -p "$SOURCE" &&
 		git -C "$SOURCE" init -q &&
+		git -C "$SOURCE" config core.autocrlf false &&
+		git -C "$SOURCE" config core.eol lf &&
 		git -C "$SOURCE" fetch --depth 1 "$UNTP_REPO" $UNTP_COMMIT &&
+		rm -f "$SOURCE/.git/index" &&
 		git -C "$SOURCE" checkout -q -f FETCH_HEAD
 }
 # The UN's own build files, with three lines more. NODE_OPTIONS and CIRCLE_NODE_TOTAL: Next.js otherwise starts one

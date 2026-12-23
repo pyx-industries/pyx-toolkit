@@ -34,6 +34,7 @@ In Docker Desktop, give Docker at least 4 GB of memory (Settings, Resources). Th
 
 - **Browsers:** Chromium (Chrome) and Firefox. Safari may not open the sign-in page.
 - **Systems:** macOS (MacBook Air with Apple silicon) and Linux. Windows hasn't been tried yet.
+  If you try it on Windows: paste the one line into Git Bash (it comes with [Git for Windows](https://git-scm.com/download/win)), with Docker Desktop open.
 
 ## What you get
 
