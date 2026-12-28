@@ -1,0 +1,5 @@
+# Git for Windows checks text files out with Windows line ends (CRLF) unless told otherwise.
+# Everything in this kit runs in bash or inside Linux containers, where a CR at a line's end breaks it,
+# so text stays LF on every computer.
+* text=auto eol=lf
+*.tgz binary

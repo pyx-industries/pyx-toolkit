@@ -33,6 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash -n apps/own-server/install.sh apps/own-server/setup.sh apps/own-server/prereqs.sh
       - run: bash apps/own-server/test/prereqs.test.sh
+      - run: bash apps/own-server/test/windows.test.sh
 
   eject-invariants:
     name: EJM invariants (E-2 domain-literal check)
