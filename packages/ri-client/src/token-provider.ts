@@ -1,5 +1,6 @@
 /**
- * Zitadel OIDC M2M (client_credentials) token provider.
+ * OIDC M2M (client_credentials) token provider, with Zitadel's endpoint and
+ * scopes as the defaults.
  *
  * Adapted from RBA's ZitadelClientCredentialsTokenProvider (keeping just the
  * minimum: client_credentials grant with the three Zitadel scopes, in-memory
@@ -15,8 +16,10 @@ export interface TokenProvider {
 }
 
 interface ZitadelTokenProviderOpts {
-  /** Zitadel issuer base URL, e.g. https://auth.example.com (no trailing slash). */
+  /** OIDC issuer base URL, e.g. https://auth.example.com (no trailing slash). */
   issuerUrl: string;
+  tokenEndpoint?: string | undefined;
+  scopes?: readonly string[] | undefined;
   clientId: string;
   clientSecret: string;
   /** Zitadel project id of the RI — the resource server that checks the audience. */
@@ -24,7 +27,7 @@ interface ZitadelTokenProviderOpts {
 }
 
 /**
- * Error thrown when the Zitadel token endpoint refuses the client_credentials
+ * Error thrown when the OIDC token endpoint refuses the client_credentials
  * grant. Carries enough context (URL, client id, audience, response body) to
  * diagnose misconfiguration without exposing the client secret.
  */
@@ -37,7 +40,7 @@ export class ZitadelTokenError extends Error {
     public readonly audience: string,
   ) {
     super(
-      `Zitadel token request failed: POST ${endpoint} -> HTTP ${status}. ` +
+      `OIDC token request failed: POST ${endpoint} -> HTTP ${status}. ` +
         `client_id=${clientId}, audience=${audience}. ` +
         `Response: ${body.slice(0, 300)}`,
     );
@@ -60,7 +63,7 @@ export class ZitadelTokenProvider implements TokenProvider {
     // Strip a trailing slash so the derived endpoint URL doesn't end up with
     // a double slash — Zitadel v4 400s on `//oauth/v2/token`.
     const issuer = opts.issuerUrl.replace(/\/$/, '');
-    this.tokenEndpoint = `${issuer}/oauth/v2/token`;
+    this.tokenEndpoint = opts.tokenEndpoint ?? `${issuer}/oauth/v2/token`;
   }
 
   async getAccessToken(): Promise<string> {
@@ -75,18 +78,18 @@ export class ZitadelTokenProvider implements TokenProvider {
   }
 
   private async refresh(): Promise<string> {
-    const scope = [
+    const scopes = this.opts.scopes ?? [
       'openid',
       `urn:zitadel:iam:org:project:id:${this.opts.audience}:aud`,
       'urn:zitadel:iam:org:projects:roles',
-    ].join(' ');
+    ];
 
     const body = new URLSearchParams({
       grant_type: 'client_credentials',
       client_id: this.opts.clientId,
       client_secret: this.opts.clientSecret,
-      scope,
     });
+    if (scopes.length) body.set('scope', scopes.join(' '));
 
     const response = await fetch(this.tokenEndpoint, {
       method: 'POST',
@@ -108,12 +111,12 @@ export class ZitadelTokenProvider implements TokenProvider {
     const data = (await response.json()) as Partial<TokenResponse>;
     if (typeof data.access_token !== 'string' || !data.access_token) {
       throw new Error(
-        `Zitadel token response missing access_token (endpoint ${this.tokenEndpoint})`,
+        `OIDC token response missing access_token (endpoint ${this.tokenEndpoint})`,
       );
     }
     if (typeof data.expires_in !== 'number' || !Number.isFinite(data.expires_in)) {
       throw new Error(
-        `Zitadel token response has invalid expires_in (endpoint ${this.tokenEndpoint})`,
+        `OIDC token response has invalid expires_in (endpoint ${this.tokenEndpoint})`,
       );
     }
 

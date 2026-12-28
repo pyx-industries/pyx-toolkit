@@ -40,6 +40,8 @@ const riConfig = {
   oidcClientId: process.env.RI_OIDC_CLIENT_ID ?? null,
   oidcClientSecret: process.env.RI_OIDC_CLIENT_SECRET ?? null,
   oidcAudience: process.env.RI_OIDC_AUDIENCE ?? null,
+  oidcTokenEndpoint: process.env.RI_OIDC_TOKEN_ENDPOINT || null,
+  oidcScopes: process.env.RI_OIDC_SCOPES?.split(/\s+/).filter(Boolean) ?? null,
 };
 
 // Stub auth: single dev user. Real consumers resolve via OIDC middleware.

@@ -11,7 +11,7 @@ Intentionally minimal. Only what the DFR issuer extraction actually needed; ever
 ### Ships now
 
 - **Prisma fragment** (`prisma/core.prisma`) — the shared `UserProfile` model. Every other `@pyx-industries/*` package's Prisma fragment references `UserProfile` via `@relation`. Owned here so the relation target exists in exactly one place.
-- **`compose-schema` CLI** (`npx pyx-compose-schema`) — walks `node_modules/@pyx-industries/*` and copies each installed package's `prisma/*.prisma` fragment into the consumer app's `prisma/schema/` folder. Prisma 6.x's built-in multi-file schema support picks them up. Validated against the Prisma spike 2026-12-10.
+- **`compose-schema` CLI** (`npx pyx-compose-schema`) — walks `node_modules/@pyx-industries/*` and copies each installed package's `prisma/*.prisma` fragment into the consumer app's `prisma/schema/` folder. Add `--with-migrations` to copy PostgreSQL migrations into `prisma/migrations/`. With a schema folder, Prisma looks for migrations in `prisma/schema/migrations/` unless told otherwise, so set `migrations: { path: 'prisma/migrations' }` in `prisma.config.ts`. See the [eject guide](https://github.com/pyx-industries/pyx-toolkit/blob/main/docs/eject/README.md#prisma-strategy) before deploying to existing tables.
 
 ### Deferred (graduate-to-core only when a second feature needs them)
 

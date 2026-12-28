@@ -1,32 +1,18 @@
 #!/usr/bin/env node
 /**
- * @pyx-industries/core compose-schema — walks node_modules/@pyx-industries-industries/* and copies each
- * installed package's `prisma/*.prisma` fragment into the consumer app's
- * `prisma/schema/` folder. Prisma 6.x's built-in multi-file schema support
- * (formerly the `prismaSchemaFolder` preview feature, now default) picks
- * them up on the next `prisma generate` or `prisma migrate` call.
- *
- * Validated against the Prisma spike 2026-12-10 — see
- * https://github.com/pyx-industries/pyx-toolkit for the methodology.
- *
- * Usage:
- *   # from a consumer app (ta-dash, example-issuer, customer CAP):
- *   npx @pyx-industries/core compose-schema [--out <dir>]
- *
- * Default output directory: ./prisma/schema/
- *
- * Idempotent: re-running overwrites the per-package fragment files only;
- * other files in the schema directory (e.g. the consumer's own
- * 00-datasource.prisma) are left alone.
+ * npx pyx-compose-schema [--out prisma/schema] [--with-migrations]
+ * Refresh installed schema fragments. Optionally add PostgreSQL migrations
+ * alongside the schema directory, keeping existing migration history intact.
  */
 
-import { readdirSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
+import { readdirSync, existsSync, mkdirSync, copyFileSync, readFileSync, constants } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { argv, exit, cwd } from 'node:process';
 
 interface ComposeOptions {
   outDir: string;
   nodeModulesDir: string;
+  withMigrations?: boolean;
 }
 
 function findNodeModulesDir(startDir: string): string {
@@ -53,7 +39,7 @@ function parseArgs(args: readonly string[]): ComposeOptions {
     ? resolve(cwd(), args[outIdx + 1] as string)
     : resolve(cwd(), 'prisma/schema');
   const nodeModulesDir = findNodeModulesDir(cwd());
-  return { outDir, nodeModulesDir };
+  return { outDir, nodeModulesDir, withMigrations: args.includes('--with-migrations') };
 }
 
 function listPyxPackages(nodeModulesDir: string): string[] {
@@ -64,6 +50,37 @@ function listPyxPackages(nodeModulesDir: string): string[] {
   return readdirSync(nodeModulesDir, { withFileTypes: true })
     .filter((d) => d.isDirectory() || d.isSymbolicLink())
     .map((d) => d.name);
+}
+
+function copyMigrations(opts: ComposeOptions, packages: string[]): void {
+  const target = resolve(opts.outDir, '../migrations');
+  const pending = new Map<string, string>();
+
+  // Check all names before writing. Prisma uses the directory name as the migration ID.
+  for (const pkg of packages) {
+    const dir = join(opts.nodeModulesDir, pkg, 'prisma/migrations');
+    if (!existsSync(dir)) continue;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const src = join(dir, entry.name, 'migration.sql');
+      if (!entry.isDirectory() || !existsSync(src)) continue;
+      const dst = join(target, entry.name, 'migration.sql');
+      const existing = pending.get(entry.name) ?? (existsSync(dst) ? dst : undefined);
+      if (existing) {
+        if (!readFileSync(existing).equals(readFileSync(src))) {
+          throw new Error(`Migration conflict: ${existing} differs from ${src}. No migrations copied.`);
+        }
+      } else {
+        pending.set(entry.name, src);
+      }
+    }
+  }
+
+  for (const name of [...pending.keys()].sort()) {
+    const dir = join(target, name);
+    mkdirSync(dir, { recursive: true });
+    copyFileSync(pending.get(name)!, join(dir, 'migration.sql'), constants.COPYFILE_EXCL);
+    console.log(`Added migration: ${name}`);
+  }
 }
 
 function composeSchema(opts: ComposeOptions): { composed: number; skipped: number } {
@@ -77,6 +94,8 @@ function composeSchema(opts: ComposeOptions): { composed: number; skipped: numbe
     console.error('Install @pyx-industries/* packages first, then re-run compose-schema.');
     return { composed, skipped };
   }
+
+  if (opts.withMigrations) copyMigrations(opts, packages);
 
   for (const pkgName of packages) {
     const prismaDir = resolve(opts.nodeModulesDir, pkgName, 'prisma');
@@ -95,9 +114,10 @@ function composeSchema(opts: ComposeOptions): { composed: number; skipped: numbe
       const src = join(prismaDir, file);
       // Prefix with package origin to avoid name collisions across fragments.
       const dst = join(opts.outDir, `_from_pyx_${pkgName}_${file}`);
-      copyFileSync(src, dst);
+      const unchanged = existsSync(dst) && readFileSync(dst).equals(readFileSync(src));
+      if (!unchanged) copyFileSync(src, dst);
       composed += 1;
-      console.log(`composed: @pyx-industries/${pkgName} → ${dst}`);
+      console.log(`${unchanged ? 'unchanged' : 'composed'}: @pyx-industries/${pkgName} → ${dst}`);
     }
   }
 
@@ -112,7 +132,9 @@ function main(): void {
     exit(1);
   }
   console.log(`\nSchema composition complete: ${composed} fragment(s) composed, ${skipped} package(s) with no Prisma fragment.`);
-  console.log(`Next: run \`prisma generate\` (or \`prisma migrate dev\`) with --schema=${opts.outDir}`);
+  console.log(opts.withMigrations
+    ? 'Next: review migration history before running prisma migrate deploy.'
+    : `Next: run prisma generate --schema=${opts.outDir}`);
 }
 
 // bin/pyx-compose-schema.js runs main().

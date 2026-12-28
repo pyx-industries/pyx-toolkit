@@ -7,7 +7,7 @@ Thin HTTP client for the UNTP Reference Implementation (`tests-untp`).
 ## What it does
 
 - Models UNICC's UNTP Reference Implementation HTTP contract (RI v0.7.x)
-- Two auth modes: `bearer` (OIDC M2M against the RI's Zitadel — production) and `header` (x-tenant-id — mock/test only)
+- Two auth modes: `bearer` (production: the member's own access token, or an OIDC machine login with Zitadel's token endpoint and scopes by default; `oidcTokenEndpoint` and `oidcScopes` change them for another provider) and `header` (x-tenant-id — mock/test only)
 - Operations: tenant provisioning, DID lifecycle, credential issuance, library-record retrieval
 - Deliberately lean: `fetch` directly, no custom HTTP wrapper, no retry loop (add when it bites)
 

@@ -68,7 +68,18 @@ RI_OIDC_AUDIENCE=<your-ri-zitadel-project-id>
 DFR_DID_HOST=yours.com
 ```
 
-Then `npm run dev`. Everything else — the Fastify routes, the Prisma schema, the `@pyx-industries/*` imports — stays identical. That's the whole point.
+For Keycloak, set `RI_OIDC_ISSUER` to the realm URL and leave `RI_OIDC_AUDIENCE` blank.
+Override the token URL and scopes independently. If unset, they default to
+`<issuer>/oauth/v2/token` and the three Zitadel scopes. Use space-separated
+scopes such as `RI_OIDC_SCOPES="openid profile"`, or an empty value to omit scope:
+
+```bash
+RI_OIDC_ISSUER=https://auth.example.com/realms/demo
+RI_OIDC_TOKEN_ENDPOINT=https://auth.example.com/realms/demo/protocol/openid-connect/token
+RI_OIDC_SCOPES=
+```
+
+Export the variables in your shell, then run `npm run dev`. Everything else — the Fastify routes, the Prisma schema, the `@pyx-industries/*` imports — stays identical. That's the whole point.
 
 ## What's NOT in this demo
 

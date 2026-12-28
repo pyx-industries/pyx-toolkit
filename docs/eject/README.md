@@ -27,7 +27,7 @@ Every `@pyx-industries/*` deployment-feature package is ejectable. Features belo
 Before ejecting any `@pyx-industries/*` feature, you'll need:
 
 1. **A UNTP Reference Implementation** you operate yourself. Source: [UNICC / UN/CEFACT `tests-untp`](https://github.com/uncefact/tests-untp). Pyx operates an instance at `ri.community.pyx.io` for its own community; you operate yours wherever you want.
-2. **An OIDC provider** for member authentication (your own Zitadel, Keycloak, Auth0 or similar). `@pyx-industries/ri-client`'s built-in machine login uses Zitadel's token endpoint. With another provider, get a client-credentials token from it and pass it to `buildRiClient` as `userAccessToken`.
+2. **An OIDC provider** for member authentication (your own Zitadel, Keycloak, Auth0 or similar). `@pyx-industries/ri-client`'s built-in machine login defaults to Zitadel. For Keycloak, set `RiConfig.oidcIssuer` to the realm URL, `oidcTokenEndpoint` to `<realm URL>/protocol/openid-connect/token` and `oidcScopes` to `[]` to omit scope. Supply a list of strings if your provider requires scopes. See the [example settings](../../apps/example-issuer/README.md#ejecting-to-a-real-ri).
 3. **A domain you control** for the `did:web` host (if you're ejecting an Issuer-class feature).
 4. **Postgres** for the consuming application's state. (Each `@pyx-industries/*` feature ships a Prisma schema fragment; `@pyx-industries/core`'s compose-schema CLI merges them.)
 5. **Node.js 22+**.
@@ -57,13 +57,14 @@ npm install prisma@7 @prisma/client@7 @prisma/config@7 tsx   # plus the Prisma d
 # 2. Configure env. Start from apps/example-issuer/.env.example.
 # edit: RI_BASE_URL, RI_OIDC_*, DFR_DID_HOST / <feature>_*, etc.
 
-# 3. Compose Prisma schema (the compose step)
-npx pyx-compose-schema --out prisma/schema
+# 3. Copy prisma.config.ts and prisma/schema/00-datasource.prisma from the example.
+# Set the datasource provider to "postgresql". Configure the database URL and
+# migrations: { path: 'prisma/migrations' } in prisma.config.ts.
+npx pyx-compose-schema --with-migrations
+npx prisma generate
 
-# 4. Copy prisma.config.ts and prisma/schema/00-datasource.prisma from apps/example-issuer, and set
-#    your own database in both. Then create the tables. The packages ship schema fragments, not migrations.
-npx prisma generate --schema=prisma/schema
-npx prisma db push --schema=prisma/schema
+# 4. For an empty database only. For existing tables, see Prisma strategy below first.
+npx prisma migrate deploy
 
 # 5. Write your routes around the package functions. For the DFR issuer: ensureCommunityDid,
 #    issueDfr, loadAndVerifyDfr and buildDidDocument. Start from apps/example-issuer/src/server.ts.
@@ -95,9 +96,50 @@ All tiers get the same code (BC-3 eject-compatibility invariant). What differs i
 
 ## Prisma strategy
 
-Every `@pyx-industries/*` feature package owns its own Prisma schema fragment (`packages/<feature>/prisma/<name>.prisma`). The consumer app assembles these fragments into its own `prisma/schema/` folder via `@pyx-industries/core`'s `compose-schema` CLI. This uses Prisma 6.x's built-in multi-file schema support (formerly `prismaSchemaFolder` preview feature, now default behaviour).
+For PostgreSQL, run `npx pyx-compose-schema --with-migrations` after installing or
+upgrading packages. It refreshes package fragments in `prisma/schema` and adds
+missing migration directories to `prisma/migrations`. With `--out`, migrations
+go beside the chosen schema directory. The SQLite example keeps using `prisma db push` without this flag.
 
-Validated against the Prisma spike in `/tmp/pyx-prisma-spike/` on 2026-12-10 — see the spike report for the evidence.
+Prisma applies pending directories in name order. The timestamp puts core before
+DFR. An app migration such as `20261216093000_app` can run between them.
+Review the SQL and commit the migration directories with your app. Keep applied
+files and names unchanged. Identical files are skipped. If the same name has
+different SQL, composition stops. Check the package version and your committed
+history before proceeding.
+
+### Existing PostgreSQL tables
+
+Back up the database and test on a copy first. Compose as above and include your
+app's own models. Before the first deploy, compare the database with the schema
+for the package version that matches the existing tables:
+
+```bash
+npx prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code
+```
+
+Stop on errors or differences. Reconcile them before marking anything applied.
+Check the initial SQL against the tables, enum, indexes and foreign keys.
+
+- If you used `db push`, baseline the matching package migrations below. Also
+  baseline any app tables separately so a fresh database can recreate them.
+- If your app's migrations already created these tables, retain those files and
+  their history. Mark the equivalent package migrations applied on each existing
+  database. For a new database using that same history, deploy the original app
+  migrations first, then add and baseline the equivalent package migrations.
+  Replaying both sets of create statements together would create tables twice.
+
+For a database that already has both initial migrations' effects, run once:
+
+```bash
+npx prisma migrate resolve --applied 20261216090000_pyx_core
+npx prisma migrate resolve --applied 20261216100000_pyx_dfr_issuer
+npx prisma migrate deploy
+```
+
+Resolve records the migration without running its SQL. Never mark pending changes
+as applied. For later upgrades, compose again, review the additions and run
+`npx prisma migrate deploy` normally.
 
 ## Didn't find what you need?
 

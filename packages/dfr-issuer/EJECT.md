@@ -7,13 +7,13 @@
 
 > **Packaging level today**: isolated package (`@pyx-industries/dfr-issuer`, this location).
 
-Notes from that test:
+Notes:
 
-- `@pyx-industries/ri-client`'s built-in machine login uses Zitadel's token endpoint. With another OIDC provider, pass your own client-credentials token to `buildRiClient` as `userAccessToken`.
+- `@pyx-industries/ri-client`'s built-in machine login uses Zitadel's token endpoint and scopes by default. For another OIDC provider, set `oidcTokenEndpoint` and `oidcScopes` in `RiConfig`.
 - The RI's verifiable credential service mints member DIDs on its own host and serves their DID documents. Issuing needs that host reachable over HTTPS.
 - `issued_dfr.libraryRecord` is a snapshot of the RI library record. The signed DFR itself is at `libraryRecord.storageUri`.
 - A DFR registered in another RI's library is checked against its original DID document and status list, so those need to stay online.
-- The package ships functions and Prisma schema fragments. Consuming apps provide their own routes and UI; see `apps/example-issuer`.
+- The package ships functions, a Prisma schema fragment and PostgreSQL migrations. Before you use the migrations on existing tables, read the [Prisma strategy](https://github.com/pyx-industries/pyx-toolkit/blob/main/docs/eject/README.md#prisma-strategy). Consuming apps provide their own routes and UI; see `apps/example-issuer`.
 
 The full eject document (patterns, env reference, export, durability, known limits, test record) lives at `pyx-community-ta-dash/docs/eject/dfr.md` until it moves here.
 

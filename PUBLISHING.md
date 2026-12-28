@@ -16,11 +16,15 @@ Per [ADR-002](https://github.com/pyx-industries/pyx-community-ta-dash/blob/main/
 ```bash
 # From repo root, with a clean working tree on main:
 
-# 1. Consume the pending changeset and bump versions
+# 0. See which versions the pending changesets will produce.
+#    If they are not the ones you want, stop here (see "Which versions to expect").
+npx changeset status --verbose
+
+# 1. Consume the pending changesets and bump versions
 npx changeset version
 
-# 2. Review the generated CHANGELOG.md diffs, commit
-git add . && git commit -m "release: @pyx-industries/* 0.1.0 initial"
+# 2. Review the version and CHANGELOG.md diffs, commit
+git add . && git commit -m "release: version @pyx-industries/* packages"
 
 # 3. Build everything
 npm run build
@@ -34,6 +38,19 @@ git push origin main --follow-tags
 
 `.changeset/config.json` has `"access": "public"` and `"ignore": ["example-issuer", "example-form"]`, so the example apps won't be published.
 
+### Which versions to expect
+
+The first release is not necessarily `0.1.0`. `changeset version` starts from the version in each `package.json` and applies every changeset in `.changeset/`. Step 0 lists the result, and that is what gets published. For example, with the changesets on main at 1f3835e it gives:
+
+| Package | Before | After `changeset version` |
+|---|---|---|
+| @pyx-industries/core | 0.1.0 | 0.1.1 |
+| @pyx-industries/ri-client | 0.1.0 | 0.2.0 |
+| @pyx-industries/ri-mock | 0.1.0 | 0.2.0 |
+| @pyx-industries/dfr-issuer | 0.1.0 | 1.0.0 |
+
+dfr-issuer goes to 1.0.0 because `@pyx-industries/ri-client` is one of its peer dependencies: by default changesets gives a package a major bump when one of its peers gets a minor or major one. If the versions step 0 shows are not the ones you want, stop and sort that out before step 1.
+
 ## Verifying the publish
 
 ```bash
@@ -43,8 +60,8 @@ npm view @pyx-industries/ri-mock
 npm view @pyx-industries/dfr-issuer
 ```
 
-Each should show version `0.1.0`, `license: Apache-2.0`, and the `main` / `types` entry points pointing at `dist/`.
+Each should show the version in that package's `package.json` as committed in step 2 (the one step 0 listed), `license: Apache-2.0`, and the `main` / `types` entry points pointing at `dist/`.
 
 ## After first publish — swap `file:` deps in `pyx-community-ta-dash`
 
-Today `pyx-community-ta-dash/apps/api/package.json` consumes the packages via `file:../../../../pyx-toolkit/packages/*`. Once published, swap those for `^0.1.0` version ranges and run `npm update` inside ta-dash.
+Today `pyx-community-ta-dash/apps/api/package.json` consumes the packages via `file:../../../../pyx-toolkit/packages/*`. Once published, swap each one for a caret range on the version that was published (for example `^0.2.0` if ri-client went out as 0.2.0; on 0.x a caret range only matches the same minor version, so `^0.1.0` would not install 0.2.0) and run `npm update` inside ta-dash.
