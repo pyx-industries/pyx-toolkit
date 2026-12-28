@@ -109,7 +109,7 @@ it('says so when the RI refuses or is away', async () => {
   const payload = { type: 'dia', subject: toCredential(form, fill(form)) };
   const withRi = (baseUrl: string) => buildApp({ riClient: createRiClient({ baseUrl, auth: { mode: 'header', tenantId: 'somebody-else' } }), issuer: { id: did.did, name: 'Example Issuer' }, publicUrl: PUBLIC_URL, mock: true });
   const ask = async (baseUrl: string) => (await withRi(baseUrl).inject({ method: 'POST', url: '/api/credentials', payload })).json().message;
-  expect(await ask(ri.listeningOrigin)).toContain('not found for tenant');
+  expect(await ask(ri.listeningOrigin)).toContain('is not registered to your tenant');
   expect(await ask('http://127.0.0.1:1')).toBe("Couldn't reach the Reference Implementation.");
 });
 

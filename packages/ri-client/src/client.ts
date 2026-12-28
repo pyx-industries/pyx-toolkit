@@ -36,9 +36,9 @@ export interface RiClient {
   issueCredential(input: {
     issuerDid?: string;
     credentialPayload: Record<string, unknown>;
-    /** Real RI requires this at the top level (e.g. "DigitalFacilityRecord"); mock ignores it. */
+    /** Required, by the real RI and the mock (e.g. "DigitalFacilityRecord"). */
     credentialType?: string;
-    /** Real RI requires this at the top level (e.g. "0.7.0"); mock ignores it. */
+    /** Required, by the real RI and the mock (e.g. "0.7.0"). */
     version?: string;
     /** Opt out of at-rest encryption of the stored artifact. */
     storageOptions?: { encrypt?: boolean };
@@ -211,11 +211,11 @@ export function createRiClient(options: RiClientOptions): RiClient {
         auth,
         idempotencyKey: input.idempotencyKey,
         body: {
-          // Top-level `issuer` is a mock-ism (the real RI reads
-          // credentialPayload.issuer.id). Kept for mock compatibility.
+          // Top-level `issuer` is ignored by the real RI and the mock alike:
+          // both sign with credentialPayload.issuer.id, so set that too.
           issuer: input.issuerDid ? { id: input.issuerDid } : undefined,
           credentialPayload: input.credentialPayload,
-          // Required by the real RI; mock ignores unknown fields.
+          // Required by the real RI and the mock.
           ...(input.credentialType ? { credentialType: input.credentialType } : {}),
           ...(input.version ? { version: input.version } : {}),
           ...(input.storageOptions ? { storageOptions: input.storageOptions } : {}),

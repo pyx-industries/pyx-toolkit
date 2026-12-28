@@ -37,14 +37,15 @@
     "build": "tsc -p tsconfig.json",
     "prepack": "test -f dist/index.js || (echo 'Not built yet: run npm run build at the repo root first.' >&2; exit 1)",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "echo 'no tests yet' && exit 0"
+    "test": "vitest run"
   },
   "dependencies": {
     "fastify": "^5.2.0",
     "jose": "^5.9.6"
   },
   "devDependencies": {
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.12"
   },
   "publishConfig": {
     "access": "public"

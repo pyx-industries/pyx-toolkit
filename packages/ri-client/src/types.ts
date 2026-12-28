@@ -126,7 +126,8 @@ export type LibraryStatus = z.infer<typeof LibraryStatusSchema>;
 export const LibraryCredentialSummarySchema = z
   .object({
     name: z.string().nullable().optional(),
-    credentialType: z.string(),
+    // The short name, such as DFR or DPP. Null when the credential is not a UNTP core type.
+    credentialType: z.string().nullable(),
     issuerName: z.string().nullable().optional(),
     issuerDid: z.string(),
     subjectName: z.string().nullable().optional(),
@@ -152,6 +153,7 @@ export const RiLibraryRecordSchema = z
     updatedAt: z.string().optional(),
     verification: LibraryVerificationSchema,
     status: LibraryStatusSchema.optional(),
+    // Not in the real RI v0.7.3's answer; kept for older ones.
     revokedAt: z.string().nullable().optional(),
     warnings: z.array(z.unknown()).optional(),
   })
