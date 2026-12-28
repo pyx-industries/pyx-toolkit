@@ -99,7 +99,7 @@ export {
   CredentialRefusedError,
   UseIssueDfrError,
 } from './issue-credential.js';
-export type { IssueCredentialDeps, IssueCredentialResult } from './issue-credential.js';
+export type { IssueCredentialDeps, IssueCredentialResult, CredentialSchemaRef } from './issue-credential.js';
 export { loadAndVerifyCredential } from './verify-credential.js';
 export type { VerifiedCredential } from './verify-credential.js';
 export { validateAgainst } from './schema-validate.js';
